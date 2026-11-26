@@ -6,6 +6,7 @@ namespace CardBase.Scripts.Abilities.Buffs;
 public class ToxicWound : Buff, IHitModifier
 {
     private readonly float poisonDamageTakenIncrease;
+    internal override string StatusAnnotation => $"+{poisonDamageTakenIncrease * 100f:0.#}%";
 
     public ToxicWound(IEntityComponent caller, IEntityComponent target, float damageIncrease, float duration) : base(caller, target)
     {

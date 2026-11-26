@@ -14,16 +14,15 @@ public class LightningFireConverter : Item
         this.IconPath = "res://Sprites/Items/DMG_Converter_LightningFire.png";
     }
 
+    internal override StatModifier PickModifier =>
+        new(InstanceGuid, StatType.DmgConvertLightningFire, StatOp.FlatAdd, ConfigParam("conversion", conversionValue));
+
     public override void ApplyItem(IEntityComponent targetEntity)
     {
         if (targetEntity.TryGetComponent<StatblockComponent>(out var statblock))
         {
             statblock.RemoveModifierSource(InstanceGuid);
-            statblock.AddModifiers(new StatModifier(
-                InstanceGuid,
-                StatType.DmgConvertLightningFire,
-                StatOp.FlatAdd,
-                ConfigParam("conversion", conversionValue)));
+            statblock.AddModifiers(PickModifier);
         }
     }
 

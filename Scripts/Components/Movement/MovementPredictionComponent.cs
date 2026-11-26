@@ -22,12 +22,19 @@ public partial class MovementPredictionComponent : Node2D, IComponent
     private int snapshotIntervalTicks = 1;
 
     [Export]
-    private int maxServerInputsPerPhysics = 4;
-
-    [Export]
     private int maxStoredClientTicks = 256;
 
-    private readonly SortedDictionary<int, PlayerMoveInput> serverPendingInputs = new();
+    private const double ObserverInterval = 0.05;
+    private const double ObserverHeartbeat = 0.5;
+    private const float ObserverSnapDistance = 96f;
+    private double observerElapsed = ObserverHeartbeat;
+    private Vector2 lastObserverPosition;
+    private Vector2 lastObserverVelocity;
+    private Vector2 interpolationStart;
+    private Vector2 interpolationTarget;
+    private double interpolationRemaining;
+
+    private PlayerMoveInput latestInput;
     private readonly Dictionary<int, PlayerMoveInput> clientInputHistory = new();
     private readonly Dictionary<int, MovementSnapshot> clientPredictedHistory = new();
 
@@ -36,8 +43,14 @@ public partial class MovementPredictionComponent : Node2D, IComponent
     private MoveComponent moveComponent;
 
     private int localTick;
-    private int lastServerProcessedTick;
-    private int lastServerSnapshotTick;
+    private const double InputTimeoutSeconds = 0.15;
+    private double inputAge;
+    private int serverTick;
+
+#if TOOLS
+    public int ObserverSends { get; private set; }
+#endif
+    public int ReconciliationCount { get; private set; }
 
     public IEntityComponent Parent { get; set; }
 
@@ -60,7 +73,7 @@ public partial class MovementPredictionComponent : Node2D, IComponent
 
     public override void _PhysicsProcess(double delta)
     {
-        if (moveComponent == null || character == null || playerInput == null)
+        if (moveComponent == null || character == null || playerInput == null || character.Match.Phase == MatchPhase.Loading)
         {
             return;
         }
@@ -74,6 +87,12 @@ public partial class MovementPredictionComponent : Node2D, IComponent
         if (IsLocalOwner())
         {
             ProcessClientPrediction(delta);
+        }
+        else if (interpolationRemaining > 0 && character.IsTargetable)
+        {
+            interpolationRemaining = System.Math.Max(0, interpolationRemaining - delta);
+            character.GlobalPosition = interpolationStart.Lerp(interpolationTarget,
+                (float)(1 - interpolationRemaining / ObserverInterval));
         }
     }
 
@@ -91,58 +110,56 @@ public partial class MovementPredictionComponent : Node2D, IComponent
 
     private void ProcessServerMovement(double delta)
     {
-        if (IsLocalOwner())
+        serverTick++;
+        inputAge += delta;
+        var direction = IsLocalOwner() ? CreateLocalInput(serverTick).Direction
+            : inputAge <= InputTimeoutSeconds ? latestInput.Direction : Vector2.Zero;
+        moveComponent.ProcessMovement(delta, direction);
+
+        if (!IsLocalOwner() && !character.IsQueuedForDeletion() && serverTick % Mathf.Max(1, snapshotIntervalTicks) == 0)
+            SendServerSnapshot(moveComponent.CreateSnapshot(latestInput.Tick));
+
+        observerElapsed += delta;
+        if (observerElapsed + 1e-6 < ObserverInterval) return;
+        var position = character.GlobalPosition;
+        var velocity = character.Velocity;
+        if (observerElapsed < ObserverHeartbeat && position == lastObserverPosition && velocity == lastObserverVelocity) return;
+
+        observerElapsed = 0;
+        lastObserverPosition = position;
+        lastObserverVelocity = velocity;
+        foreach (var peer in Multiplayer.GetPeers())
         {
-            var input = CreateLocalInput(++localTick);
-            lastServerProcessedTick = input.Tick;
-            moveComponent.ProcessMovement(delta, input);
+            if (peer == character.PlayerId) continue;
+#if TOOLS
+            ObserverSends++;
+#endif
+            RpcId(peer, MethodName.ReceiveObserverMovement, position, velocity);
+        }
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered)]
+    private void ReceiveObserverMovement(Vector2 position, Vector2 velocity)
+    {
+        if (IsLocalOwner() || !character.IsTargetable) return;
+        character.Velocity = velocity;
+        interpolationRemaining = 0;
+        if (character.Match.Phase != MatchPhase.Combat
+            || character.GlobalPosition.DistanceSquaredTo(position) > ObserverSnapDistance * ObserverSnapDistance)
+        {
+            character.GlobalPosition = position;
             return;
         }
 
-        var processedCount = 0;
-        MovementSnapshot latestSnapshot = default;
-        var processedInput = false;
-
-        while (serverPendingInputs.Count > 0 && processedCount < maxServerInputsPerPhysics)
-        {
-            var input = DequeueNextServerInput();
-            if (input.Tick <= lastServerProcessedTick)
-            {
-                continue;
-            }
-
-            lastServerProcessedTick = input.Tick;
-            moveComponent.ProcessMovement(delta, input);
-            latestSnapshot = moveComponent.CreateSnapshot(input.Tick);
-
-            processedInput = true;
-            processedCount++;
-        }
-
-        if (processedInput && ShouldSendServerSnapshot(latestSnapshot.Tick))
-        {
-            lastServerSnapshotTick = latestSnapshot.Tick;
-            SendServerSnapshot(latestSnapshot);
-        }
+        interpolationStart = character.GlobalPosition;
+        interpolationTarget = position;
+        interpolationRemaining = ObserverInterval;
     }
 
     private PlayerMoveInput CreateLocalInput(int tick)
     {
-        return new PlayerMoveInput(
-            tick,
-            new Vector2(playerInput.XDirection, playerInput.YDirection));
-    }
-
-    private PlayerMoveInput DequeueNextServerInput()
-    {
-        var first = serverPendingInputs.First();
-        serverPendingInputs.Remove(first.Key);
-        return first.Value;
-    }
-
-    private bool ShouldSendServerSnapshot(int tick)
-    {
-        return snapshotIntervalTicks <= 1 || tick - lastServerSnapshotTick >= snapshotIntervalTicks;
+        var direction = new Vector2(playerInput.XDirection, playerInput.YDirection);
+        return new PlayerMoveInput(tick, direction.LimitLength());
     }
 
     private void SendServerSnapshot(MovementSnapshot snapshot)
@@ -180,12 +197,13 @@ public partial class MovementPredictionComponent : Node2D, IComponent
             return;
         }
 
-        if (tick <= lastServerProcessedTick)
+        if (tick <= latestInput.Tick || !direction.IsFinite())
         {
             return;
         }
 
-        serverPendingInputs[tick] = new PlayerMoveInput(tick, direction);
+        inputAge = 0;
+        latestInput = new PlayerMoveInput(tick, direction.LimitLength());
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered)]
@@ -231,20 +249,14 @@ public partial class MovementPredictionComponent : Node2D, IComponent
 
     private void HandleServerSnapshot(MovementSnapshot snapshot)
     {
-        if (!clientPredictedHistory.TryGetValue(snapshot.Tick, out var predictedSnapshot))
+        if (!clientPredictedHistory.TryGetValue(snapshot.Tick, out var predictedSnapshot)
+            || NeedsReconciliation(snapshot, predictedSnapshot))
         {
-            PruneAcknowledgedClientTicks(snapshot.Tick);
-            return;
-        }
-
-        var replayInputs = GetReplayInputsAfter(snapshot.Tick);
-        if (NeedsReconciliation(snapshot, predictedSnapshot))
-        {
+            ReconciliationCount++;
             var replayedSnapshots = moveComponent.ReconcileFromSnapshot(
-                snapshot,
-                replayInputs,
-                GetPhysicsProcessDeltaTime());
+                snapshot, GetReplayInputsAfter(snapshot.Tick), GetPhysicsProcessDeltaTime());
 
+            clientPredictedHistory[snapshot.Tick] = snapshot;
             foreach (var replayedSnapshot in replayedSnapshots)
             {
                 clientPredictedHistory[replayedSnapshot.Tick] = replayedSnapshot;
@@ -290,7 +302,7 @@ public partial class MovementPredictionComponent : Node2D, IComponent
             clientInputHistory.Remove(tick);
         }
 
-        foreach (var tick in clientPredictedHistory.Keys.Where(t => t <= acknowledgedTick).ToList())
+        foreach (var tick in clientPredictedHistory.Keys.Where(t => t < acknowledgedTick).ToList())
         {
             clientPredictedHistory.Remove(tick);
         }

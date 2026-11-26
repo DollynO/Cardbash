@@ -8,9 +8,6 @@ public class ConsecratedSlash : Ability
 {
     public ConsecratedSlash(PlayerCharacter creator) : base(AbilityIds.ConsecratedSlashGuid, creator)
     {
-        this.DisplayName = "Consecrated Slash";
-        this.Description = "Let the crusade begin";
-        this.IconPath = "res://Sprites/SkillIcons/Holy/11_Holy_Wave.png";
     }
 
     public override void RoundReset()

@@ -126,12 +126,13 @@ public partial class VisualConnection : Node2D
 
     private static Vector2 ResolvePosition(Node2D node, Vector2 fallback)
     {
+        if (!IsInstanceValid(node)) return fallback;
         if (node is IEntityComponent entity && entity.TryGetComponent(out AimComponent aimComponent))
         {
             return aimComponent.GetCharacterCenterPosition();
         }
 
-        return node?.GlobalPosition ?? fallback;
+        return node.GlobalPosition;
     }
 
     private void StartLifetime()

@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using CardBase.Scripts.Abilities.Buffs;
 using CardBase.Scripts.PlayerScripts;
 using Godot;
 
@@ -7,36 +6,27 @@ namespace CardBase.Scripts.Abilities;
 
 public class OrbitingIceShard : PassiveStackAbility
 {
-    private int maxProjectiles = 3;
     private float baseStunDuration = 5;
     private Ring ring;
     private bool canFireOrbitingShards;
 
     public OrbitingIceShard(PlayerCharacter creator) : base(AbilityIds.OrbitingIceShard, creator)
     {
-        this.DisplayName = "Orbiting Ice Shard";
-        this.Description = "Passively creates orbiting ice shards. Upgrade 1: increases Frost chance. Upgrade 2: recast fires all orbiting shards in the aim direction.";
-        this.IconPath = "res://Sprites/SkillIcons/Snow/16_Ice_Ball.png";
-
-        
         if (creator != null)
         {
-            maxProjectiles = ConfigParam("maxProjectiles", maxProjectiles);
-            InitializePassiveStacks(maxProjectiles);
-
             if (creator.TryGetComponent(out AbilityComponent abilityComponent))
             {
                 ring = abilityComponent.RingContainer.AddRing(
                     ConfigParam("ringRadius", 100f),
                     ConfigParam("ringScale", 1f),
-                    maxProjectiles);
+                    MaxStack);
             }
         }
     }
 
     protected override bool CanManualCast()
     {
-        return canFireOrbitingShards && PassiveStackCount > 0;
+        return canFireOrbitingShards && CurrentStack > 0;
     }
 
     public override void InternalUse()
@@ -107,24 +97,16 @@ public class OrbitingIceShard : PassiveStackAbility
                 return;
             }
 
-            if (hitObject.TryGetComponent<BuffManagerComponent>(out var buffManagerComponent))
-            {
-                if (buffManagerComponent.CountBuff(typeof(Frost)) > 5)
-                {
-                    buffManagerComponent.ConsumeBuff(typeof(Frost));
-                    if (hitObject.TryGetComponent<MoveComponent>(out var moveComponent))
-                    {
-                        moveComponent.ApplyStun(ConfigParam("stunDuration", baseStunDuration));
-                    }
-                }
-            }
+            CombatCombos.TryFreeze(this, hit, ConfigParam("stunDuration", baseStunDuration));
         }
     }
 
 
+    internal const float UpgradedAilmentChance = 0.3f;
+
     protected override void ApplyUpdate1()
     {
-        this.BaseAilmentChance = 0.3f;
+        this.BaseAilmentChance = UpgradedAilmentChance;
     }
 
     protected override void ApplyUpdate2()
@@ -184,6 +166,7 @@ public class OrbitingIceShard : PassiveStackAbility
             }
 
             var projectileDirection = direction - projectile.GlobalPosition;
+            projectile.CastEffects = GlobalAbilitySpawner.CurrentCastEffects;
             projectile.OnDestroyed -= ProjectileOnOnDestroyed;
             projectile.SpawnRequest.Movement.Direction = projectileDirection;
             projectile.SpawnRequest.Movement.Speed = speed;

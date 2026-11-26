@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using CardBase.Scripts;
 using Godot;
 
@@ -12,7 +11,7 @@ public partial class AbilityPopupMenu : PanelContainer
 	[Signal]
 	public delegate void ClickedEventHandler(int index);
 	
-	public void ShowAbilities(IList<NetAbility> abilities)
+	public void ShowAbilities(IList<NetAbility> abilities, StatblockComponent stats)
 	{
 		abilityFrames.Clear();
 		foreach (var child in frameContainer.GetChildren())
@@ -20,13 +19,13 @@ public partial class AbilityPopupMenu : PanelContainer
 			child.QueueFree();
 		}
 		
-		var abilityList = abilities.OrderBy(x => x.Index).ToList();
-		foreach (var ability in abilityList)
+		foreach (var ability in abilities)
 		{
 			var af = abilityFrameScene.Instantiate<AbilityFrame>();
 			abilityFrames.Add(af);
 			frameContainer.AddChild(af);
 			af.SlotIndex = ability.Index;
+			af.BindStats(stats);
 			af.UpdateUi(ability);
 			af.Clicked += af_clicked;
 			

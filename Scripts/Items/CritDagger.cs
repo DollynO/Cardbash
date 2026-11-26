@@ -13,16 +13,14 @@ public partial class CritDagger : Item
         this.IconPath = "res://Sprites/Items/CritDagger.png";
     }
 
+    internal override StatModifier PickModifier =>
+        new(InstanceGuid, StatType.CritChance, StatOp.FlatAdd, ConfigParam("statIncrease", StatIncrease));
+
     public override void ApplyItem(IEntityComponent targetEntity)
     {
         if (targetEntity.TryGetComponent<StatblockComponent>(out var statblock))
         {
-            statblock.AddModifiers(
-                new StatModifier(
-                    InstanceGuid,
-                    StatType.CritChance,
-                    StatOp.FlatAdd,
-                    ConfigParam("statIncrease", StatIncrease)));
+            statblock.AddModifiers(PickModifier);
         }
     }
 

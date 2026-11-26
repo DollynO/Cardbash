@@ -36,7 +36,7 @@ public class NetAbility
             GUID = ability.GUID,
             IconPath = ability.IconPath,
             Index = index,
-            Cooldowns = new Vector2((float)ability.CurrentCooldown, (float)ability.BaseCooldown),
+            Cooldowns = new Vector2((float)ability.CurrentCooldown, (float)ability.BaseRechargeDuration),
             Stacks = new Vector2(ability.CurrentStack, ability.MaxStack),
             SkillLevel = ability.UpdateCounter,
         };
@@ -49,7 +49,9 @@ public class NetAbility
             { nameof(IconPath), IconPath },
             { nameof(GUID), GUID },
             { nameof(Index), Index },
-            {nameof(SkillLevel), SkillLevel },
+            { nameof(SkillLevel), SkillLevel },
+            { nameof(Stacks), Stacks },
+            { nameof(Cooldowns), Cooldowns },
         };
     }
 
@@ -61,12 +63,20 @@ public class NetAbility
             IconPath = (string)dict[nameof(IconPath)],
             Index = (int)dict[nameof(Index)],
             SkillLevel = (int)dict[nameof(SkillLevel)],
+            Stacks = dict[nameof(Stacks)].AsVector2(),
+            Cooldowns = dict[nameof(Cooldowns)].AsVector2(),
         };
     }
 }
 
 public partial class AbilityComponent : Node2D, IComponent
 {
+    public const int SlotCount = 4;
+    private const double BaseAbilityDelaySeconds = 0.4;
+    private double abilityDelayRemaining;
+    private float sharedCooldownDuration;
+    private double sharedCooldownDisplayEnd;
+    private Ability pendingManualCast;
     public IEntityComponent Parent { get; set; }
     public void SetParent(IEntityComponent component)
     {
@@ -75,7 +85,12 @@ public partial class AbilityComponent : Node2D, IComponent
 
     public RingContainer RingContainer { get; private set; }
 
-    public Dictionary<string, NetAbility> networkAbilities = new();
+    private readonly NetAbility[] slots = new NetAbility[SlotCount];
+    private readonly Vector2[] lastSentState = new Vector2[SlotCount];
+    private readonly Vector2[] runtimeState = new Vector2[SlotCount];
+    internal int LoadoutRevision { get; private set; }
+    private double timeSinceRuntimeUpdate;
+    public event Action<int, NetAbility> SlotChanged;
     public Dictionary<int, Ability> Abilities = new();
     private bool active = false;
     private bool cooldownsPaused = false;
@@ -111,34 +126,48 @@ public partial class AbilityComponent : Node2D, IComponent
 
     public void NotifyAbilityCasted(Ability ability)
     {
+        if (ability == pendingManualCast)
+        {
+            var reduction = ((PlayerCharacter)Parent).StatBlock.GetStat(StatType.AbilityDelayReduction);
+            abilityDelayRemaining = BaseAbilityDelaySeconds * (1 - reduction / 100.0);
+            sharedCooldownDuration = (float)abilityDelayRemaining;
+            var owner = ((PlayerCharacter)Parent).PlayerId;
+            if (owner != Multiplayer.GetUniqueId())
+                RpcId(owner, MethodName.StartSharedCooldownDisplay, sharedCooldownDuration);
+            pendingManualCast = null;
+        }
         Parent.EventBus.CombatEventBus.EmitAbilityCasted(new AbilityEventArgs(ability, Parent));
+    }
+
+    internal Vector2 GetSharedCooldown()
+    {
+        var remaining = Multiplayer.IsServer() ? abilityDelayRemaining
+            : Math.Max(0, sharedCooldownDisplayEnd - Time.GetTicksUsec() / 1_000_000.0);
+        return new Vector2((float)remaining, sharedCooldownDuration);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void StartSharedCooldownDisplay(float duration)
+    {
+        sharedCooldownDuration = duration;
+        sharedCooldownDisplayEnd = Time.GetTicksUsec() / 1_000_000.0 + duration;
     }
 
     public void ProcessAbilities(double delta, AbilityKeyState[] keyStates)
     {
-        if (keyStates.Length < Abilities.Count)
+        if (keyStates.Length < SlotCount)
         {
             throw new ArgumentOutOfRangeException();
         }
 
-        networkUpdateTime += (float)delta;
-        var shouldSync = networkUpdateTime >= NetworkUpdateInterval;
-        if (shouldSync)
+        abilityDelayRemaining = Math.Max(0, abilityDelayRemaining - delta);
+        for (var slot = 0; slot < SlotCount; slot++)
         {
-            networkUpdateTime = 0;
-        }
-
-        Godot.Collections.Dictionary<string, Variant> dict = null;
-        if (shouldSync)
-        {
-            dict = new Godot.Collections.Dictionary<string, Variant>();
-        }
-
-        foreach(var (key, ability) in Abilities) {
+            if (!Abilities.TryGetValue(slot, out var ability)) continue;
             if (active)
             {
                 ability.ProcessAbility((float)delta);
-                ability.HandleInput(keyStates[key], delta);
+                HandleManualInput(ability, keyStates[slot], delta);
             }
             
             if (!cooldownsPaused)
@@ -146,20 +175,33 @@ public partial class AbilityComponent : Node2D, IComponent
                 ability.UpdateCooldown(delta);
             }
 
-            if (shouldSync)
-            {
-                AddAbilitySyncEntry(dict, ability);
-            }
         }
 
-        if (shouldSync)
+        timeSinceRuntimeUpdate += delta;
+        networkUpdateTime += (float)delta;
+        if (networkUpdateTime >= NetworkUpdateInterval && Abilities.Count > 0)
         {
-            Rpc(MethodName.updateAbilities, dict);
+            networkUpdateTime = 0;
+            SyncAbilities();
         }
+    }
+
+    private void HandleManualInput(Ability ability, AbilityKeyState input, double delta)
+    {
+        if (input == AbilityKeyState.ABILITY_PRESSED)
+        {
+            // A charge-on-release ability reserves the cast until it fires or is cancelled.
+            if (abilityDelayRemaining > 0 || pendingManualCast?.HasPendingUse == true) return;
+            pendingManualCast = ability;
+        }
+
+        ability.HandleInput(input, delta);
+        if (pendingManualCast == ability && !ability.HasPendingUse) pendingManualCast = null;
     }
 
     public void InterruptAbilities()
     {
+        pendingManualCast = null;
         foreach (var ability in Abilities.Values)
         {
             ability.CancelAbility();
@@ -179,6 +221,7 @@ public partial class AbilityComponent : Node2D, IComponent
     public void EnterCardDrawPhase()
     {
         InterruptAbilities();
+        abilityDelayRemaining = 0;
         active = false;
         cooldownsPaused = true;
         foreach (var ability in Abilities.Values)
@@ -189,21 +232,33 @@ public partial class AbilityComponent : Node2D, IComponent
         SyncAbilities();
     }
 
+    public bool CanReceiveAbility(string guid)
+    {
+        return CanReceiveAbility(guid, out _);
+    }
+
+    private bool CanReceiveAbility(string guid, out Ability existing)
+    {
+        existing = Abilities.Values.FirstOrDefault(a => a.GUID == guid);
+        return existing?.CanUpgrade ?? (Abilities.Count < SlotCount);
+    }
+
     public bool AddUpdateAbility(string abilityGuid)
     {
-        if (Abilities.Values.FirstOrDefault(a => a.GUID == abilityGuid) is { } ability)
+        if (!CanReceiveAbility(abilityGuid, out var ability)) return false;
+
+        if (ability != null)
         {
             ability.ApplyUpdate();
             if (cooldownsPaused)
             {
                 ability.PrepareForCardDraw();
             }
-            Rpc(MethodName.updateNetworkAbilitySkillLevel, ability.GUID, ability.UpdateCounter);
-            SyncAbilities();
+            SyncLoadout();
             return true;
         }
 
-        var newAbility = (Ability)AbilityManager.Create(abilityGuid, (PlayerCharacter)Parent);
+        var newAbility = AbilityManager.Create(abilityGuid, (PlayerCharacter)Parent);
         if (newAbility == null)
         {
             return false;
@@ -214,52 +269,10 @@ public partial class AbilityComponent : Node2D, IComponent
             newAbility.PrepareForCardDraw();
         }
 
-        var index = 0;
-        
-        if (Abilities.Count > 0)
-        {
-            var indexList = Abilities.Keys.ToList();
-            indexList.Sort();
-
-            var maxIndex = Mathf.Max(indexList.Last(), 4);
-            for (var i = 0; i < maxIndex; i++)
-            {
-                if (indexList.Contains(i))
-                {
-                    continue;
-                }
-
-                index = i;
-                break;
-            }
-        }
-
+        var index = Enumerable.Range(0, SlotCount).First(slot => !Abilities.ContainsKey(slot));
         Abilities.Add(index, newAbility);
-        Rpc(MethodName.addNetworkAbility, newAbility.GUID, newAbility.IconPath, index);
-        SyncAbilities();
+        SyncLoadout();
         return true;
-    }
-
-    [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void addNetworkAbility(string guid, string iconPath,  int index)
-    {
-        var newNetAbility = new NetAbility()
-        {
-            GUID = guid,
-            IconPath = iconPath,
-            Index = index,
-            SkillLevel = 0,
-        };
-        networkAbilities.Add(guid, newNetAbility);
-    }
-    
-    [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void updateNetworkAbilitySkillLevel(string guid, int skillLevel)
-    {
-        if (networkAbilities.TryGetValue(guid, out var netAbility))
-        {
-            netAbility.SkillLevel = skillLevel;
-        }
     }
 
     public void Enable()
@@ -280,51 +293,39 @@ public partial class AbilityComponent : Node2D, IComponent
 
     private void SyncAbilities()
     {
-        if (!Multiplayer.IsServer())
+        if (!Multiplayer.IsServer() || Abilities.Count == 0) return;
+        var changed = false;
+        for (var slot = 0; slot < SlotCount; slot++)
         {
-            return;
+            runtimeState[slot] = Abilities.TryGetValue(slot, out var ability)
+                ? new Vector2((float)ability.CurrentCooldown, ability.CurrentStack) : Vector2.Zero;
+            changed |= runtimeState[slot] != lastSentState[slot];
         }
 
-        var dict = new Godot.Collections.Dictionary<string, Variant>();
-        foreach (var ability in Abilities.Values)
-        {
-            AddAbilitySyncEntry(dict, ability);
-        }
-
-        Rpc(MethodName.updateAbilities, dict);
+        // Repeat unchanged state occasionally so a lost final charge or cooldown recovers.
+        if (!changed && timeSinceRuntimeUpdate < 1) return;
+        timeSinceRuntimeUpdate = 0;
+        runtimeState.CopyTo(lastSentState, 0);
+        var owner = ((PlayerCharacter)Parent).PlayerId;
+        if (owner == Multiplayer.GetUniqueId()) UpdateRuntimeState(LoadoutRevision, runtimeState);
+        else RpcId(owner, MethodName.UpdateRuntimeState, LoadoutRevision, runtimeState);
     }
 
-    private static void AddAbilitySyncEntry(Godot.Collections.Dictionary<string, Variant> dict, Ability ability)
-    {
-        var netAbilityDict = new Godot.Collections.Dictionary<string, Variant>();
-        dict.Add(ability.GUID, netAbilityDict);
-        netAbilityDict["cdx"] = ability.CurrentCooldown;
-        netAbilityDict["cdy"] = ability.BaseCooldown;
-        netAbilityDict["sx"] = ability.CurrentStack;
-        netAbilityDict["sy"] = ability.MaxStack;
-    }
+    public NetAbility GetNetAbility(int slot) => slots[slot];
 
-    public IList<NetAbility> GetNetAbilities()
-    {
-        return networkAbilities.Values.OrderBy(v => v.Index).ToList();
-    }
+    public IList<NetAbility> GetNetAbilities() => slots.Where(ability => ability != null).ToList();
 
-    [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered)]
-    private void updateAbilities(Variant data)
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered)]
+    private void UpdateRuntimeState(int revision, Vector2[] state)
     {
-        var id = ((Node)this.Parent).Name;
-        if (Multiplayer.GetUniqueId() != long.Parse(id))
+        if (LoadoutRevision != revision || state.Length != SlotCount) return;
+        for (var i = 0; i < SlotCount; i++)
         {
-            return;
-        }
-
-        var dict = data.AsGodotDictionary<string, Variant>();
-
-        foreach (var entry in dict)
-        {
-            var abilityEntry = entry.Value.AsGodotDictionary<string, Variant>();
-            networkAbilities[entry.Key].Cooldowns = new Vector2((float)abilityEntry["cdx"], (float)abilityEntry["cdy"]);
-            networkAbilities[entry.Key].Stacks = new Vector2((int)abilityEntry["sx"], (int)abilityEntry["sy"]);
+            var ability = slots[i];
+            if (ability == null || (ability.Cooldowns.X == state[i].X && ability.Stacks.X == state[i].Y)) continue;
+            ability.Cooldowns = new Vector2(state[i].X, ability.Cooldowns.Y);
+            ability.Stacks = new Vector2(state[i].Y, ability.Stacks.Y);
+            SlotChanged?.Invoke(i, ability);
         }
     }
 
@@ -345,47 +346,46 @@ public partial class AbilityComponent : Node2D, IComponent
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true, TransferMode =  MultiplayerPeer.TransferModeEnum.Reliable)]
     private void swapAbilitiesServer(int targetIndex, int sourceIndex)
     {
-        Abilities.TryGetValue(sourceIndex, out var abilitySource);
-        Abilities.TryGetValue(targetIndex, out var abilityTarget);
+        if (!Multiplayer.IsServer() || Multiplayer.GetRemoteSenderId() != ((PlayerCharacter)Parent).PlayerId
+            || targetIndex is < 0 or >= SlotCount || targetIndex == sourceIndex
+            || !Abilities.Remove(sourceIndex, out var source)) return;
 
-        if (abilityTarget is null)
+        if (Abilities.TryGetValue(targetIndex, out var target))
         {
-            Abilities.Remove(sourceIndex);
-            Abilities.Add(targetIndex, abilitySource);
+            Abilities[sourceIndex] = target;
         }
-        else
-        {
-            if (abilitySource is not null)
-            {
-                
-                Abilities[targetIndex] = abilitySource;
-                Abilities[sourceIndex] = abilityTarget; 
-            }
-        }
-        
-        networkAbilities.Clear();
-        var dict = new Godot.Collections.Dictionary<string, Variant>();
-        foreach (var kvp in Abilities)
-        {
-            networkAbilities.Add(kvp.Value.GUID, NetAbility.CreateFromAbility(kvp.Value, kvp.Key));
-            dict.Add(kvp.Value.GUID, networkAbilities[kvp.Value.GUID].ToDict());
-        }
+        Abilities[targetIndex] = source;
 
-        var senderId = Multiplayer.GetRemoteSenderId();
-
-        if (senderId != 1)
-        {
-            Rpc(MethodName.syncNetworkAbilities, dict);
-        }
+        SyncLoadout();
     }
-    
-    [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = false,  TransferMode =  MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void syncNetworkAbilities(Godot.Collections.Dictionary<string, Variant> dict)
+
+    internal void RefreshRewardRecharge(string abilityGuid)
     {
-        networkAbilities.Clear();
-        foreach (var kvp in dict)
+        if (cooldownsPaused)
+            foreach (var ability in Abilities.Values)
+                if (abilityGuid == null || ability.GUID == abilityGuid) ability.PrepareForCardDraw();
+        SyncLoadout();
+    }
+
+    private void SyncLoadout()
+    {
+        var loadout = new Godot.Collections.Array<Godot.Collections.Dictionary<string, Variant>>();
+        foreach (var (slot, ability) in Abilities)
+            loadout.Add(NetAbility.CreateFromAbility(ability, slot).ToDict());
+
+        Rpc(MethodName.ReceiveLoadout, LoadoutRevision + 1, loadout);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveLoadout(int revision, Godot.Collections.Array<Godot.Collections.Dictionary<string, Variant>> loadout)
+    {
+        LoadoutRevision = revision;
+        Array.Clear(slots);
+        foreach (var entry in loadout)
         {
-            networkAbilities.Add(kvp.Key, NetAbility.CreateFromDict(kvp.Value.AsGodotDictionary<string, Variant>()));
+            var ability = NetAbility.CreateFromDict(entry);
+            slots[ability.Index] = ability;
         }
+        for (var i = 0; i < SlotCount; i++) SlotChanged?.Invoke(i, slots[i]);
     }
 }

@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CardBase.Scripts.Items;
+using CardBase.Scripts.Abilities;
+using CardBase.Scripts.PlayerScripts;
 using Godot;
 
 namespace CardBase.Scripts;
@@ -17,6 +19,29 @@ public partial class ItemManagerComponent : Node2D, IComponent
     public event EventHandler<ItemEventArgs> ItemRemoved;
     public event EventHandler<ItemEventArgs> ItemEnabled;
     public event EventHandler<ItemEventArgs> ItemDisabled;
+
+    internal double GetRewardRechargeMultiplier(string guid)
+    {
+        var multiplier = 1d;
+        foreach (var item in Items)
+            if (item is RewardItem reward) multiplier *= reward.GetRechargeMultiplier(guid);
+        return multiplier;
+    }
+
+    internal void NotifyRewardHit(PlayerCharacter attacker, AbilityVolume volume, HitContext hit, float damage)
+    {
+        foreach (var item in Items)
+            if (item is RewardItem reward)
+                reward.OnAbilityHit(attacker, volume.CastEffects ??= new AbilityCastEffects(), hit, damage);
+    }
+
+    internal int GetRewardDrawWeight(string guid)
+    {
+        var weight = 0;
+        foreach (var item in Items)
+            if (item is RewardItem reward) weight += reward.GetDrawWeight(guid);
+        return weight;
+    }
 
     public void AddNewItem(Item item)
     {

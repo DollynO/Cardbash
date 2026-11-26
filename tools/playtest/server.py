@@ -21,7 +21,8 @@ PROJECT = Path(__file__).resolve().parents[2]
 PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
 COMMANDS = ("ping", "state", "catalog", "tree", "events", "wait", "host", "join",
             "prepare_player", "start_match", "choose_card", "input", "click",
-            "place_player", "screenshot", "leave")
+            "place_player", "fail_next_pick", "hud", "arena", "swap_ability", "eliminate_players",
+            "change_item", "choose_reward", "screenshot", "leave")
 
 
 def tool(name, description, properties, required=(), read_only=False):

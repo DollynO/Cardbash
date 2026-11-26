@@ -13,16 +13,15 @@ public class IceOrb : Item
         this.IconPath = "res://Sprites/Items/ice_orb.png";
     }
 
+    internal override StatModifier PickModifier =>
+        new(InstanceGuid, StatType.DmgIceBonus, StatOp.FlatAdd, ConfigParam("damageModifier", StatIncrease));
+
     public override void ApplyItem(IEntityComponent targetEntity)
     {
         if (targetEntity.TryGetComponent<StatblockComponent>(out var statblock))
         {
             statblock.RemoveModifierSource(InstanceGuid);
-            statblock.AddModifiers(new StatModifier(
-                InstanceGuid,
-                StatType.DmgIceBonus,
-                StatOp.FlatAdd,
-                ConfigParam("damageModifier", StatIncrease)));
+            statblock.AddModifiers(PickModifier);
         }
     }
 

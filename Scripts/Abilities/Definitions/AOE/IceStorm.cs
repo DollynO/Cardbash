@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using CardBase.Scripts.Abilities.Buffs;
 using CardBase.Scripts.PlayerScripts;
 using Godot;
 
@@ -12,9 +11,6 @@ public class IceStorm : Ability
 
     public IceStorm(PlayerCharacter creator) : base(AbilityIds.IceStormGuid, creator)
     {
-        this.DisplayName = "IceStorm";
-        this.Description = "IceStorm";
-        this.IconPath = "res://Sprites/SkillIcons/Snow/10_Frost_Whirlwind.png";
     }
 
 
@@ -82,25 +78,8 @@ public class IceStorm : Ability
             Damages = damageDict
         };
         var hit = new Hit(source, ctx);
-        if (entity.TryGetComponent(out DamageAbleComponent dac))
-        {
-            dac.ReceiveHit(hit);
-        }
-        
-        if (UpdateCounter >= 2)
-        {
-            if (entity.TryGetComponent<BuffManagerComponent>(out var buffManagerComponent))
-            {
-                if (buffManagerComponent.CountBuff(typeof(Frost)) > 5)
-                {
-                    buffManagerComponent.ConsumeBuff(typeof(Frost));
-                    if (entity.TryGetComponent<MoveComponent>(out var moveComponent))
-                    {
-                        moveComponent.ApplyStun(ConfigParam("stunDuration", baseStunDuration));
-                    }
-                }
-            }
-        }
+        if (entity.TryGetComponent(out DamageAbleComponent dac) && dac.ReceiveHit(hit))
+            CombatCombos.TryFreeze(this, hit, ConfigParam("stunDuration", baseStunDuration));
     }
 
     private void CancelRuntimeObjects()

@@ -13,16 +13,15 @@ public class HolyOrb : Item
         this.IconPath = "res://Sprites/Items/holy_orb.png";
     }
 
+    internal override StatModifier PickModifier =>
+        new(InstanceGuid, StatType.DmgHolyBonus, StatOp.FlatAdd, ConfigParam("damageModifier", StatIncrease));
+
     public override void ApplyItem(IEntityComponent targetEntity)
     {
         if (targetEntity.TryGetComponent<StatblockComponent>(out var statblock))
         {
             statblock.RemoveModifierSource(InstanceGuid);
-            statblock.AddModifiers(new StatModifier(
-                InstanceGuid,
-                StatType.DmgHolyBonus,
-                StatOp.FlatAdd,
-                ConfigParam("damageModifier", StatIncrease)));
+            statblock.AddModifiers(PickModifier);
         }
     }
 

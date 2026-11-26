@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using CardBase.Scripts.Abilities.HitMods;
 using CardBase.Scripts.PlayerScripts;
 using Godot;
 using AgonyDebuff = CardBase.Scripts.Abilities.Buffs.DoTs.Agony;
@@ -10,39 +9,16 @@ namespace CardBase.Scripts.Abilities;
 
 public class Plagueburst : Ability
 {
-    private int consumedBuffs;
     private bool contagionBurstEnabled;
 
     public Plagueburst(PlayerCharacter creator) : base(AbilityIds.PlagueburstGuid, creator)
     {
-        DisplayName = "Plagueburst";
-        Description = "Bursts all corruption and agony buffs to cause damage. Upgrade 1: consumed debuffs spread to nearby enemies.";
-        IconPath = "res://Sprites/SkillIcons/Dark/15_Rod_of_Darkness.png";
-        _hitModifiers.Add(new ConsumeBuffHitModifier(
-            (count, context) => OnBuffConsumed(count, context, typeof(CorruptionDebuff)),
-            typeof(CorruptionDebuff),
-            true));
-        _hitModifiers.Add(new ConsumeBuffHitModifier(
-            (count, context) => OnBuffConsumed(count, context, typeof(AgonyDebuff)),
-            typeof(AgonyDebuff),
-            true));
-    }
-
-    private void OnBuffConsumed(int count, HitContext context, Type consumedType)
-    {
-
-        bool doubleBuffConsumed = consumedBuffs > 0;
-        consumedBuffs += count;
-        context.Damages[DamageType.Darkness].DamageNumber += (float)(count * BaseDamage);
-        if (contagionBurstEnabled)
+        _hitModifiers.Add(new StackComboHitModifier(this, (buff, count, hit) =>
         {
-            SpawnContagionBurst(context.Target, consumedType, count);
-        }
-
-        if (doubleBuffConsumed && UpdateCounter == 2)
-        {
-            context.Damages[DamageType.Darkness].DamageNumber *= 2;
-        }
+            if (contagionBurstEnabled)
+                SpawnContagionBurst(hit.Target, buff == CombatCombos.CorruptionStacks
+                    ? typeof(CorruptionDebuff) : typeof(AgonyDebuff), count);
+        }));
     }
 
     private void SpawnContagionBurst(IEntityComponent origin, Type consumedType, int consumedCount)
@@ -87,14 +63,14 @@ public class Plagueburst : Ability
 
             if (consumedType == typeof(CorruptionDebuff))
             {
-                buffManager.ApplyBuff(new CorruptionDebuff(Caller, target));
+                buffManager.ApplyBuff(new CorruptionDebuff(Caller, target) { OriginName = DisplayName });
             }
             else if (consumedType == typeof(AgonyDebuff))
             {
                 var stacksToSpread = Math.Min(consumedCount, ConfigParam("contagionAgonyStacks", 2));
                 for (var i = 0; i < stacksToSpread; i++)
                 {
-                    buffManager.ApplyBuff(new AgonyDebuff(Caller, target));
+                    buffManager.ApplyBuff(new AgonyDebuff(Caller, target) { OriginName = DisplayName });
                 }
             }
         }
@@ -128,7 +104,6 @@ public class Plagueburst : Ability
         {
             foreach (var player in playersHit)
             {
-                consumedBuffs = 0;
                 var damage = new Damage
                 {
                     DamageNumber = (float)BaseDamage,

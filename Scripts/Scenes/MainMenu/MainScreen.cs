@@ -4,7 +4,6 @@ using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using CardBase.Scripts.Cards;
 using CardBase.Scripts.PlayerScripts;
 using Godot.Collections;
 
@@ -35,7 +34,6 @@ public partial class MainScreen : Control
         LoadLobbySettings(_username.Text,  _ip_address.Text);
         UpdateLocalIpAddress();
         UpdateKeybindingButtons();
-        GlobalCardManager.Instance.Load();
     }
 
     // Called every frame. 'delta' is the elapsed time since the previous frame.

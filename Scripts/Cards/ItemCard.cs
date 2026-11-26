@@ -1,6 +1,4 @@
-﻿using System.Linq;
-using CardBase.Scripts.Abilities;
-using CardBase.Scripts.Items;
+﻿using CardBase.Scripts.Items;
 
 namespace CardBase.Scripts.Cards;
 
@@ -10,22 +8,12 @@ public partial class ItemCard : Card
     {
     }
 
-    public override void ApplyEffect(IContext context)
+    public override bool ApplyEffect(IContext context)
     {
-        if (context is not PlayerContext playerContext)
-        {
-            return;
-        }
+        if (context is not PlayerContext { player: { } player } || !player.TryGetComponent(out ItemManagerComponent items)
+            || ItemManager.Create(EffectGUID) is not Item item) return false;
 
-        if (playerContext.player == null)
-        {
-            return;
-        }
-
-        var item = ItemManager.Create(EffectGUID) as Item;
-        if (playerContext.player.TryGetComponent(out ItemManagerComponent imc))
-        {
-            imc.AddNewItem(item);
-        }
+        items.AddNewItem(item);
+        return true;
     }
 }

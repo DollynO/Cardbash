@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using CardBase.Scripts.PlayerScripts;
 using Godot;
 
@@ -7,17 +8,24 @@ namespace CardBase.Scripts.Abilities.HitMods;
 public class ExplodeOnHitModifier : IHitModifier
 {
     const float EXPLODE_BASE_RANGE = 50;
-    const float  EXPLODE_BASE_DAMAGE = 50;
+    internal const float ExplosionDamage = 50;
     private ExplodeStats _explodeStats;
     private IEntityComponent _caller;
-    private string _guid;
+    private readonly GlobalAbilitySpawner spawner;
     private readonly List<AbilityVolume> activeAoes = new();
     
-    public ExplodeOnHitModifier(IEntityComponent caller, string guid)
+    internal float? DamageOverride { get; init; }
+    internal float? RadiusOverride { get; init; }
+    internal float ActivationDelay { get; init; } = 3;
+    internal bool EchoDamageType { get; init; }
+    internal float AilmentChance { get; init; }
+    internal string EffectName { get; init; } = "Delayed blast";
+
+    public ExplodeOnHitModifier(IEntityComponent caller, GlobalAbilitySpawner spawner)
     {
         this._explodeStats = new ExplodeStats();
         this._caller = caller;
-        this._guid = string.Empty; //guid;
+        this.spawner = spawner;
     }
     
     public void ApplyBefore(HitContext ctx)
@@ -27,24 +35,27 @@ public class ExplodeOnHitModifier : IHitModifier
     public void ApplyAfter(HitContext ctx)
     {
         update_explode_stats();
-        if (ctx.Source is Node2D sourceNode)
+        if (ctx.Source is Node2D)
         {
-            var spawner = sourceNode.GetTree().Root
-                .GetNode<GlobalAbilitySpawner>("/root/Main/Game/GlobalAbilitySpawner");
+            activeAoes.RemoveAll(aoe => !GodotObject.IsInstanceValid(aoe));
+            var originName = ctx.OriginName;
+            var element = EchoDamageType && ctx.Damages.Count > 0
+                ? ctx.Damages.MaxBy(entry => entry.Value.DamageNumber).Key : DamageType.Fire;
+            if (element == DamageType.True) element = DamageType.Fire;
             var stats = new AbilityVolumeStats
             {
                 AbilityGUID = ctx.AbilityGuid,
-                ActivationTime = 3,
+                ActivationTime = ActivationDelay,
                 Radius = this._explodeStats.Range,
                 Owner =  ctx.Source,
                 IsStationary = true,
                 StationaryPosition = ((Node2D)ctx.Target).GlobalPosition,
                 Callbacks = new AbilityVolumeCallbacks()
                 {
-                    OnActivation = OnActivation,
+                    OnActivation = (targets, area) => OnActivation(targets, area, originName),
                 }
             };
-            ApplyDamagePreview(stats, DamageType.Fire);
+            ApplyDamagePreview(stats, element);
             var aoe = spawner.SpawnAbilityVolume(stats);
 
             if (aoe != null)
@@ -82,8 +93,8 @@ public class ExplodeOnHitModifier : IHitModifier
     void update_explode_stats()
     {        
         
-        _explodeStats.Damage = EXPLODE_BASE_DAMAGE;
-        _explodeStats.Range = EXPLODE_BASE_RANGE;
+        _explodeStats.Damage = DamageOverride ?? ExplosionDamage;
+        _explodeStats.Range = RadiusOverride ?? EXPLODE_BASE_RANGE;
         
         if (_caller.TryGetComponent(out StatblockComponent sbc))
         {
@@ -92,25 +103,25 @@ public class ExplodeOnHitModifier : IHitModifier
 
     }
 
-    private void OnActivation(List<IEntityComponent> obj, AbilityVolume aoeBase)
+    private void OnActivation(List<IEntityComponent> obj, AbilityVolume aoeBase, string originName)
     {
-        var dict = new Dictionary<DamageType, Damage>();
-        var damage = new Damage()
-        {
-            AilmentChance = 0,
-            Type = DamageType.Fire,
-            DamageNumber = _explodeStats.Damage,
-        };
-        dict.Add(DamageType.Fire, damage);
-
+        var type = aoeBase.BaseDamageType;
         foreach (var entity in obj)
         {
+            var damage = new Damage
+            {
+                AilmentChance = AilmentChance,
+                Type = type,
+                DamageNumber = _explodeStats.Damage,
+            };
             var hitContext = new HitContext
             {
                 Source = _caller,
                 Target = entity,
-                AbilityGuid = _guid,
-                Damages = dict
+                AbilityGuid = string.Empty,
+                OriginName = originName,
+                EffectName = EffectName,
+                Damages = new Dictionary<DamageType, Damage> { [type] = damage }
             };
             var hit = new Hit(aoeBase, hitContext);
             if (entity.TryGetComponent(out DamageAbleComponent dac))

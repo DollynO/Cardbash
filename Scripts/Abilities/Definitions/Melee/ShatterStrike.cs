@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using CardBase.Scripts.Abilities.HitMods;
 using CardBase.Scripts.PlayerScripts;
 using Godot;
 
@@ -9,11 +8,7 @@ public class ShatterStrike : Ability
 {
     public ShatterStrike(PlayerCharacter creator) : base(AbilityIds.ShatterStrikeGuid, creator)
     {
-        this.DisplayName = "Shatter Strike";
-        this.Description = "A brutal melee blow that consumes all stacks of Frost on the target, detonating the icy buildup. The chill explodes into shards, stunning the enemy briefly while dealing heavy cold-infused damage.";
-        this.IconPath = "res://Sprites/SkillIcons/Snow/18_Ice_Sword.png";
-
-        this._hitModifiers.Add(new FrostShatterHitModifier());
+        _hitModifiers.Add(new StackComboHitModifier(this));
     }
 
     public override void RoundReset()

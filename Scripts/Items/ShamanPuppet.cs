@@ -13,12 +13,14 @@ public partial class ShamanPuppet : Item
         this.IconPath = "res://Sprites/Items/shaman_puppet.png";
     }
 
+    internal override StatModifier PickModifier =>
+        new(InstanceGuid, StatType.GlobalAilmentChance, StatOp.FlatAdd, ConfigParam("ailmentChance", AilmentChanceIncrease));
+
     public override void ApplyItem(IEntityComponent targetEntity)
     {
         if (targetEntity.TryGetComponent<StatblockComponent>(out var statblock))
         {
-            statblock.AddModifiers(new StatModifier(InstanceGuid, StatType.GlobalAilmentChance, StatOp.FlatAdd,
-                ConfigParam("ailmentChance", AilmentChanceIncrease)));
+            statblock.AddModifiers(PickModifier);
         }
     }
 

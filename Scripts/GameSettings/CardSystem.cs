@@ -13,7 +13,13 @@ public partial class CardSystem : Node
     private Dictionary<int, List<CardState>> serverHandCards = new();
     private Dictionary<int, Dictionary<string, int>> serverExhaustionCounts = new();
     private List<CardState> handCards = new();
-    public GameManager gameManager;
+    private readonly GameManager gameManager;
+    private readonly Dictionary<int, Card> picks = new();
+    private readonly HashSet<long> freeRerolls = new();
+    internal bool HasFreeReroll { get; private set; }
+    private int draftNumber;
+    private int displayedDraft;
+    public bool HasPendingPicks => serverHandCards.Count > 0;
     
     public event EventHandler<DrawCardEventArgs> UpdateHandCardsEventHandler;
     
@@ -22,15 +28,37 @@ public partial class CardSystem : Node
         this.gameManager = gameManager;
     }
 
+    internal void SetRoundWinner(Team winner)
+    {
+        freeRerolls.Clear();
+        foreach (var player in gameManager.GetPlayers())
+        {
+            var earned = player.TeamId == winner?.TeamId;
+            if (earned) freeRerolls.Add(player.PlayerId);
+            RpcId(player.PlayerId, MethodName.SyncFreeReroll, earned);
+        }
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void SyncFreeReroll(bool available) => HasFreeReroll = available;
+
+    internal void ExpireFreeRerolls()
+    {
+        foreach (var id in freeRerolls) RpcId(id, MethodName.SyncFreeReroll, false);
+        freeRerolls.Clear();
+    }
+
     public void DrawCards(int amount)
     {
         if (!Multiplayer.IsServer()) return;
         
+        draftNumber++;
         serverHandCards.Clear();
         foreach (var player in gameManager.GetPlayers())
         {
-            serverHandCards.Add((int)player.PlayerId, DrawCardsPlayer(amount, player));
-            UpdateCardsServer((int)player.PlayerId, serverHandCards[(int)player.PlayerId]);
+            var hand = DrawCardsPlayer(amount, player);
+            if (hand.Count > 0) serverHandCards.Add((int)player.PlayerId, hand);
+            UpdateCardsServer((int)player.PlayerId, hand);
             SyncDeckExhaustion(player);
         }
     }
@@ -43,12 +71,13 @@ public partial class CardSystem : Node
             dict.Add(card.guid, card.locked);
         }
 
-        RpcId(id, MethodName.UpdateCards, dict);
+        RpcId(id, MethodName.UpdateCards, draftNumber, dict);
     }
 
-    [Rpc(MultiplayerApi.RpcMode.AnyPeer,  CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void UpdateCards(Godot.Collections.Dictionary<string, bool> dict)
+    [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void UpdateCards(int draft, Godot.Collections.Dictionary<string, bool> dict)
     {
+        displayedDraft = draft;
         handCards.Clear();
         foreach (var card in dict)
         {
@@ -74,17 +103,18 @@ public partial class CardSystem : Node
         var rng = new Random();
         var cards = new List<Card>();
         foreach (var deckCard in player.Deck.Cards.Where(c =>
-                     GetServerExhaustionCount(playerId, c.Key.EffectGUID) == 0
+                     IsEligible(player, c.Key) && GetServerExhaustionCount(playerId, c.Key.EffectGUID) == 0
                      && (excludedCardGuids == null || !excludedCardGuids.Contains(c.Key.EffectGUID))))
         {
-            for (var i = 0; i < deckCard.Value.Count; i++)
+            var weight = deckCard.Value.Count + player.ItemManagerComponent.GetRewardDrawWeight(deckCard.Key.EffectGUID);
+            for (var i = 0; i < weight; i++)
             {
                 cards.Add(deckCard.Key);
             }
         }
         
         var handCards = new List<CardState>();
-        if (includeLockedCard && lockedCards.TryGetValue(player, out var cardGuid))
+        if (includeLockedCard && lockedCards.Remove(player, out var cardGuid) && cards.Any(c => c.EffectGUID == cardGuid))
         {
             handCards.Add(new CardState
             {
@@ -93,7 +123,6 @@ public partial class CardSystem : Node
             });
             amount--;
             cards.RemoveAll(c => c.EffectGUID == cardGuid);
-            lockedCards.Remove(player);
         }
         
         for (var i = 0; i < amount; i++)
@@ -120,21 +149,14 @@ public partial class CardSystem : Node
     {
         if (player == null) return;
 
-        Rpc(MethodName.rerollHandServer, player.PlayerId);
+        RpcId(1, MethodName.rerollHandServer, displayedDraft);
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void rerollHandServer(int playerId)
+    private void rerollHandServer(int draft)
     {
-        if (!Multiplayer.IsServer()) return;
-
-        var senderId = Multiplayer.GetRemoteSenderId();
-        if (senderId != 0 && senderId != playerId)
-        {
-            return;
-        }
-
-        var player = gameManager.GetPlayers().FirstOrDefault(p => p.PlayerId == playerId);
+        var playerId = Multiplayer.GetRemoteSenderId();
+        var player = DraftPlayer(playerId, draft);
         if (player == null) return;
 
         if (!serverHandCards.TryGetValue(playerId, out var playerHand) || playerHand.Count == 0)
@@ -154,11 +176,12 @@ public partial class CardSystem : Node
             return;
         }
 
-        if (!gameManager.ScoreSystem.TryRemoveFromTeamScore(player, gameManager.Settings.CardRerollCosts))
+        if (!freeRerolls.Remove(playerId) && !gameManager.ScoreSystem.TryRemoveFromTeamScore(player, gameManager.Settings.CardRerollCosts))
         {
             return;
         }
 
+        RpcId(playerId, MethodName.SyncFreeReroll, false);
         lockedCards.Remove(player);
         serverHandCards[playerId] = rerolledHand;
         UpdateCardsServer(playerId, serverHandCards[playerId]);
@@ -208,15 +231,14 @@ public partial class CardSystem : Node
     {
         if (card == null || player == null) return;
         
-        Rpc(MethodName.lockCardServer, player.PlayerId, card.EffectGUID);
+        RpcId(1, MethodName.lockCardServer, displayedDraft, card.EffectGUID);
     }
     
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void lockCardServer(int playerId, string cardGuid)
+    private void lockCardServer(int draft, string cardGuid)
     {
-        if (!Multiplayer.IsServer()) return;
-        
-        var player = gameManager.GetPlayers().FirstOrDefault(p => p.PlayerId == playerId);
+        var playerId = Multiplayer.GetRemoteSenderId();
+        var player = DraftPlayer(playerId, draft);
         if (player == null) return;
         
         if (!serverHandCards.TryGetValue(playerId, out var playerHand) ||
@@ -251,15 +273,14 @@ public partial class CardSystem : Node
     {
         if (card == null || player == null) return;
         
-        Rpc(MethodName.unlockCardServer, player.PlayerId, card.EffectGUID);
+        RpcId(1, MethodName.unlockCardServer, displayedDraft, card.EffectGUID);
     }
         
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void unlockCardServer(int playerId, string cardGuid)
+    private void unlockCardServer(int draft, string cardGuid)
     {
-        if (!Multiplayer.IsServer()) return;
-        
-        var player = gameManager.GetPlayers().FirstOrDefault(p => p.PlayerId == playerId);
+        var playerId = Multiplayer.GetRemoteSenderId();
+        var player = DraftPlayer(playerId, draft);
         if (player == null) return;
 
         if (!lockedCards.TryGetValue(player, out var lockedCardGuid) || lockedCardGuid != cardGuid)
@@ -280,62 +301,87 @@ public partial class CardSystem : Node
         UpdateCardsServer(playerId, serverHandCards[playerId]);
     }
 
-    private void NotifyCardUnlocked(string cardGuid)
+    private PlayerCharacter DraftPlayer(int id, int draft)
     {
-        EventBus.Instance.CardSystemEventBus.EmitCardUnlocked(new CardEventArgs(cardGuid));
+        return Multiplayer.IsServer() && draft == draftNumber && serverHandCards.ContainsKey(id)
+            ? gameManager.GetPlayerCharacter(id) : null;
     }
 
-    public bool CanSelectCard(int playerId, string cardGuid)
+    private static bool IsEligible(PlayerCharacter player, Card card)
     {
-        if (!Multiplayer.IsServer())
-        {
-            return false;
-        }
-
-        return serverHandCards.TryGetValue(playerId, out var playerHand)
-               && playerHand.Any(card => card.guid == cardGuid);
+        return card.CardType != CardType.Ability || player.AbilityComponent.CanReceiveAbility(card.EffectGUID);
     }
-    
-    public void ServerApplyCards(List<string> cardGuids, PlayerCharacter player)
-    {
-        var selectableCardGuids = cardGuids
-            .Distinct()
-            .Where(cardGuid => CanSelectCard((int)player.PlayerId, cardGuid))
-            .ToList();
 
-        if (lockedCards.TryGetValue(player, out var lockedCardGuid) && selectableCardGuids.Contains(lockedCardGuid))
+    public void SubmitPick(string guid)
+    {
+        RpcId(1, MethodName.ReceivePick, displayedDraft, guid);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceivePick(int draft, string guid)
+    {
+        var id = Multiplayer.GetRemoteSenderId();
+        var player = DraftPlayer(id, draft);
+        if (player == null) return;
+
+        var hand = serverHandCards[id];
+        var card = player.Deck.Cards.Keys.FirstOrDefault(c => c.EffectGUID == guid);
+        if (card == null || !IsEligible(player, card) || !hand.Any(c => c.guid == guid))
         {
-            lockedCards.Remove(player);
+            UpdateCardsServer(id, hand);
+            return;
         }
 
-        foreach (var cardGuid in selectableCardGuids)
+        picks.Add(id, card);
+        serverHandCards.Remove(id);
+    }
+
+    public void ApplyPicks()
+    {
+        foreach (var id in picks.Keys.ToArray())
         {
-            SetServerExhaustionCount((int)player.PlayerId, cardGuid, 2);
-            EventBus.Instance.CardSystemEventBus.EmitCardPicked(new CardEventArgs(cardGuid, player));
-            if (GlobalCardManager.Instance.AbilityCards.ContainsKey(cardGuid))
+            if (!picks.Remove(id, out var card)) continue;
+            var player = gameManager.GetPlayerCharacter(id);
+            if (player == null) continue;
+            if (lockedCards.GetValueOrDefault(player) == card.EffectGUID) lockedCards.Remove(player);
+            string failure = null;
+            try
             {
-                applyAbility(cardGuid, player);
+                if (!card.ApplyEffect(new PlayerContext { player = player }))
+                    failure = "Card effect was unavailable.";
             }
-            else if (GlobalCardManager.Instance.ItemCards.TryGetValue(cardGuid, out var item))
+            catch (Exception error)
             {
-                applyItem(item, player);
+                failure = error.Message;
             }
-        }
 
-        SyncDeckExhaustion(player);
+            if (failure != null)
+            {
+                GD.PushWarning($"Draft {draftNumber}, player {id}, card {card.EffectGUID}: {failure}");
+                RpcId(id, MethodName.PickFailed, card.DisplayName);
+                continue;
+            }
+
+            SetServerExhaustionCount(id, card.EffectGUID, 2);
+            EventBus.Instance.CardSystemEventBus.EmitCardPicked(new CardEventArgs(card.EffectGUID, player));
+            SyncDeckExhaustion(player);
+        }
     }
 
-    private void applyAbility(string guid, PlayerCharacter player)
+    [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void PickFailed(string cardName)
     {
-        if (player.TryGetComponent(out AbilityComponent abilityComponent))
-        {
-            abilityComponent.AddUpdateAbility(guid);
-        }
+        gameManager.Hud.ShowDraftFailure(cardName);
     }
 
-    private void applyItem(ItemCard item, PlayerCharacter player)
+    public void RemovePlayer(PlayerCharacter player)
     {
-        item.ApplyEffect(new PlayerContext() { player = player });
+        var id = (int)player.PlayerId;
+        picks.Remove(id);
+        freeRerolls.Remove(id);
+        serverHandCards.Remove(id);
+        serverExhaustionCounts.Remove(id);
+        lockedCards.Remove(player);
     }
 
     private void SyncDeckExhaustion(PlayerCharacter player)

@@ -22,12 +22,10 @@ public partial class HealthComponent : Node2D, IComponent
 
     private Godot.Collections.Dictionary<string, float> maxHealthChanges = new();
     private readonly List<DamageHistoryEntry> _recentDamage = new();
-    private GameManager gameManager;
     
     public override void _Ready()
     {
         Name = "HealthComponent";
-        gameManager = GetNode<GameManager>("/root/Main/Game");
         ReplicationHelper.CreateSynchronizer(this,
             new ReplicationProperties(new NodePath($":{nameof(MaxHealth)}"), SceneReplicationConfig.ReplicationMode.OnChange),
             new ReplicationProperties(new NodePath($":{nameof(CurrentHealth)}"), SceneReplicationConfig.ReplicationMode.OnChange));
@@ -40,6 +38,11 @@ public partial class HealthComponent : Node2D, IComponent
         _recentDamage.Clear();
     }
 
+    internal void ResetForRound(float newMaxHealth) => Rpc(MethodName.ReceiveRoundHealth, newMaxHealth);
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ReceiveRoundHealth(float newMaxHealth) => Reset(newMaxHealth);
+
     public void SetCurrentHealth(float health)
     {
         if (!Multiplayer.IsServer())
@@ -50,7 +53,10 @@ public partial class HealthComponent : Node2D, IComponent
         CurrentHealth = Mathf.Clamp(health, 0, MaxHealth);
     }
 
-    public void ApplyDamage(Damage damage, IEntityComponent component)
+    public void ApplyDamage(Damage damage, IEntityComponent component, string effectName = null) =>
+        ApplyHitDamage(damage, component, effectName, damage);
+
+    internal void ApplyHitDamage(Damage damage, IEntityComponent component, string effectName, object hit)
     {
         if (IsDead)
         {
@@ -61,16 +67,22 @@ public partial class HealthComponent : Node2D, IComponent
         damageValue = Mathf.Abs(damageValue);
         var previousHealth = CurrentHealth;
         CurrentHealth = Mathf.Clamp(CurrentHealth - damageValue, 0, MaxHealth);
-        TrackDamage(component, damage.Type, previousHealth - CurrentHealth);
+        if (Parent is PlayerCharacter && previousHealth > CurrentHealth)
+        {
+            var now = Godot.Time.GetTicksMsec() / 1000.0;
+            var source = GetEntityDisplayName(component);
+            var cause = string.IsNullOrWhiteSpace(effectName) ? source : $"{effectName} · {source}";
+            _recentDamage.Add(new(now, hit, cause, damage.Type, previousHealth - CurrentHealth));
+            _recentDamage.RemoveAll(entry => now - entry.Timestamp > DamagePreviewWindowSeconds);
+        }
         Parent.EventBus.CombatEventBus.EmitDamageTaked(new DamageEventArgs(component, Parent, damage));
 
         if (IsDead)
         {
-            var damagePreview = BuildDamagePreview();
             if (Parent is PlayerCharacter victimPlayer)
             {
                 var killerPlayer = component as PlayerCharacter;
-                gameManager?.NotifyPlayerDeath(victimPlayer, killerPlayer, damagePreview);
+                victimPlayer.Match.NotifyPlayerDeath(victimPlayer, killerPlayer, BuildDamagePreview(hit));
             }
             Parent.EventBus.CombatEventBus.EmitKilled(new KilledEventArgs(component, Parent));
         }
@@ -83,55 +95,24 @@ public partial class HealthComponent : Node2D, IComponent
             Type = DamageType.True,
             AilmentChance = 0f,
             DamageNumber = Mathf.Abs(damageValue),
-        }, component);
+        }, component, null);
     }
 
-    private void TrackDamage(IEntityComponent source, DamageType damageType, float damageAmount)
+    private string BuildDamagePreview(object finishingHit)
     {
-        if (damageAmount <= 0f)
-        {
-            return;
-        }
-
-        var now = Godot.Time.GetTicksMsec() / 1000.0;
-        _recentDamage.Add(new DamageHistoryEntry(now, source, damageType, damageAmount));
-        PruneDamageHistory(now);
-    }
-
-    private void PruneDamageHistory(double now)
-    {
-        _recentDamage.RemoveAll(entry => now - entry.Timestamp > DamagePreviewWindowSeconds);
-    }
-
-    private string BuildDamagePreview()
-    {
-        var now = Godot.Time.GetTicksMsec() / 1000.0;
-        PruneDamageHistory(now);
-
-        if (_recentDamage.Count == 0)
-        {
-            return string.Empty;
-        }
-
-        var entries = _recentDamage
-            .GroupBy(entry => new DamagePreviewKey(GetEntityDisplayName(entry.Source), entry.DamageType))
-            .Select(group => new
+        var final = _recentDamage.Where(entry => ReferenceEquals(entry.Hit, finishingHit)).ToList();
+        if (final.Count == 0) return "";
+        static string Amounts(IEnumerable<DamageHistoryEntry> entries) => string.Join(" + ",
+            entries.GroupBy(e => e.DamageType).Select(g =>
             {
-                group.Key.SourceName,
-                group.Key.DamageType,
-                Damage = group.Sum(entry => entry.Amount),
-            })
-            .Where(entry => entry.Damage > 0f)
-            .OrderByDescending(entry => entry.Damage)
-            .Take(DamagePreviewMaxEntries)
-            .Select(entry => $"{entry.SourceName} {FormatDamageAmount(entry.Damage)} {entry.DamageType}");
-
-        return string.Join("  |  ", entries);
-    }
-
-    private static int FormatDamageAmount(float damage)
-    {
-        return Mathf.Max(1, Mathf.RoundToInt(damage));
+                var amount = g.Sum(e => e.Amount);
+                return $"{(amount < 0.01f ? "<0.01" : amount.ToString("0.##"))} {g.Key}";
+            }));
+        var lines = new List<string> { $"Finishing hit · {final[0].Cause} · {Amounts(final)}" };
+        lines.AddRange(_recentDamage.Where(e => !ReferenceEquals(e.Hit, finishingHit))
+            .GroupBy(e => e.Cause).OrderByDescending(g => g.Sum(e => e.Amount))
+            .Take(DamagePreviewMaxEntries - 1).Select(g => $"{g.Key} · {Amounts(g)}"));
+        return string.Join("\n", lines);
     }
 
     private static string GetEntityDisplayName(IEntityComponent entity)
@@ -139,6 +120,7 @@ public partial class HealthComponent : Node2D, IComponent
         return entity switch
         {
             PlayerCharacter player => player.PlayerName,
+            BattleRoyaleArea => "Arena boundary",
             Node node when !string.IsNullOrWhiteSpace(node.Name) => node.Name,
             _ => "Unknown",
         };
@@ -214,9 +196,8 @@ public partial class HealthComponent : Node2D, IComponent
 
     private readonly record struct DamageHistoryEntry(
         double Timestamp,
-        IEntityComponent Source,
+        object Hit,
+        string Cause,
         DamageType DamageType,
         float Amount);
-
-    private readonly record struct DamagePreviewKey(string SourceName, DamageType DamageType);
 }

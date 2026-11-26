@@ -8,8 +8,6 @@ public class GrapplingHookAbility : ProjectileAbility
 {
     public GrapplingHookAbility(PlayerCharacter creator) : base(AbilityIds.GrapplingHookGuid, creator)
     {
-        this.Description = "Fires a grappling hook that pulls the enemy to the caster.";
-        this.IconPath = "res://Sprites/SkillIcons/Metal/17_Magnet.png";
     }
 
 

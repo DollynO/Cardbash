@@ -324,6 +324,11 @@ public partial class DebugConsoleWindow : PanelContainer
             return "Usage: stat <player> <stat|list> <value|reset>";
         }
 
+        if (senderId != 1 && !args[2].Equals("list", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Only the host can change player stats.";
+        }
+
         if (!TryResolvePlayer(args[1], senderId, out var player, out var error))
         {
             return error;

@@ -134,11 +134,15 @@ Every command takes `instance_id`, `command`, and an optional `arguments` object
 | `state` | Players, peer ID, stage, positions, health, abilities, hand, viewport size |
 | `catalog` | Available ability/item GUIDs and display names |
 | `tree` | `depth` (default 5, max 12); up to 500 nodes, UI labels and rectangles |
-| `events` | Last 200 gameplay event names and timestamps |
+| `events` | Last 200 gameplay events with timestamps, including team and total for score changes |
 | `host`, `join` | `port` (default 18080), `username`; joins localhost only |
-| `prepare_player` | `team`, optional `cards` mapping GUIDs to counts; readies the local player |
-| `start_match` | Host only; `cards_per_round` (default 1) |
+| `prepare_player` | `team` and optional `cards` mapping GUIDs to counts, or `saved_deck_guid` to select a saved deck |
+| `start_match` | Host sets `cards_per_round` (default 1) and optionally `points_to_win`, `friendly_fire`, and `chaos_draft` |
+| `arena` | Map edges, camera limits, battle royale bounds and player IDs whose collision shapes overlap a body |
+| `eliminate_players` | Host applies lethal damage to the listed `players` in combat. Supply `killer_id` for player damage or omit it for an environmental death. |
 | `choose_card` | `guid` from the currently visible hand |
+| `choose_reward` | `choice` is `0` to accept into a free slot, the zero-based slot to replace if both are full, or `-1` to skip |
+| `fail_next_pick` | Host injects one effect failure for a draft card using `player_id` and `guid` |
 | `input` | `actions` array, `frames` (1–300), optional `aim: {x,y}`, `aim_space: "world"` or `"viewport"` |
 | `click` | `position: {x,y}` in logical viewport coordinates |
 | `place_player` | Host-only test setup: `player_id`, world `position: {x,y}` |
@@ -181,12 +185,17 @@ Force-killing the MCP process may require manually stopping its Godot children.
 ```sh
 python3 -m unittest discover -s tools/playtest -v
 python3 tools/playtest/smoke_test.py --rendered --godot /path/to/Godot_4.7_mono
+python3 tools/playtest/four_peer_test.py
+python3 tools/playtest/combo_test.py
+python3 tools/playtest/round_rewards_test.py
 dotnet build CardBase.csproj --configuration ExportRelease
 ```
 
-The integration test checks authentication rejection, two-player lobby setup,
-card selection, movement replication, Fireball damage replication, screenshots,
-and returning to the menu. Omit `--rendered` for headless logic testing.
+The two-peer integration test covers draft failures, saved decks with host-defined
+Fireball variants, passive stack limits, and a two-round combat victory. A local UDP
+relay adds 50 ms of delay in each direction, drops every ninth datagram, and
+interrupts client input to measure stopping distance and prediction recovery.
+Use `--rendered` to exercise screenshot capture as well.
 
 Protocol reference: [MCP stdio](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports).
 Codex configuration: [MCP servers](https://developers.openai.com/codex/mcp/).

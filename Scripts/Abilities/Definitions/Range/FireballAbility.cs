@@ -9,11 +9,8 @@ public class FireballAbility : ProjectileAbility
 {
     private ExplodeOnHitModifier explodeOnHitModifier;
 
-    public FireballAbility(PlayerCharacter creator) : base(AbilityIds.FireballGuid, creator)
+    public FireballAbility(string guid, PlayerCharacter creator) : base(guid, creator)
     {
-        this.DisplayName = "Fireball";
-        this.Description = "Fireball Description";
-        this.IconPath = "res://Sprites/SkillIcons/Fire/7_Fireball.png";
     }
 
     public override void RoundReset()
@@ -34,7 +31,7 @@ public class FireballAbility : ProjectileAbility
 
     protected override void ApplyUpdate2()
     {
-        explodeOnHitModifier = new ExplodeOnHitModifier(Caller, GUID);
+        explodeOnHitModifier = new ExplodeOnHitModifier(Caller, GlobalAbilitySpawner);
         this._hitModifiers.Add(explodeOnHitModifier);
     }
 

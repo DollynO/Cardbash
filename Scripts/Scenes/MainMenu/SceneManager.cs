@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Godot;
 
 public partial class SceneManager : Node
@@ -19,7 +20,6 @@ public partial class SceneManager : Node
     {
         Instance = this;
         Menu = MenuScene.Instantiate();
-        DeckBuilder = DeckBuilderScene.Instantiate();
         LoadMenuScene();
 #if TOOLS
         CardBase.Playtesting.PlaytestBridge.Attach(this);
@@ -40,6 +40,8 @@ public partial class SceneManager : Node
     public void LoadMenuScene()
     {
         Remove(DeckBuilder);
+        DeckBuilder?.QueueFree();
+        DeckBuilder = null;
         UnloadLobby();
         UnloadGame();
 
@@ -53,6 +55,7 @@ public partial class SceneManager : Node
     public void LoadDeckBuilderScene()
     {
         Remove(Menu);
+        DeckBuilder = DeckBuilderScene.Instantiate();
         AddChild(DeckBuilder);
     }
 
@@ -67,15 +70,7 @@ public partial class SceneManager : Node
 
     public void LoadGameScene(GameModeSettings gameSettings)
     {
-        UnloadLobby();
-        Game ??= GameScene.Instantiate();
-
-        if (Game is GameManager manager)
-        {
-            manager.SetStats(gameSettings);
-        }
-        AddChild(Game);
-        Rpc(MethodName.loadGameOnClient);
+        Rpc(MethodName.OpenMatch, JsonSerializer.Serialize(gameSettings));
     }
 
     public void LeaveGame()
@@ -84,13 +79,15 @@ public partial class SceneManager : Node
         AddChild(Menu);
     }
 
-    [Rpc(CallLocal = false, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void loadGameOnClient()
+    [Rpc(CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void OpenMatch(string settings)
     {
         UnloadLobby();
 
-        Game ??= GameScene.Instantiate();
-        AddChild(Game);
+        var match = GameScene.Instantiate<GameManager>();
+        match.Settings = JsonSerializer.Deserialize<GameModeSettings>(settings);
+        Game = match;
+        AddChild(match);
     }
 
     private void UnloadLobby()

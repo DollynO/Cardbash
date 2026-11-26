@@ -13,16 +13,15 @@ public class PhysicalOrb : Item
         this.IconPath = "res://Sprites/Items/physical_orb.png";
     }
 
+    internal override StatModifier PickModifier =>
+        new(InstanceGuid, StatType.DmgPhysicalBonus, StatOp.FlatAdd, ConfigParam("damageModifier", StatIncrease));
+
     public override void ApplyItem(IEntityComponent targetEntity)
     {
         if (targetEntity.TryGetComponent<StatblockComponent>(out var statblock))
         {
             statblock.RemoveModifierSource(InstanceGuid);
-            statblock.AddModifiers(new StatModifier(
-                InstanceGuid,
-                StatType.DmgPhysicalBonus,
-                StatOp.FlatAdd,
-                ConfigParam("damageModifier", StatIncrease)));
+            statblock.AddModifiers(PickModifier);
         }
     }
 

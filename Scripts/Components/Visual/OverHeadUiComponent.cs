@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CardBase.Scripts.PlayerScripts;
 using Godot;
 
 namespace CardBase.Scripts;
@@ -71,7 +72,7 @@ public partial class OverHeadUiComponent : Node2D, IComponent
 
         Scale = Vector2.One / ((Node2D)Parent).Scale;
 
-        if (!Multiplayer.IsServer())
+        if (!Multiplayer.IsServer() || Parent is PlayerCharacter { Match.Phase: MatchPhase.Loading })
         {
             return;
         }

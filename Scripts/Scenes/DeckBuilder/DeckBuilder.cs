@@ -39,10 +39,11 @@ public partial class DeckBuilder : Control
     public override void _Ready()
     {
 
+        GlobalCardManager.Instance.LoadLocalDecks();
         _deleteButton.Disabled = true;
         _mainScreen = ResourceLoader.Load("res://Scenes/MainScreen.tscn") as PackedScene;
 
-        _cardTemplate = ResourceLoader.Load("res://Prefabs/Cards/CardTemplate.res") as PackedScene;
+        _cardTemplate = ResourceLoader.Load("res://Prefabs/Cards/CardTemplate.tscn") as PackedScene;
         _deckCardDisplayLineTemplate = ResourceLoader.Load("res://Prefabs/Cards/DeckCardDisplayLine.res") as PackedScene;
 
         _deckList.ItemSelected += id => _on_deck_selected((Deck)_deckList.GetItemMetadata((int)id));
@@ -261,7 +262,6 @@ public partial class DeckBuilder : Control
         foreach (var card in cards.Values)
         {
             var cardTemplate = _cardTemplate.Instantiate() as CardTemplate;
-            cardTemplate.CardType = type;
 
             if (cardTemplate == null)
             {

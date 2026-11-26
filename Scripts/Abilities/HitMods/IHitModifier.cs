@@ -11,10 +11,27 @@ public interface IHitModifier
     public void ApplyAfter(HitContext ctx);
 }
 
+internal sealed class AbilityCastEffects
+{
+    private Dictionary<string, float> spent;
+
+    internal float Spend(string effectId, float requested, float cap)
+    {
+        var used = spent?.GetValueOrDefault(effectId) ?? 0;
+        var granted = System.Math.Clamp(requested, 0, System.Math.Max(0, cap - used));
+        if (granted > 0) (spent ??= new())[effectId] = used + granted;
+        return granted;
+    }
+}
+
 public class HitContext
 {
     public IEntityComponent Source { get; set; }
     public string AbilityGuid { get; set; }
+    // Secondary effects can retain the originating ability without triggering its on-hit modifiers again.
+    internal string OriginName { get; set; }
+    internal string EffectName { get; init; }
+    internal ComboCue? ComboTriggered { get; set; }
     public IEntityComponent Target { get; set; }
     public Dictionary<DamageType, Damage> Damages { get; set; }
 }

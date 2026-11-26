@@ -1,7 +1,7 @@
 [gd_scene load_steps=6 format=3 uid="uid://h3vkd3vmb12d"]
 
 [ext_resource type="Script" path="res://CardDrawTemplate.cs" id="1_7roni"]
-[ext_resource type="PackedScene" uid="uid://kjmx4hc47ru5" path="res://Prefabs/Cards/CardTemplate.res" id="2_2xk7w"]
+[ext_resource type="PackedScene" path="res://Prefabs/Cards/CardTemplate.tscn" id="2_2xk7w"]
 [ext_resource type="PackedScene" uid="uid://d1mdwyqwxe0ba" path="res://Prefabs/Buttons/blue_button.tscn" id="3_vc43k"]
 [ext_resource type="PackedScene" uid="uid://dcrvnet8y28ok" path="res://Prefabs/Buttons/red_button.res" id="4_jeei0"]
 

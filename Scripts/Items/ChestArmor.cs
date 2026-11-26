@@ -13,11 +13,14 @@ public partial class ChestArmor : Item
         this.IconPath = "res://Sprites/Items/ArmorItem.png";
     }
 
+    internal override StatModifier PickModifier =>
+        new(InstanceGuid, StatType.Armor, StatOp.FlatAdd, ConfigParam("statIncrease", StatIncrease));
+
     public override void ApplyItem(IEntityComponent targetEntity)
     {
         if (targetEntity.TryGetComponent<StatblockComponent>(out var statblock))
         {
-            statblock.AddModifiers(new StatModifier(InstanceGuid, StatType.Armor, StatOp.FlatAdd, ConfigParam("statIncrease", StatIncrease)));
+            statblock.AddModifiers(PickModifier);
         }
     }
 

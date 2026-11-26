@@ -23,22 +23,15 @@ public class Aegis : PassiveStackAbility, IHitInterceptor
 
     public Aegis(IEntityComponent creator) : base(AbilityIds.AegisGuid, creator)
     {
-        DisplayName = "Aegis";
-        Description = "Passively creates Aegis charges that block incoming projectiles.";
-        IconPath = "res://Sprites/SkillIcons/Holy/15_Holy_Shield.png";
-
         if (creator != null)
         {
             ringRadius = ConfigParam("ringRadius", ringRadius);
-            var maxCharges = ConfigParam("maxCharges", 3);
-            InitializePassiveStacks(maxCharges);
-
             if (creator.TryGetComponent(out AbilityComponent abilityComponent))
             {
                 ring = abilityComponent.RingContainer.AddRing(
                     ringRadius,
                     ConfigParam("ringScale", 0.5f),
-                    maxCharges);
+                    MaxStack);
             }
 
             if (creator.TryGetComponent(out DamageAbleComponent dac))
@@ -165,7 +158,7 @@ public class Aegis : PassiveStackAbility, IHitInterceptor
 
     public bool TryBlock(in Hit hit)
     {
-        if (hit.Source is Projectile projectile && PassiveStackCount > 0)
+        if (hit.Source is Projectile projectile && CurrentStack > 0)
         {
             var slotIndex = (ring?.GetStackCount() ?? 0) - 1;
             if (slotIndex >= 0)

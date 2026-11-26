@@ -19,7 +19,9 @@ public class HitResolver
         var hitMods = new List<IHitModifier>();
         if (ctx.Source.TryGetComponent<AbilityComponent>(out var component) && !string.IsNullOrEmpty(ctx.AbilityGuid))
         {
-            var abilityHitMods = component.Abilities.FirstOrDefault(a => a.Value.GUID == ctx.AbilityGuid).Value.GetHitModifiers();
+            var ability = component.Abilities.Values.FirstOrDefault(a => a.GUID == ctx.AbilityGuid);
+            ctx.OriginName ??= ability?.DisplayName;
+            var abilityHitMods = ability?.GetHitModifiers();
             if (abilityHitMods != null)
             {
                 hitMods.AddRange(abilityHitMods);
@@ -45,10 +47,14 @@ public class HitResolver
         ctx.Source.TryGetComponent<StatblockComponent>(out var sourceStatblock);        
         DamageCalculator.CalculateTotalDamage(ctx.Damages, damageMods, targetStatblock, sourceStatblock);
 
+        if (string.IsNullOrEmpty(ctx.OriginName) && !string.IsNullOrEmpty(ctx.AbilityGuid))
+            ctx.OriginName = GameSettings.GameplayConfigManager.GetEntry(GameSettings.GameplayConfigKind.Ability, ctx.AbilityGuid)?.DisplayName;
+        var name = string.IsNullOrWhiteSpace(ctx.EffectName) || ctx.OriginName == ctx.EffectName ? ctx.OriginName :
+            string.IsNullOrWhiteSpace(ctx.OriginName) ? ctx.EffectName : $"{ctx.OriginName} · {ctx.EffectName}";
         foreach (var dmg in ctx.Damages)
         {
-            targetHealthComponent.ApplyDamage(ctx.Damages[dmg.Key], ctx.Source);
-            ApplyDamageTypeAilment(dmg.Value.Type, dmg.Value.AilmentChance, ctx.Source, ctx.Target);
+            targetHealthComponent.ApplyHitDamage(dmg.Value, ctx.Source, name, ctx);
+            ApplyDamageTypeAilment(dmg.Value.Type, dmg.Value.AilmentChance, ctx);
         }
 
         if (!targetHealthComponent.IsDead)
@@ -60,8 +66,10 @@ public class HitResolver
         }
     }
 
-    private static void ApplyDamageTypeAilment(DamageType type, float ailmentChance, IEntityComponent attacker, IEntityComponent target)
+    private static void ApplyDamageTypeAilment(DamageType type, float ailmentChance, HitContext hit)
     {
+        var attacker = hit.Source;
+        var target = hit.Target;
         if (!target.TryGetComponent<BuffManagerComponent>(out var buffManagerComponent))
         {
             return;
@@ -77,12 +85,12 @@ public class HitResolver
         switch (type)
         {
             case DamageType.Fire:
-                buffManagerComponent.ApplyBuff(new BurnDebuff(attacker, target));
+                buffManagerComponent.ApplyBuff(new BurnDebuff(attacker, target) { OriginName = hit.OriginName });
                 break;
             case DamageType.Physical:
                 break;
             case DamageType.Poison:
-                buffManagerComponent.ApplyBuff(new PoisonDebuff(attacker, target));
+                buffManagerComponent.ApplyBuff(new PoisonDebuff(attacker, target) { OriginName = hit.OriginName });
                 break;
             case DamageType.Ice:
                 buffManagerComponent.ApplyBuff(new Frost(attacker, target));

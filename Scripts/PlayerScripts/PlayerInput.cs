@@ -22,7 +22,7 @@ public enum AbilityKeyState
 
 public partial class PlayerInput : MultiplayerSynchronizer
 {
-    private const int AbilitySlotCount = 4;
+
     
     [Export]
     public float XDirection;
@@ -37,7 +37,7 @@ public partial class PlayerInput : MultiplayerSynchronizer
         new Queue<AbilityKeyState>(),
         new Queue<AbilityKeyState>()
     };
-    private readonly bool[] heldAbilities = new bool[AbilitySlotCount];
+    private readonly bool[] heldAbilities = new bool[AbilityComponent.SlotCount];
     private bool gameplayInputBlockedLastFrame;
 
     [Export]
@@ -134,8 +134,8 @@ public partial class PlayerInput : MultiplayerSynchronizer
 
     public AbilityKeyState[] ConsumeAbilityKeyStates()
     {
-        var states = new AbilityKeyState[AbilitySlotCount];
-        for (var i = 0; i < AbilitySlotCount; i++)
+        var states = new AbilityKeyState[AbilityComponent.SlotCount];
+        for (var i = 0; i < AbilityComponent.SlotCount; i++)
         {
             if (pendingAbilityStates[i].Count > 0)
             {
@@ -183,7 +183,7 @@ public partial class PlayerInput : MultiplayerSynchronizer
             return;
         }
 
-        for (var i = 0; i < AbilitySlotCount; i++)
+        for (var i = 0; i < AbilityComponent.SlotCount; i++)
         {
             SendAbilityReleased(i);
         }
@@ -215,7 +215,7 @@ public partial class PlayerInput : MultiplayerSynchronizer
 
     private bool IsValidAbilityRequest(int slot)
     {
-        if (slot is < 0 or >= AbilitySlotCount)
+        if (!Multiplayer.IsServer() || slot is < 0 or >= AbilityComponent.SlotCount)
         {
             return false;
         }

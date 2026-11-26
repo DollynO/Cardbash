@@ -14,34 +14,18 @@ public partial class LifeArmour : Item
         this.IconPath = "res://Sprites/Items/life_armour.png";
     }
 
+    internal override StatModifier PickModifier =>
+        new(InstanceGuid, StatType.Life, StatOp.FlatAdd, ConfigParam("statIncrease", StatIncrease));
+
     public override void ApplyItem(IEntityComponent targetEntity)
     {
-        var statIncrease = ConfigParam("statIncrease", StatIncrease);
-        lifeModifier ??= new StatModifier(InstanceGuid, StatType.Life, StatOp.FlatAdd, statIncrease);
-        lifeModifier.Value = statIncrease;
+        var configured = PickModifier;
+        lifeModifier ??= configured;
+        lifeModifier.Value = configured.Value;
 
-        if (targetEntity.TryGetComponent<StatblockComponent>(out var statblock))
-        {
-            statblock.RemoveModifierSource(InstanceGuid);
-            statblock.AddModifiers(lifeModifier);
-        }
-
-        if (targetEntity.TryGetComponent<HealthComponent>(out var healthComponent))
-        {
-            healthComponent.ApplyMod(lifeModifier);
-        }
+        ApplyStatItemModifier(targetEntity, lifeModifier);
     }
 
-    public override void RemoveItem(IEntityComponent targetEntity)
-    {
-        if (targetEntity.TryGetComponent<StatblockComponent>(out var statblock))
-        {
-            statblock.RemoveModifierSource(InstanceGuid);
-        }
-
-        if (lifeModifier != null && targetEntity.TryGetComponent<HealthComponent>(out var healthComponent))
-        {
-            healthComponent.RemoveMod(lifeModifier.Id);
-        }
-    }
+    public override void RemoveItem(IEntityComponent targetEntity) =>
+        RemoveStatItemModifier(targetEntity, lifeModifier);
 }

@@ -22,9 +22,6 @@ public class ChargingBeam : Ability
     public ChargingBeam(IEntityComponent creator) : base(AbilityIds.ChargingBeamGuid, creator)
     {
         TriggerStrategy = new BeamTriggerStrategy();
-        this.DisplayName = "Charging Beam";
-        this.Description = "Charging Beam.";
-        this.IconPath = "res://Sprites/SkillIcons/Snow/11_Ice_Ray.png";
     }
 
     public override void RoundReset()
@@ -133,8 +130,8 @@ public class ChargingBeam : Ability
             this.deltaSum += delta;
             if (deltaSum >= ConfigParam("damageTickInterval", 0.5f))
             {
-                var shockBuffCount = Mathf.Max(buffManagerComponent.CountBuff(typeof(ShockDebuff)), 1);
-                var dmg = new Damage() { AilmentChance = this.BaseAilmentChance, DamageNumber = (float)this.BaseDamage * shockBuffCount * deltaSum, Type = this.BaseType };
+                var combo = CombatCombos.Evaluate(GUID, UpdateCounter, buffManagerComponent);
+                var dmg = new Damage() { AilmentChance = this.BaseAilmentChance, DamageNumber = (float)this.BaseDamage * combo.DamageMultiplier * deltaSum, Type = this.BaseType };
                 deltaSum = 0;
 
                 var dict = new Dictionary<DamageType, Damage>
@@ -155,7 +152,7 @@ public class ChargingBeam : Ability
                 dac.ReceiveHit(hit);
                 buffManagerComponent.ApplyBuff(new ShockDebuff(ctx.Source, ctx.Target));
 
-                if (shockBuffCount % Mathf.Max(1, ConfigParam("shockAoeStackInterval", 5)) == 0)
+                if (combo.TriggersBurst)
                 {
                     var aoeStats = new AbilityVolumeStats
                     {
@@ -173,7 +170,7 @@ public class ChargingBeam : Ability
                         Owner = Caller,
                     };
                     ApplyVolumeDamagePreview(aoeStats);
-                    GlobalAbilitySpawner.SpawnAbilityVolume(aoeStats);
+                    GlobalAbilitySpawner.SpawnAbilityVolume(aoeStats)?.InheritCastEffects(_ray);
                 }
             }
 
@@ -182,6 +179,7 @@ public class ChargingBeam : Ability
 
     private void onAoeActivation(List<IEntityComponent> obj, AbilityVolume aoeBase)
     {
+        CombatCombos.Confirm(Caller, aoeBase, ComboCue.ShockBurst);
         var dict = new Dictionary<DamageType, Damage>();
         var damage = new Damage()
         {

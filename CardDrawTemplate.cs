@@ -1,6 +1,7 @@
 using CardBase.Scripts;
 using CardBase.Scripts.Cards;
 using Godot;
+using CardBase.Scripts.PlayerScripts;
 
 public partial class CardDrawTemplate : Control
 {
@@ -53,15 +54,11 @@ public partial class CardDrawTemplate : Control
 		EmitSignal(SignalName.CardClicked, card);
 	}
 
-	public void SetCard(Card card, string displayName = null)
+	public void SetCard(Card card, PlayerCharacter player)
 	{
-		_cardTemplate.Card = card;
-		if (!string.IsNullOrWhiteSpace(displayName))
-		{
-			_cardTemplate.SetDisplayName(displayName);
-		}
+		_cardTemplate.ShowOffer(card, player);
 	}
-	
+
 	public void NotifyCardSelected(string card_guid)
 	{
 		if (_cardTemplate.Card == null || card_guid != _cardTemplate.Card.EffectGUID)

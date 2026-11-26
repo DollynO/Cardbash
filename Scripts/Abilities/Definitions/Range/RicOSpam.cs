@@ -15,9 +15,6 @@ public class RicOSpam : ProjectileAbility
 
     public RicOSpam(PlayerCharacter creator) : base(AbilityIds.RicOSpamGuid, creator)
     {
-        this.DisplayName = "Ric-O-Spam";
-        this.Description = "SPAAAM. Upgrade 1: increases maximum stacks. Upgrade 2: cloned projectiles gain 20% speed per generation, up to 3x.";
-        this.IconPath = "res://Sprites/SkillIcons/Metal/3_Saw.png";
         this.SpawnDelay = 0.5f;
     }
 
@@ -116,6 +113,7 @@ public class RicOSpam : ProjectileAbility
                 {
                     return;
                 }
+                add_proj.InheritCastEffects(projectile);
 
                 add_proj.OnCollision += _onProjectileCollided;
                 add_proj.OnPiercing += _onProjectilePierced;
@@ -214,7 +212,7 @@ public class RicOSpam : ProjectileAbility
             AilmentChance = 0f,
             DamageNumber = selfDamage,
             Type = DamageType.Physical,
-        }, Caller);
+        }, Caller, $"{DisplayName} · Recoil");
     }
 
     protected override void InternalCancel()

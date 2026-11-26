@@ -7,7 +7,7 @@ namespace CardBase.Scripts.PlayerScripts;
 
 public static class AbilityKeyBindings
 {
-    public const int SlotCount = 4;
+    public const int SlotCount = AbilityComponent.SlotCount;
     public const string SettingsPath = "user://ability_key_bindings.txt";
 
     public static readonly string[] AbilityActions = { "Ability1", "Ability2", "Ability3", "Ability4" };

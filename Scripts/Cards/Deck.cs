@@ -30,13 +30,14 @@ public enum DeckIconNumber
     Gold = 4,
 }
 
-public partial class Deck : Node
+public partial class Deck : Resource
 {
     public string DisplayName;
     public string GUID;
     public Texture2D Icon { get; private set; }
     public int IconNumber { get; private set; }
     public Dictionary<Card, Counter> Cards = new();
+    internal Dictionary<string, int> UnavailableCards { get; } = new();
 
     public Dictionary ToDict()
     {
@@ -56,24 +57,31 @@ public partial class Deck : Node
 
     public static Deck FromDict(Dictionary dict)
     {
-        var deck = new Deck();
-        deck.DisplayName = dict["dName"].ToString();
-        deck.GUID = dict["Guid"].ToString();
-        deck.IconNumber = (int)dict["IconNumber"];
-        foreach (var cardPair in (Dictionary<string, int>)dict["Cards"])
+        if (!dict.TryGetValue("dName", out var name) || name.VariantType != Variant.Type.String
+            || !dict.TryGetValue("Guid", out var guid) || guid.VariantType != Variant.Type.String
+            || !dict.TryGetValue("IconNumber", out var icon) || icon.VariantType != Variant.Type.Int
+            || !dict.TryGetValue("Cards", out var entries) || entries.VariantType != Variant.Type.Dictionary)
+            return null;
+
+        var cards = new Dictionary<Card, Counter>();
+        foreach (var (key, value) in entries.AsGodotDictionary())
         {
-            var cardGUID = cardPair.Key;
-            var cardType = cardPair.Value / 1000;
-            var count = cardPair.Value % 1000;
-            Card card = (CardType)cardType switch
+            if (key.VariantType != Variant.Type.String || value.VariantType != Variant.Type.Int) return null;
+            var encoded = value.AsInt64();
+            var count = (int)(encoded % 1000);
+            if (count <= 0) return null;
+            var catalog = GlobalCardManager.Instance;
+            Card card = (encoded / 1000) switch
             {
-                CardType.Ability => GlobalCardManager.Instance.AbilityCards[cardGUID],
-                CardType.Item => GlobalCardManager.Instance.ItemCards[cardGUID],
-                _ => throw new Exception()
+                (int)CardType.Ability when catalog.AbilityCards.TryGetValue((string)key, out var ability) => ability,
+                (int)CardType.Item when catalog.ItemCards.TryGetValue((string)key, out var item) => item,
+                _ => null
             };
-            deck.Cards.Add(card, new Counter(count));
+            if (card == null) return null;
+            cards.Add(card, new Counter(count));
         }
 
+        var deck = new Deck { DisplayName = (string)name, GUID = (string)guid, IconNumber = (int)icon, Cards = cards };
         return deck;
     }
 

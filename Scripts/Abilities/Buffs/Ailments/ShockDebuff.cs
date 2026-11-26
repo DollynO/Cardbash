@@ -4,6 +4,7 @@ namespace CardBase.Scripts.Abilities.Buffs;
 
 public class ShockDebuff : Buff
 {
+    internal const string BuffId = "25C6FDD0-4499-4F9E-AC8D-0655C6965FD3";
     private StatModifier stat_modifier;
     private float base_reduction = 5;
 
@@ -16,7 +17,7 @@ public class ShockDebuff : Buff
         this.MaxStacks = 10;
         this.IsStackable = true;
         this.IsRefreshable = true;
-        this.Guid = "25C6FDD0-4499-4F9E-AC8D-0655C6965FD3";
+        this.Guid = BuffId;
         stat_modifier = new StatModifier(System.Guid.NewGuid().ToString("N"), StatType.EnergyShield, StatOp.PercentAdd, -base_reduction);
     }
 

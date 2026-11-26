@@ -12,9 +12,6 @@ public class Agony : ProjectileAbility
 
     public Agony(PlayerCharacter creator) : base(AbilityIds.AgnoyAbilitGuid, creator)
     {
-        this.DisplayName = "Agony";
-        this.Description = "Applies Agony debuff.";
-        this.IconPath = "res://Sprites/SkillIcons/Dark/7_Black_Label.png";
     }
 
     public override void RoundReset()
@@ -92,7 +89,7 @@ public class Agony : ProjectileAbility
         var stackCount = UpdateCounter >= 1 ? 4 : 1;
         for (var i = 0; i < stackCount; i++)
         {
-            buffManager.ApplyBuff(new CardBase.Scripts.Abilities.Buffs.DoTs.Agony(Caller, target));
+            buffManager.ApplyBuff(new CardBase.Scripts.Abilities.Buffs.DoTs.Agony(Caller, target) { OriginName = DisplayName });
         }
     }
 

@@ -7,14 +7,10 @@ namespace CardBase.Scripts.Abilities;
 
 public class PoisonJab : Ability
 {
-    private bool toxicWoundEnabled;
     private bool venomDashEnabled;
 
     public PoisonJab(PlayerCharacter creator) : base(AbilityIds.PoisonJabGuid, creator)
     {
-        this.DisplayName = "Poison Jab";
-        this.Description = "Well poison jab. Upgrade 1: poisoned targets take increased poison damage briefly. Upgrade 2: lunge before the jab.";
-        this.IconPath = "res://Sprites/SkillIcons/Poison/20_Poison_Bone.png";
     }
 
     public override void RoundReset()
@@ -54,8 +50,8 @@ public class PoisonJab : Ability
 
         foreach (var playerCharacter in arg1)
         {
-            var targetWasPoisoned = playerCharacter.TryGetComponent(out BuffManagerComponent buffManager)
-                                    && buffManager.CountBuff(typeof(PoisonDebuff)) > 0;
+            playerCharacter.TryGetComponent(out BuffManagerComponent buffManager);
+            var canApplyToxicWound = CombatCombos.Evaluate(GUID, UpdateCounter, buffManager).IsActive;
             var damage = new Damage
             {
                 DamageNumber = (float)BaseDamage,
@@ -77,13 +73,14 @@ public class PoisonJab : Ability
             if (playerCharacter.TryGetComponent(out DamageAbleComponent dac))
             {
                 var hitLanded = dac.ReceiveHit(hit);
-                if (hitLanded && toxicWoundEnabled && targetWasPoisoned && buffManager != null)
+                if (hitLanded && canApplyToxicWound && CombatTargeting.ShouldAbilityAffect(Caller, playerCharacter))
                 {
                     buffManager.ApplyBuff(new ToxicWound(
                         Caller,
                         playerCharacter,
                         ConfigParam("toxicWoundPoisonDamageIncrease", 0.25f),
                         ConfigParam("toxicWoundDuration", 4f)));
+                    CombatCombos.Confirm(Caller, arg2, ComboCue.ToxicWound);
                 }
             }
         }
@@ -91,7 +88,6 @@ public class PoisonJab : Ability
 
     protected override void ApplyUpdate1()
     {
-        toxicWoundEnabled = true;
     }
 
     protected override void ApplyUpdate2()

@@ -10,6 +10,12 @@ public class BaseDoTBuff : Buff
     protected DamageType BaseDamageType;
     protected DamageAbleComponent dac;
     private float tickAccumulator;
+    internal string OriginName { get; set; }
+
+    internal void RecordReapplication(BaseDoTBuff added)
+    {
+        if ((IsStackable || IsRefreshable) && OriginName != added.OriginName) OriginName = null;
+    }
 
     public BaseDoTBuff(IEntityComponent caller, IEntityComponent target) : base(caller, target)
     {
@@ -52,6 +58,8 @@ public class BaseDoTBuff : Buff
         var ctx = new HitContext
         {
             Source = Caller,
+            OriginName = OriginName,
+            EffectName = DisplayName,
             Target = Target,
             Damages = new System.Collections.Generic.Dictionary<DamageType, Damage>()
             {

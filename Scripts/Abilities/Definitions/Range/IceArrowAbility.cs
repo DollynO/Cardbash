@@ -8,9 +8,6 @@ public class IceArrowAbility : ProjectileAbility
 {
     public IceArrowAbility(PlayerCharacter creator) : base(AbilityIds.IceArrowGuid, creator)
     {
-        this.DisplayName = "Ice Arrow";
-        this.Description = "Fires an ice arrow";
-        this.IconPath = "res://Sprites/SkillIcons/Snow/8_Ice_Arrow.png";
     }
 
     protected override ProjectileRuntime GetProjectileRuntime()

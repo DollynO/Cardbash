@@ -78,6 +78,7 @@ public abstract class Ability : BaseCardableObject
     protected float ChargePower;
 
     private bool activated;
+    internal bool HasPendingUse => activated;
     private bool useSucceeded = true;
 
     protected bool AutoCast = false;
@@ -86,10 +87,8 @@ public abstract class Ability : BaseCardableObject
 
     private AbilityKeyState lastInputState = AbilityKeyState.ABILITY_NONE;
 
-    protected GlobalAbilitySpawner GlobalAbilitySpawner => globalAbilitySpawner ??= ((Node2D)Caller).GetTree().Root
-        .GetNode<GlobalAbilitySpawner>("/root/Main/Game/GlobalAbilitySpawner");
-
-    private GlobalAbilitySpawner globalAbilitySpawner;
+    protected GlobalAbilitySpawner GlobalAbilitySpawner { get; }
+    private readonly GameplayConfigEntry definition;
 
     protected Ability(string guid, IEntityComponent creator) : base(guid)
     {
@@ -97,6 +96,9 @@ public abstract class Ability : BaseCardableObject
         MaxStack = 1;
         BaseCooldown = 1.0;
         Caller = creator;
+        definition = GameplayConfigManager.GetEntry(GameplayConfigKind.Ability, guid);
+        ApplyGameplayConfig(definition);
+        GlobalAbilitySpawner = (creator as PlayerCharacter)?.Match.AbilitySpawner;
     }
 
     public virtual List<IHitModifier> GetHitModifiers()
@@ -151,14 +153,7 @@ public abstract class Ability : BaseCardableObject
                     CurrentStack++;
                     Activate();
                     Use();
-                    if (Caller.TryGetComponent(out StatblockComponent statblock))
-                    {
-                        CurrentCooldown = BaseCooldown * statblock.GetStat(StatType.CooldownReduction);
-                    }
-                    else
-                    {
-                        CurrentCooldown = BaseCooldown;
-                    }
+                    CurrentCooldown = GetCooldownDuration();
                 }
             }
         }
@@ -173,14 +168,7 @@ public abstract class Ability : BaseCardableObject
             if (CurrentCooldown <= 0)
             {
                 CurrentStack++;
-                if (Caller.TryGetComponent(out StatblockComponent statblock))
-                {
-                    CurrentCooldown = BaseCooldown * statblock.GetStat(StatType.CooldownReduction);
-                }
-                else
-                {
-                    CurrentCooldown = BaseCooldown;
-                }
+                CurrentCooldown = GetCooldownDuration();
             }
         }
     }
@@ -194,11 +182,14 @@ public abstract class Ability : BaseCardableObject
         return false;
     }
 
+    internal double BaseRechargeDuration => BaseCooldown * (Caller != null
+        && Caller.TryGetComponent(out ItemManagerComponent items) ? items.GetRewardRechargeMultiplier(GUID) : 1);
+
     protected double GetCooldownDuration()
     {
-        return Caller.TryGetComponent(out StatblockComponent statblock)
-            ? BaseCooldown * statblock.GetStat(StatType.CooldownReduction)
-            : BaseCooldown;
+        return Caller != null && Caller.TryGetComponent(out StatblockComponent statblock)
+            ? BaseRechargeDuration * statblock.GetStat(StatType.CooldownReduction)
+            : BaseRechargeDuration;
     }
 
     public virtual bool Activate()
@@ -240,7 +231,16 @@ public abstract class Ability : BaseCardableObject
         if (this.activated)
         {
             useSucceeded = true;
-            InternalUse();
+            var previousCast = GlobalAbilitySpawner?.CurrentCastEffects;
+            if (GlobalAbilitySpawner != null) GlobalAbilitySpawner.CurrentCastEffects = new AbilityCastEffects();
+            try
+            {
+                InternalUse();
+            }
+            finally
+            {
+                if (GlobalAbilitySpawner != null) GlobalAbilitySpawner.CurrentCastEffects = previousCast;
+            }
             this.activated = false;
             if (useSucceeded && Caller.TryGetComponent(out AbilityComponent ac))
             {
@@ -259,7 +259,7 @@ public abstract class Ability : BaseCardableObject
 
     }
 
-    public virtual void ApplyGameplayConfig(GameplayConfigEntry config)
+    private void ApplyGameplayConfig(GameplayConfigEntry config)
     {
         if (config == null)
         {
@@ -271,7 +271,7 @@ public abstract class Ability : BaseCardableObject
         if (!string.IsNullOrWhiteSpace(config.IconPath)) IconPath = config.IconPath;
         if (config.Cooldown.HasValue) BaseCooldown = config.Cooldown.Value;
         if (config.BaseDamage.HasValue) BaseDamage = config.BaseDamage.Value;
-        if (config.MaxStack.HasValue) MaxStack = config.MaxStack.Value;
+        if (config.MaxStack.HasValue) MaxStack = System.Math.Max(1, config.MaxStack.Value);
         if (config.BaseAilmentChance.HasValue) BaseAilmentChance = (float)config.BaseAilmentChance.Value;
         if (config.DamageType.HasValue
             && System.Enum.IsDefined(typeof(DamageType), config.DamageType.Value))
@@ -282,12 +282,12 @@ public abstract class Ability : BaseCardableObject
 
     protected float ConfigParam(string paramName, float fallback)
     {
-        return GameplayConfigManager.GetAbilityParam(GUID, paramName, fallback);
+        return definition?.GetParam(paramName, fallback) ?? fallback;
     }
 
     protected int ConfigParam(string paramName, int fallback)
     {
-        return GameplayConfigManager.GetAbilityParam(GUID, paramName, fallback);
+        return Mathf.RoundToInt(ConfigParam(paramName, (float)fallback));
     }
 
     protected void ApplyProjectileConfig(ProjectileSpawnRequest request)
@@ -403,6 +403,8 @@ public abstract class Ability : BaseCardableObject
 
         lastInputState = state;
     }
+
+    public bool CanUpgrade => UpdateCounter < 2;
 
     public void ApplyUpdate()
     {

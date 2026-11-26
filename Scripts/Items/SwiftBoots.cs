@@ -13,12 +13,14 @@ public partial class SwiftBoots : Item
         this.IconPath = "res://Sprites/Items/SwiftBoots.png";
     }
 
+    internal override StatModifier PickModifier =>
+        new(InstanceGuid, StatType.MovementSpeed, StatOp.PercentAdd, ConfigParam("statIncrease", StatIncrease) / 100f);
+
     public override void ApplyItem(IEntityComponent targetEntity)
     {
         if (targetEntity.TryGetComponent<StatblockComponent>(out var statblock))
         {
-            statblock.AddModifiers(new StatModifier(InstanceGuid, StatType.MovementSpeed,
-                StatOp.PercentAdd, ConfigParam("statIncrease", StatIncrease) / 100f));
+            statblock.AddModifiers(PickModifier);
         }
     }
 

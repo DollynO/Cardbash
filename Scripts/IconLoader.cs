@@ -14,6 +14,7 @@ public class IconLoader
 
     public Texture2D LoadImage(string path)
     {
+        if (string.IsNullOrWhiteSpace(path)) return null;
         if (!loadedImages.ContainsKey(path))
         {
             loadedImages.Add(path, GD.Load<Texture2D>(path));

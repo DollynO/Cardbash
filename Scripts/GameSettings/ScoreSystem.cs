@@ -7,11 +7,11 @@ namespace CardBase.Scripts.GameSettings;
 public partial class ScoreSystem : Node
 {
     public readonly Dictionary<int, int> TeamScores = new();
-    public GameManager gameManager;
+    private readonly MatchEventBus events;
     
-    public ScoreSystem(GameManager gameManager)
+    public ScoreSystem(MatchEventBus events)
     {
-        this.gameManager = gameManager;
+        this.events = events;
     }
 
     public void AddToTeamScore(PlayerCharacter player, int score)
@@ -88,6 +88,6 @@ public partial class ScoreSystem : Node
         }
 
         TeamScores[teamId] = score;
-        gameManager.EventBus.MatchEventBus.EmitScoreChanged(new ScoreEventArgs(teamId, score));
+        events.EmitScoreChanged(new ScoreEventArgs(teamId, score));
     }
 }

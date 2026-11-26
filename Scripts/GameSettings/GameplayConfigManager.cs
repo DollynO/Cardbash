@@ -15,6 +15,7 @@ public enum GameplayConfigKind
 {
     Ability,
     Item,
+    Reward,
 }
 
 public sealed class GameplayConfigDocument
@@ -27,15 +28,27 @@ public sealed class GameplayConfigDocument
 
     [JsonPropertyName("items")]
     public Dictionary<string, GameplayConfigEntry> Items { get; set; } = new();
+
+    [JsonPropertyName("rewards")]
+    public Dictionary<string, GameplayConfigEntry> Rewards { get; set; } = new();
 }
 
 public sealed class GameplayConfigEntry
 {
+    [JsonPropertyName("enabled")]
+    public bool? Enabled { get; set; }
+
+    [JsonPropertyName("behavior")]
+    public string Behavior { get; set; }
+
     [JsonPropertyName("displayName")]
     public string DisplayName { get; set; }
 
     [JsonPropertyName("description")]
     public string Description { get; set; }
+
+    [JsonPropertyName("upgrades")]
+    public string[] Upgrades { get; set; }
 
     [JsonPropertyName("iconPath")]
     public string IconPath { get; set; }
@@ -58,10 +71,17 @@ public sealed class GameplayConfigEntry
     [JsonPropertyName("params")]
     public Dictionary<string, double> Params { get; set; } = new();
 
+    public float GetParam(string name, float fallback)
+    {
+        return Params != null && Params.TryGetValue(name, out var value) ? (float)value : fallback;
+    }
+
     public bool IsEmpty()
     {
-        return string.IsNullOrWhiteSpace(DisplayName)
+        return !Enabled.HasValue && string.IsNullOrWhiteSpace(Behavior)
+               && string.IsNullOrWhiteSpace(DisplayName)
                && string.IsNullOrWhiteSpace(Description)
+               && Upgrades == null
                && string.IsNullOrWhiteSpace(IconPath)
                && !Cooldown.HasValue
                && !BaseDamage.HasValue
@@ -90,12 +110,15 @@ public static class GameplayConfigManager
     public static GameplayConfigDocument ActiveConfig { get; private set; }
     public static string ActiveHash { get; private set; } = string.Empty;
 
+    public static event Action ConfigLoaded;
+
     public static void LoadHostConfig()
     {
         BaseConfig = LoadDocument(BaseConfigPath) ?? new GameplayConfigDocument();
         CustomConfig = LoadDocument(CustomConfigPath) ?? new GameplayConfigDocument();
         ActiveConfig = Merge(BaseConfig, CustomConfig);
         ActiveHash = ComputeHash(Serialize(ActiveConfig));
+        ConfigLoaded?.Invoke();
     }
 
     public static void EnsureLoaded()
@@ -129,6 +152,7 @@ public static class GameplayConfigManager
         CustomConfig = new GameplayConfigDocument();
         ActiveConfig = document;
         ActiveHash = hash;
+        ConfigLoaded?.Invoke();
         return true;
     }
 
@@ -176,6 +200,7 @@ public static class GameplayConfigManager
         ActiveConfig = Clone(BaseConfig);
         CustomConfig = new GameplayConfigDocument();
         ActiveHash = ComputeHash(Serialize(ActiveConfig));
+        ConfigLoaded?.Invoke();
     }
 
     public static void SaveActiveAsCustomConfig()
@@ -186,20 +211,7 @@ public static class GameplayConfigManager
         using var file = Godot.FileAccess.Open(CustomConfigPath, Godot.FileAccess.ModeFlags.Write);
         file.StoreString(customJson);
         ActiveHash = ComputeHash(Serialize(ActiveConfig));
-    }
-
-    public static void ApplyToAbility(Ability ability)
-    {
-        if (ability == null)
-        {
-            return;
-        }
-
-        EnsureLoaded();
-        if (ActiveConfig.Abilities.TryGetValue(ability.GUID, out var entry))
-        {
-            ability.ApplyGameplayConfig(entry);
-        }
+        ConfigLoaded?.Invoke();
     }
 
     public static void ApplyToItem(Item item)
@@ -216,19 +228,9 @@ public static class GameplayConfigManager
         }
     }
 
-    public static float GetAbilityParam(string guid, string paramName, float fallback)
-    {
-        return GetParam(GameplayConfigKind.Ability, guid, paramName, fallback);
-    }
-
-    public static int GetAbilityParam(string guid, string paramName, int fallback)
-    {
-        return Mathf.RoundToInt(GetAbilityParam(guid, paramName, (float)fallback));
-    }
-
     public static float GetItemParam(string guid, string paramName, float fallback)
     {
-        return GetParam(GameplayConfigKind.Item, guid, paramName, fallback);
+        return GetEntry(GameplayConfigKind.Item, guid)?.GetParam(paramName, fallback) ?? fallback;
     }
 
     public static int GetItemParam(string guid, string paramName, int fallback)
@@ -245,20 +247,6 @@ public static class GameplayConfigManager
     public static string Serialize(GameplayConfigDocument document)
     {
         return JsonSerializer.Serialize(document ?? new GameplayConfigDocument(), JsonOptions);
-    }
-
-    private static float GetParam(GameplayConfigKind kind, string guid, string paramName, float fallback)
-    {
-        EnsureLoaded();
-        var entries = GetMutableEntries(ActiveConfig, kind);
-        if (entries.TryGetValue(guid, out var entry)
-            && entry.Params != null
-            && entry.Params.TryGetValue(paramName, out var value))
-        {
-            return (float)value;
-        }
-
-        return fallback;
     }
 
     private static GameplayConfigDocument LoadDocument(string path)
@@ -281,7 +269,11 @@ public static class GameplayConfigManager
 
         try
         {
-            return JsonSerializer.Deserialize<GameplayConfigDocument>(json, JsonOptions);
+            var document = JsonSerializer.Deserialize<GameplayConfigDocument>(json, JsonOptions);
+            if (document?.Abilities == null || document.Items == null || document.Rewards == null) return null;
+            MigratePassiveCapacity(document, AbilityIds.AegisGuid, "maxCharges");
+            MigratePassiveCapacity(document, AbilityIds.OrbitingIceShard, "maxProjectiles");
+            return document;
         }
         catch (Exception e)
         {
@@ -290,11 +282,21 @@ public static class GameplayConfigManager
         }
     }
 
+    private static void MigratePassiveCapacity(GameplayConfigDocument document, string guid, string oldKey)
+    {
+        if (document.Abilities.TryGetValue(guid, out var entry) && entry.Params != null
+            && entry.Params.Remove(oldKey, out var capacity))
+        {
+            entry.MaxStack = Math.Max(1, (int)Math.Round(capacity));
+        }
+    }
+
     private static GameplayConfigDocument Merge(GameplayConfigDocument baseConfig, GameplayConfigDocument customConfig)
     {
         var merged = Clone(baseConfig ?? new GameplayConfigDocument());
         MergeEntries(merged.Abilities, customConfig?.Abilities);
         MergeEntries(merged.Items, customConfig?.Items);
+        MergeEntries(merged.Rewards, customConfig?.Rewards);
         return merged;
     }
 
@@ -319,8 +321,11 @@ public static class GameplayConfigManager
 
     private static void ApplyOverride(GameplayConfigEntry target, GameplayConfigEntry source)
     {
+        if (source.Enabled.HasValue) target.Enabled = source.Enabled;
+        if (!string.IsNullOrWhiteSpace(source.Behavior)) target.Behavior = source.Behavior;
         if (!string.IsNullOrWhiteSpace(source.DisplayName)) target.DisplayName = source.DisplayName;
         if (!string.IsNullOrWhiteSpace(source.Description)) target.Description = source.Description;
+        if (source.Upgrades != null) target.Upgrades = source.Upgrades;
         if (!string.IsNullOrWhiteSpace(source.IconPath)) target.IconPath = source.IconPath;
         if (source.Cooldown.HasValue) target.Cooldown = source.Cooldown;
         if (source.BaseDamage.HasValue) target.BaseDamage = source.BaseDamage;
@@ -344,6 +349,7 @@ public static class GameplayConfigManager
         var diff = new GameplayConfigDocument { Version = activeConfig?.Version ?? 1 };
         DiffEntries(baseConfig?.Abilities, activeConfig?.Abilities, diff.Abilities);
         DiffEntries(baseConfig?.Items, activeConfig?.Items, diff.Items);
+        DiffEntries(baseConfig?.Rewards, activeConfig?.Rewards, diff.Rewards);
         return diff;
     }
 
@@ -372,8 +378,12 @@ public static class GameplayConfigManager
     private static GameplayConfigEntry DiffEntry(GameplayConfigEntry baseEntry, GameplayConfigEntry activeEntry)
     {
         var diff = new GameplayConfigEntry();
+        if (baseEntry?.Enabled != activeEntry.Enabled) diff.Enabled = activeEntry.Enabled;
+        if (!SameString(baseEntry?.Behavior, activeEntry.Behavior)) diff.Behavior = activeEntry.Behavior;
         if (!SameString(baseEntry?.DisplayName, activeEntry.DisplayName)) diff.DisplayName = activeEntry.DisplayName;
         if (!SameString(baseEntry?.Description, activeEntry.Description)) diff.Description = activeEntry.Description;
+        if (!(baseEntry?.Upgrades ?? Array.Empty<string>()).SequenceEqual(activeEntry.Upgrades ?? Array.Empty<string>()))
+            diff.Upgrades = activeEntry.Upgrades ?? Array.Empty<string>();
         if (!SameString(baseEntry?.IconPath, activeEntry.IconPath)) diff.IconPath = activeEntry.IconPath;
         if (!SameNullable(baseEntry?.Cooldown, activeEntry.Cooldown)) diff.Cooldown = activeEntry.Cooldown;
         if (!SameNullable(baseEntry?.BaseDamage, activeEntry.BaseDamage)) diff.BaseDamage = activeEntry.BaseDamage;
@@ -410,7 +420,12 @@ public static class GameplayConfigManager
 
     private static Dictionary<string, GameplayConfigEntry> GetMutableEntries(GameplayConfigDocument document, GameplayConfigKind kind)
     {
-        return kind == GameplayConfigKind.Ability ? document.Abilities : document.Items;
+        return kind switch
+        {
+            GameplayConfigKind.Ability => document.Abilities,
+            GameplayConfigKind.Reward => document.Rewards,
+            _ => document.Items,
+        };
     }
 
     private static T Clone<T>(T value)

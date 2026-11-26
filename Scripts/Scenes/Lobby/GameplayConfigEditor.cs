@@ -112,6 +112,7 @@ public partial class GameplayConfigEditor : PanelContainer
 
         AddConfigTab("Abilities", GameplayConfigKind.Ability);
         AddConfigTab("Items", GameplayConfigKind.Item);
+        AddConfigTab("Round rewards", GameplayConfigKind.Reward);
         _statusLabel.Text = string.Empty;
     }
 
@@ -205,6 +206,13 @@ public partial class GameplayConfigEditor : PanelContainer
         fields.AddThemeConstantOverride("h_separation", 4);
         fields.AddThemeConstantOverride("v_separation", 2);
         row.AddChild(fields);
+
+        if (kind == GameplayConfigKind.Reward)
+        {
+            var enabled = new CheckBox { Text = "Enabled", ButtonPressed = entry.Enabled != false };
+            fields.AddChild(enabled);
+            _bindings.Add(new FieldBinding { Entry = entry, EnabledInput = enabled, CommonField = CommonField.Enabled });
+        }
 
         if (kind == GameplayConfigKind.Ability)
         {
@@ -386,29 +394,50 @@ public partial class GameplayConfigEditor : PanelContainer
     private bool ApplyInputs(out string error)
     {
         error = string.Empty;
+        var values = new List<(FieldBinding Binding, double Value)>();
         foreach (var binding in _bindings)
         {
-            if (binding.CommonField == CommonField.DamageType)
+            double parsed;
+            if (binding.EnabledInput != null)
             {
-                binding.Entry.DamageType = binding.OptionInput.GetSelectedId();
-                continue;
+                parsed = binding.EnabledInput.ButtonPressed ? 1 : 0;
             }
-
-            if (binding.OptionInput != null)
+            else if (binding.OptionInput != null)
             {
-                binding.Entry.Params[binding.ParamName] = binding.OptionInput.GetSelectedId();
-                continue;
+                parsed = binding.OptionInput.GetSelectedId();
             }
-
-            var raw = binding.Input.Text.Trim();
-            if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+            else if (!double.TryParse(binding.Input.Text.Trim(), NumberStyles.Float,
+                         CultureInfo.InvariantCulture, out parsed) || !float.IsFinite((float)parsed))
             {
-                error = $"Invalid number: {raw}";
+                error = $"Enter a finite number for {binding.ParamName ?? binding.CommonField.ToString()}.";
                 return false;
             }
 
+            var invalid = binding.CommonField switch
+            {
+                CommonField.MaxStack => parsed < 1 || parsed > int.MaxValue || parsed != Math.Truncate(parsed),
+                CommonField.Cooldown or CommonField.BaseDamage => parsed < 0,
+                CommonField.BaseAilmentChance => parsed is < 0 or > 1,
+                _ => false,
+            };
+            if (invalid)
+            {
+                error = $"Invalid {binding.CommonField} for {binding.Entry.DisplayName}.";
+                return false;
+            }
+            values.Add((binding, parsed));
+        }
+
+        foreach (var (binding, parsed) in values)
+        {
             switch (binding.CommonField)
             {
+                case CommonField.Enabled:
+                    binding.Entry.Enabled = parsed > 0;
+                    break;
+                case CommonField.DamageType:
+                    binding.Entry.DamageType = (int)parsed;
+                    break;
                 case CommonField.Cooldown:
                     binding.Entry.Cooldown = parsed;
                     break;
@@ -416,7 +445,7 @@ public partial class GameplayConfigEditor : PanelContainer
                     binding.Entry.BaseDamage = parsed;
                     break;
                 case CommonField.MaxStack:
-                    binding.Entry.MaxStack = Mathf.RoundToInt(parsed);
+                    binding.Entry.MaxStack = (int)parsed;
                     break;
                 case CommonField.BaseAilmentChance:
                     binding.Entry.BaseAilmentChance = parsed;
@@ -498,11 +527,13 @@ public partial class GameplayConfigEditor : PanelContainer
         public string ParamName;
         public LineEdit Input;
         public OptionButton OptionInput;
+        public CheckBox EnabledInput;
     }
 
     private enum CommonField
     {
         None,
+        Enabled,
         Cooldown,
         BaseDamage,
         DamageType,

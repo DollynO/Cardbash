@@ -7,9 +7,6 @@ public class Meteor : Ability
 {
     public Meteor(PlayerCharacter creator) : base(AbilityIds.MeteorGuid, creator)
     {
-        this.DisplayName = "Meteor";
-        this.Description = "Meteor";
-        this.IconPath = "res://Sprites/SkillIcons/Fire/1_Meteorite.png";
     }
 
 

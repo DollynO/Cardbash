@@ -13,16 +13,15 @@ public class LightningOrb : Item
         this.IconPath = "res://Sprites/Items/lightning_orb.png";
     }
 
+    internal override StatModifier PickModifier =>
+        new(InstanceGuid, StatType.DmgLightningBonus, StatOp.FlatAdd, ConfigParam("damageModifier", StatIncrease));
+
     public override void ApplyItem(IEntityComponent targetEntity)
     {
         if (targetEntity.TryGetComponent<StatblockComponent>(out var statblock))
         {
             statblock.RemoveModifierSource(InstanceGuid);
-            statblock.AddModifiers(new StatModifier(
-                InstanceGuid,
-                StatType.DmgLightningBonus,
-                StatOp.FlatAdd,
-                ConfigParam("damageModifier", StatIncrease)));
+            statblock.AddModifiers(PickModifier);
         }
     }
 

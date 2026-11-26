@@ -21,6 +21,7 @@ public partial class LobbyManager : ColorRect
     [Export] private PackedScene _playerSlotScene;
     [Export] private Array<LineEdit> gameSettingFields;
     [Export] private CheckBox friendlyFireToggle;
+    [Export] private CheckBox chaosModeToggle;
     private Array<PlayerSlot> _playerSlots = new();
 
     private SceneManager _sceneManager;
@@ -44,6 +45,8 @@ public partial class LobbyManager : ColorRect
         _sceneManager = GetNode<SceneManager>("/root/Main");
         _network = GetNode<NetworkManager>(NetworkManager.GetNetworkManagerPath());
         GameplayConfigManager.LoadHostConfig();
+        notReadyButton.Disabled = !Multiplayer.IsServer();
+        chaosModeToggle.Disabled = !Multiplayer.IsServer();
         _network.OnServerDisconnected += open_main_menu;
         _subscribedToServerDisconnected = true;
         if (Multiplayer.IsServer())
@@ -70,17 +73,8 @@ public partial class LobbyManager : ColorRect
             _teamSelect.AddIconItem(texture, string.Empty);
         }
 
-        while (_deckSelect.ItemCount > 0)
-        {
-            _deckSelect.RemoveItem(0);
-        }
-
-        foreach (var deck in GlobalCardManager.Instance.Decks)
-        {
-            _deckSelect.AddItem(deck.DisplayName);
-        }
-        _deckSelect.Selected = -1;
-
+        _deckSelect.Clear();
+        if (Multiplayer.IsServer()) LoadDeckChoices();
 
         readyButton.Visible = false;
         foreach (var child in _playerListContainer.GetChildren())
@@ -92,9 +86,24 @@ public partial class LobbyManager : ColorRect
         }
     }
 
+    private void LoadDeckChoices()
+    {
+        GlobalCardManager.Instance.LoadDecks();
+        _deckSelect.Clear();
+        foreach (var deck in GlobalCardManager.Instance.Decks)
+        {
+            var unavailable = deck.UnavailableCards.Count > 0;
+            _deckSelect.AddItem(unavailable ? $"{deck.DisplayName} (missing cards)" : deck.DisplayName);
+            _deckSelect.SetItemDisabled(_deckSelect.ItemCount - 1, unavailable);
+        }
+        _deckSelect.Selected = -1;
+        if (currentPlayer != null) currentPlayer.SelectedDeck = null;
+        EnsureDeckSelected();
+    }
+
     public void update_ui()
     {
-        startButton.Disabled = _isStartingGame || !(Multiplayer.IsServer() && _network.CurrentPlayers.Values.All(p => p.IsReady));
+        startButton.Disabled = _isStartingGame || !(Multiplayer.IsServer() && AllPlayersReady);
         var playerCount = _network.CurrentPlayers.Count;
         var playerList = _network.CurrentPlayers.Values.ToList();
         currentPlayer = playerList.FirstOrDefault(p => p.PlayerId == Multiplayer.GetUniqueId());
@@ -121,7 +130,7 @@ public partial class LobbyManager : ColorRect
 
     private void EnsureDeckSelected()
     {
-        if (currentPlayer == null || GlobalCardManager.Instance.Decks.Count == 0)
+        if (currentPlayer == null || _deckSelect.ItemCount == 0)
         {
             _deckSelect.Selected = -1;
             return;
@@ -129,7 +138,8 @@ public partial class LobbyManager : ColorRect
 
         if (currentPlayer.SelectedDeck == null)
         {
-            SelectDeck(0);
+            var first = Enumerable.Range(0, _deckSelect.ItemCount).FirstOrDefault(i => !_deckSelect.IsItemDisabled(i), -1);
+            SelectDeck(first);
             return;
         }
 
@@ -230,12 +240,12 @@ public partial class LobbyManager : ColorRect
 
     private void _on_not_ready_pressed()
     {
-        if (currentPlayer?.SelectedDeck == null)
+        if (notReadyButton.Disabled || currentPlayer?.SelectedDeck == null)
         {
             return;
         }
 
-        Rpc(MethodName._syncDeck, currentPlayer.PlayerId, currentPlayer.SelectedDeck.ToDict());
+        Rpc(MethodName._syncDeck, currentPlayer.SelectedDeck.ToDict());
 
         currentPlayer.IsReady = true;
         notReadyButton.Visible = false;
@@ -247,6 +257,8 @@ public partial class LobbyManager : ColorRect
         StartGame();
     }
 
+    private bool AllPlayersReady => _network.CurrentPlayers.Values.All(p => p.IsReady && p.SelectedDeck != null);
+
     private async void StartGame()
     {
         if (!Multiplayer.IsServer() || _isStartingGame)
@@ -254,11 +266,14 @@ public partial class LobbyManager : ColorRect
             return;
         }
 
+        if (!AllPlayersReady) return;
+
         _isStartingGame = true;
+        Multiplayer.MultiplayerPeer.RefuseNewConnections = true;
         update_ui();
 
         var settings = new GameModeSettings();
-        settings.CardsPerRound = int.TryParse(gameSettingFields[0].Text, out var value) ? value : 3;
+        settings.CardsPerRound = int.TryParse(gameSettingFields[0].Text, out var value) ? Mathf.Max(1, value) : 3;
         settings.PointsToWin = int.TryParse(gameSettingFields[1].Text, out value) ? value : 100;
         settings.PointsOnRoundEnd = int.TryParse(gameSettingFields[2].Text, out value) ? value : 15;
         settings.PointsOnKill = int.TryParse(gameSettingFields[3].Text, out value) ? value : 10;
@@ -266,9 +281,12 @@ public partial class LobbyManager : ColorRect
         settings.BattleRoyaleShrinkSpeed = ReadFloatSetting(5, settings.BattleRoyaleShrinkSpeed);
         settings.BattleRoyaleTrueDamagePerSecond = ReadFloatSetting(6, settings.BattleRoyaleTrueDamagePerSecond);
         settings.FriendlyFire = friendlyFireToggle?.ButtonPressed ?? false;
+        settings.ChaosDraft = chaosModeToggle.ButtonPressed;
 
-        if (!await SyncGameplayConfigBeforeGameStart())
+        if (!await SyncGameplayConfigBeforeGameStart() || !AllPlayersReady)
         {
+            if (!IsInsideTree()) return;
+            Multiplayer.MultiplayerPeer.RefuseNewConnections = false;
             _isStartingGame = false;
             update_ui();
             return;
@@ -289,8 +307,7 @@ public partial class LobbyManager : ColorRect
             NumberStyles.Float,
             CultureInfo.InvariantCulture,
             out var value)
-            ? value
-            : fallback;
+            && float.IsFinite(value) ? value : fallback;
     }
 
     private void _on_back_pressed()
@@ -312,6 +329,8 @@ public partial class LobbyManager : ColorRect
 
     private void on_player_joined(long id)
     {
+        _configSyncAcks.Remove(id);
+        SendGameplayConfig((int)id);
         Rpc(MethodName._allUnready);
     }
 
@@ -343,23 +362,35 @@ public partial class LobbyManager : ColorRect
 
     private void OnGameplayConfigSaved()
     {
+        LoadDeckChoices();
+        SendGameplayConfig(Multiplayer.GetPeers());
         Rpc(MethodName._allUnready);
+    }
+
+    private void SendGameplayConfig(params int[] peers)
+    {
+        var json = GameplayConfigManager.GetMergedJson();
+        var hash = GameplayConfigManager.ComputeHash(json);
+        if (_configSyncHash != hash)
+        {
+            _configSyncHash = hash;
+            _configSyncAcks.Clear();
+        }
+        foreach (var peer in peers)
+            if (!_configSyncAcks.Contains(peer)) RpcId(peer, MethodName._syncGameplayConfig, json, hash);
     }
 
     private async Task<bool> SyncGameplayConfigBeforeGameStart()
     {
         GameplayConfigManager.LoadHostConfig();
-        var json = GameplayConfigManager.GetMergedJson();
-        _configSyncHash = GameplayConfigManager.ComputeHash(json);
-        _configSyncAcks.Clear();
-
-        Rpc(MethodName._syncGameplayConfig, json, _configSyncHash);
+        SendGameplayConfig(Multiplayer.GetPeers());
+        _configSyncAcks.Add(Multiplayer.GetUniqueId());
 
         var deadline = Time.GetTicksMsec() + 3000;
         while (Time.GetTicksMsec() < deadline)
         {
-            var expectedAcks = Multiplayer.GetPeers().Length + 1;
-            if (_configSyncAcks.Count >= expectedAcks)
+            if (!IsInsideTree()) return false;
+            if (_network.CurrentPlayers.Keys.All(_configSyncAcks.Contains))
             {
                 return true;
             }
@@ -383,9 +414,9 @@ public partial class LobbyManager : ColorRect
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void _syncDeck(long id, Dictionary deckDict)
+    private void _syncDeck(Dictionary deckDict)
     {
-        if (_network.CurrentPlayers.TryGetValue(id, out var player))
+        if (_network.CurrentPlayers.TryGetValue(Multiplayer.GetRemoteSenderId(), out var player))
         {
             player.SelectedDeck = Deck.FromDict(deckDict);
         }
@@ -411,23 +442,19 @@ public partial class LobbyManager : ColorRect
             return;
         }
 
-        if (Multiplayer.IsServer())
-        {
-            _configSyncAcks.Add(Multiplayer.GetUniqueId());
-            return;
-        }
-
-        RpcId(1, MethodName._ackGameplayConfig, Multiplayer.GetUniqueId(), hash);
+        LoadDeckChoices();
+        notReadyButton.Disabled = false;
+        RpcId(1, MethodName._ackGameplayConfig, hash);
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = false, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void _ackGameplayConfig(long playerId, string hash)
+    private void _ackGameplayConfig(string hash)
     {
         if (!Multiplayer.IsServer() || hash != _configSyncHash)
         {
             return;
         }
 
-        _configSyncAcks.Add(playerId);
+        _configSyncAcks.Add(Multiplayer.GetRemoteSenderId());
     }
 }

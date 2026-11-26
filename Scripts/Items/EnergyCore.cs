@@ -13,12 +13,14 @@ public partial class EnergyCore : Item
         this.IconPath = "res://Sprites/Items/EnergyCore.png";
     }
 
+    internal override StatModifier PickModifier =>
+        new(InstanceGuid, StatType.EnergyShield, StatOp.FlatAdd, ConfigParam("statIncrease", StatIncrease));
+
     public override void ApplyItem(IEntityComponent targetEntity)
     {
         if (targetEntity.TryGetComponent<StatblockComponent>(out var statblock))
         {
-            statblock.AddModifiers(new StatModifier(InstanceGuid, StatType.EnergyShield, StatOp.FlatAdd,
-                ConfigParam("statIncrease", StatIncrease)));
+            statblock.AddModifiers(PickModifier);
         }
     }
 

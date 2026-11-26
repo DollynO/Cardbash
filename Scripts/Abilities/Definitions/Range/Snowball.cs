@@ -11,9 +11,6 @@ public class Snowball : ProjectileAbility
     private float UpdateSizeIncrease = 1f;
     public Snowball(PlayerCharacter creator) : base(AbilityIds.SnowballGuid, creator)
     {
-        this.DisplayName = "Snowball";
-        this.Description = "Shoots a snowball";
-        this.IconPath = "res://Sprites/SkillIcons/Snow/16_Ice_Ball.png";
     }
 
     public override void RoundReset()

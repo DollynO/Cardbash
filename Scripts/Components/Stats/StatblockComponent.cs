@@ -6,6 +6,8 @@ using CardBase.Scripts.Abilities;
 using CardBase.Scripts.PlayerScripts;
 using Godot;
 using Godot.Collections;
+using DamageSources = Godot.Collections.Dictionary<string, float>;
+using DamageSourceMap = Godot.Collections.Dictionary<int, Godot.Collections.Dictionary<string, float>>;
 
 namespace CardBase.Scripts;
 
@@ -24,9 +26,23 @@ public partial class StatblockComponent : Node2D, IComponent
         this.Parent = component;
     }
 
+    public event Action<StatType, float> StatChanged;
     public Dictionary ReplicatedCurrent = new();
 
     private readonly StatBlock _stats = new();
+    private readonly System.Collections.Generic.Dictionary<StatType, StatFormula> previewFormulas = new();
+
+    internal bool TryPreviewItem(StatModifier item, out float value)
+    {
+        value = 0;
+        if (!previewFormulas.TryGetValue(item.Stat, out var formula)) return false;
+        value = formula.Evaluate(item);
+        return true;
+    }
+    private readonly System.Collections.Generic.Dictionary<StatType, DamageSources> damageItemSources = new();
+
+    internal IEnumerable<KeyValuePair<string, float>> DamageItemSources(StatType stat) =>
+        damageItemSources.TryGetValue(stat, out var sources) ? sources : Enumerable.Empty<KeyValuePair<string, float>>();
 
     public static readonly IReadOnlyDictionary<DamageType, StatType> DamageBonusStats =
         new System.Collections.Generic.Dictionary<DamageType, StatType>
@@ -58,19 +74,21 @@ public partial class StatblockComponent : Node2D, IComponent
         };
 
 
-    public List<DamageModifier> GetDamageModifiers()
+    public List<DamageModifier> GetDamageModifiers() => GetDamageModifiers(GetStat);
+
+    internal List<DamageModifier> GetDamageModifiers(Func<StatType, float> value)
     {
         var modifiers = new List<DamageModifier>();
 
         foreach (var (damageType, statType) in DamageBonusStats)
         {
-            AddDamageModifier(modifiers, damageType, GetStat(statType));
+            AddDamageModifier(modifiers, damageType, value(statType));
         }
 
         foreach (var conv in DamageConversionStats)
         {
             
-            AddDamageConverterModifier(modifiers, conv.Value.Item1, conv.Value.Item2, GetStat(conv.Key));
+            AddDamageConverterModifier(modifiers, conv.Value.Item1, conv.Value.Item2, value(conv.Key));
         }
 
         return modifiers;
@@ -195,29 +213,60 @@ public partial class StatblockComponent : Node2D, IComponent
 
     private void SyncStats(Godot.Collections.Dictionary<int, float> stats)
     {
+        // Send item provenance with the stat so an open tooltip also updates when a capped total stays the same.
+        var sources = new DamageSourceMap();
+        var formulas = new Godot.Collections.Dictionary<int, float[]>();
+        if (Parent is PlayerCharacter player)
+        {
+            foreach (var key in stats.Keys)
+            {
+                var stat = (StatType)key;
+                var formula = _stats.Formula(stat);
+                if (!previewFormulas.TryGetValue(stat, out var previous) || previous != formula)
+                    formulas.Add(key, new[] { formula.Flat, formula.Percent, formula.Multiplier, formula.Min, formula.Max });
+                if (!DamageBonusStats.Values.Contains(stat) && !DamageConversionStats.ContainsKey(stat)) continue;
+                var itemGroups = player.ItemManagerComponent.Items
+                    .Select(item => (item.DisplayName, Value: _stats.GetFlatAddition(item.InstanceGuid, stat)))
+                    .Where(item => item.Value != 0).GroupBy(item => item.DisplayName);
+                var contributions = new DamageSources();
+                foreach (var group in itemGroups)
+                {
+                    var count = group.Count();
+                    contributions[count == 1 ? group.Key : $"{group.Key} ×{count}"] = group.Sum(i => i.Value);
+                }
+                if (contributions.Count > 0 || damageItemSources.ContainsKey(stat)) sources.Add(key, contributions);
+            }
+        }
         if (ReplicateStats)
         {
-            Rpc(MethodName.updateStat, stats);
+            Rpc(MethodName.updateStat, stats, sources, formulas);
         }
         else
         {
-            updateStat(stats);
+            updateStat(stats, sources, formulas);
         }
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void updateStat(Godot.Collections.Dictionary<int, float> stats)
+    private void updateStat(Godot.Collections.Dictionary<int, float> stats, DamageSourceMap sources = null,
+        Godot.Collections.Dictionary<int, float[]> formulas = null)
     {
         foreach (var (key, value) in stats)
         {
-            if (ReplicatedCurrent.ContainsKey(key))
+            var formulaChanged = formulas != null && formulas.ContainsKey(key);
+            if (formulaChanged)
             {
-                ReplicatedCurrent[key] = value;
+                var f = formulas[key];
+                previewFormulas[(StatType)key] = new(f[0], f[1], f[2], f[3], f[4]);
             }
-            else
+            if (sources != null && sources.TryGetValue(key, out var items))
             {
-                ReplicatedCurrent.Add(key, value);
+                if (items.Count == 0) damageItemSources.Remove((StatType)key);
+                else damageItemSources[(StatType)key] = items;
             }
+            else if (!formulaChanged && ReplicatedCurrent.TryGetValue(key, out var previous) && previous.AsSingle() == value) continue;
+            ReplicatedCurrent[key] = value;
+            StatChanged?.Invoke((StatType)key, value);
         }
     }
 

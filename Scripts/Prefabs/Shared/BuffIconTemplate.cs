@@ -4,6 +4,9 @@ public partial class BuffIconTemplate : Node2D
 {
     [Export] public float RemainingDurationPercentage = 1f;
     [Export] public int CurrentStack;
+    internal string BuffId { get; set; }
+    internal CardBase.Scripts.Abilities.DamageType BuffType { get; set; }
+    internal string StatusAnnotation { get; set; }
     private int oldStacks = 0;
     private MultiplayerSynchronizer cooldownSync;
     private ShaderMaterial timerShaderMat;
@@ -36,7 +39,8 @@ public partial class BuffIconTemplate : Node2D
     // Called when the node enters the scene tree for the first time.
     public override void _Ready()
     {
-
+        if (!string.IsNullOrEmpty(StatusAnnotation))
+            StackCountLabel.Text = StatusAnnotation;
     }
 
     // Called every frame. 'delta' is the elapsed time since the previous frame.
@@ -47,7 +51,8 @@ public partial class BuffIconTemplate : Node2D
         if (oldStacks != this.CurrentStack)
         {
             oldStacks = this.CurrentStack;
-            StackCountLabel.Text = this.CurrentStack.ToString();
+            if (string.IsNullOrEmpty(StatusAnnotation))
+                StackCountLabel.Text = this.CurrentStack.ToString();
         }
     }
 

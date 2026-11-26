@@ -39,19 +39,7 @@ public partial class Player : Node
     }
     private string _username;
 
-    public long PlayerId
-    {
-        get => _playerId;
-        set
-        {
-            _playerId = value;
-            if (IsInsideTree() && IsMultiplayerAuthority())
-            {
-                Rpc(MethodName.SyncProperty, 3, value);
-            }
-        }
-    }
-    private long _playerId;
+    public long PlayerId { get; private set; }
 
     public bool IsReady
     {
@@ -72,7 +60,7 @@ public partial class Player : Node
         get => _teamNumber;
         set
         {
-            _teamNumber = value % ColorPlate.MaxTeams;
+            _teamNumber = Mathf.PosMod(value, ColorPlate.MaxTeams);
             if (IsInsideTree() && IsMultiplayerAuthority())
             {
                 Rpc(MethodName.SyncProperty, 2, value);
@@ -84,7 +72,7 @@ public partial class Player : Node
 
     public Deck SelectedDeck { get; set; }
 
-    [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = false, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = false, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void SyncProperty(int property, Variant value)
     {
 
@@ -95,9 +83,6 @@ public partial class Player : Node
                 break;
             case 2:
                 TeamNumber = (int)value;
-                break;
-            case 3:
-                PlayerId = (long)value;
                 break;
             case 4:
                 IsReady = (bool)value;

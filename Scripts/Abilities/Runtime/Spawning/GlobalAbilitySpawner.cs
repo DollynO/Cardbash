@@ -131,6 +131,8 @@ public partial class GlobalAbilitySpawner : Node2D
         }
     }
 
+    internal AbilityCastEffects CurrentCastEffects { get; set; }
+
     public AbilityVolume SpawnAbilityVolume(AbilityVolumeStats stats)
     {
         if (!Multiplayer.IsServer()) return null;
@@ -146,6 +148,7 @@ public partial class GlobalAbilitySpawner : Node2D
         if (node is AbilityVolume volume)
         {
             volume.SetCallbacks(stats.Callbacks);
+            volume.CastEffects = CurrentCastEffects;
             return volume;
         }
 
@@ -220,6 +223,19 @@ public partial class GlobalAbilitySpawner : Node2D
         return spawnRequest.Caller is Node2D callerNode
             ? callerNode.GlobalPosition
             : spawnRequest.StartPosition;
+    }
+
+    public void ClearSpawns(IEntityComponent owner = null)
+    {
+        var root = abilitySpawner.GetNode(abilitySpawner.SpawnPath);
+        foreach (var node in root.GetChildren())
+        {
+            if (owner == null || node is AbilityVolume volume && volume.Caster == owner
+                || node is Minion minion && minion.MinionOwner == owner)
+            {
+                node.QueueFree();
+            }
+        }
     }
 
     public void DestroySpawnedNode(string nodeName)

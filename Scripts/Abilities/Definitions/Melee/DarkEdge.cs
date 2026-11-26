@@ -1,6 +1,4 @@
 using System.Collections.Generic;
-using CardBase.Scripts.Abilities.Buffs;
-using CardBase.Scripts.Abilities.HitMods;
 using CardBase.Scripts.PlayerScripts;
 using Godot;
 
@@ -10,15 +8,7 @@ public class DarkEdge : Ability
 {
     public DarkEdge(PlayerCharacter creator) : base(AbilityIds.DarkEdgeGuid, creator)
     {
-        this.DisplayName = "Dark Edge";
-        this.Description = "Consumes all darkness / active debuffs on the target and deals damage for each consumed.";
-        this.IconPath = "res://Sprites/SkillIcons/Dark/10_Dark_Blade.png";
-        this._hitModifiers.Add(new ConsumeBuffTypeHitModifier(onBuffConsumed, DamageType.Darkness));
-    }
-
-    private void onBuffConsumed(int count, HitContext context)
-    {
-        context.Damages[DamageType.Darkness].DamageNumber = (float)(count * BaseDamage);
+        _hitModifiers.Add(new StackComboHitModifier(this));
     }
 
     public override void RoundReset()

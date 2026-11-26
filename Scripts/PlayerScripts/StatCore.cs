@@ -56,6 +56,7 @@ public enum StatType
     AimRotationSpeed,
     ProjectileBounceCount,
     ProjectilePierceCount,
+    AbilityDelayReduction,
 }
 
 public sealed class StatBlock
@@ -93,6 +94,13 @@ public sealed class StatBlock
     public float GetBase(StatType stat) => _base.GetValueOrDefault(stat, 0f);
     public float Get(StatType stat) => _current.GetValueOrDefault(stat, 0f);
     public IReadOnlyDictionary<StatType, float> Current => _current;
+
+    public float GetFlatAddition(string sourceId, StatType stat)
+    {
+        if (_modsPerSourcePerStat.TryGetValue(sourceId, out var source) && source.TryGetValue(stat, out var mods))
+            return mods.Where(m => m.Item1 == StatOp.FlatAdd).Sum(m => m.val);
+        return 0;
+    }
 
     public IEnumerable<KeyValuePair<StatType, float>> AddSourceMods(string sourceId, StatType stat, IEnumerable<(StatOp op, float val)> mods)
     {
@@ -140,7 +148,9 @@ public sealed class StatBlock
         return _current.Where(kvp => byStat.Keys.Contains(kvp.Key));
     }
 
-    private void Recompute(StatType stat)
+    private void Recompute(StatType stat) => _current[stat] = Formula(stat).Evaluate();
+
+    internal StatFormula Formula(StatType stat)
     {
         var b = _base.GetValueOrDefault(stat, 0f);
         float flat = 0f, addPct = 0f, mult = 1f;
@@ -163,18 +173,28 @@ public sealed class StatBlock
             }
         }
 
-        var finalVal = (b + flat) * (1f + addPct) * mult;
-        if (_clamp.TryGetValue(stat, out var clamp))
-        {
-            finalVal = Mathf.Clamp(finalVal, clamp.Min, clamp.Max);
-        }
-
-        _current[stat] = finalVal;
+        var (min, max) = _clamp.GetValueOrDefault(stat, (float.NegativeInfinity, float.PositiveInfinity));
+        return new(b + flat, 1f + addPct, mult, min, max);
     }
 
     public void RecomputeAll()
     {
         foreach (var stat in _base.Keys) Recompute(stat);
+    }
+}
+
+internal readonly record struct StatFormula(float Flat, float Percent, float Multiplier, float Min, float Max)
+{
+    internal float Evaluate(StatModifier added = null)
+    {
+        float flat = Flat, percent = Percent, multiplier = Multiplier;
+        switch (added?.Op)
+        {
+            case StatOp.FlatAdd: flat += added.Value; break;
+            case StatOp.PercentAdd: percent += added.Value; break;
+            case StatOp.PercentMult: multiplier *= 1f + added.Value; break;
+        }
+        return Mathf.Clamp(flat * percent * multiplier, Min, Max);
     }
 }
 

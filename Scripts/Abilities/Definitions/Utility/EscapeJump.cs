@@ -11,9 +11,6 @@ public class EscapeJump : Ability
 
     public EscapeJump(PlayerCharacter creator) : base(AbilityIds.EscapeJumpGuid, creator)
     {
-        this.DisplayName = "Escape Jump";
-        this.Description = "Jump backwards. Upgrade 1: leave smoke that slows enemies. Upgrade 2: boost your next attack.";
-        this.IconPath = "res://Sprites/SkillIcons/Metal/17_Magnet.png";
     }
 
     public override void RoundReset()

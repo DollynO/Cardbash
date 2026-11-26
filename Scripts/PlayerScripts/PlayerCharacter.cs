@@ -18,7 +18,7 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
     [Export] private AnimatedSprite2D _playerAnimation;
     public PlayerInput PlayerInput => _playerInput;
     private PlayerInput _playerInput;
-    private GameManager _gameManager;
+    internal GameManager Match { get; set; }
 
 
     [Export] private Label _playerNameLabel;
@@ -78,8 +78,6 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
         _inputSync.SetMultiplayerAuthority(int.Parse(Name));
         _playerInput = (PlayerInput)_inputSync;
 
-        _gameManager = (GameManager)GetNode("/root/Main/Game");
-
         if (int.Parse(Name) == Multiplayer.GetUniqueId())
         {
             _lookAtIndicator.Visible = true;
@@ -90,11 +88,11 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
             spriteMaterial?.SetShaderParameter("team_color", teamColorArrow);
             spriteMaterial?.SetShaderParameter("tolerance", 0.4);
             _camera.Enabled = true;
-            _mapBounds = _gameManager.GetMapBoundry();
-            _camera.LimitTop = (int)_mapBounds.Position.Y;
-            _camera.LimitLeft = (int)_mapBounds.Position.X;
-            _camera.LimitRight = (int)_mapBounds.Position.X + (int)_mapBounds.Size.X;
-            _camera.LimitBottom = (int)_mapBounds.Position.Y + (int)_mapBounds.Size.Y;
+            _mapBounds = Match.GetMapBoundry();
+            _camera.LimitTop = Mathf.FloorToInt(_mapBounds.Position.Y);
+            _camera.LimitLeft = Mathf.FloorToInt(_mapBounds.Position.X);
+            _camera.LimitRight = Mathf.CeilToInt(_mapBounds.End.X);
+            _camera.LimitBottom = Mathf.CeilToInt(_mapBounds.End.Y);
         }
 
         ItemManagerComponent = new ItemManagerComponent();
@@ -166,20 +164,6 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
         GetViewport().SetInputAsHandled();
     }
 
-    public override async void _Ready()
-    {
-        if (!Multiplayer.IsServer() && PlayerId == Multiplayer.GetUniqueId())
-        {
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            _gameManager.RpcId(1, GameManager.MethodName.ClientReady, Multiplayer.GetUniqueId());
-        }
-        else
-        {
-            _gameManager.RpcId(1, GameManager.MethodName.ClientReady, Multiplayer.GetUniqueId());
-        }
-    }
-
     public void InitializeServerStats()
     {
         if (!Multiplayer.IsServer() || _statsInitialized)
@@ -226,6 +210,7 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
         StatBlock.Define(StatType.AddPullRadius, 0, 0, float.PositiveInfinity);
         StatBlock.Define(StatType.AddPullStrength, 0, 0, float.PositiveInfinity);
         StatBlock.Define(StatType.CooldownReduction, 1, 0.2f, 1.8f); // max +-80% cooldown 
+        StatBlock.Define(StatType.AbilityDelayReduction, 0, 0, 75);
         StatBlock.Define(StatType.IncreasedMinionLife, 0, float.NegativeInfinity, float.PositiveInfinity);
         StatBlock.Define(StatType.ProjectileBounceCount, -1, -1, float.PositiveInfinity);
         StatBlock.Define(StatType.ProjectilePierceCount, -1, -1, float.PositiveInfinity);
@@ -250,14 +235,13 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
 
     public void RoundReset(int roundIndex)
     {
-        _isEliminated = false;
-        Rpc(MethodName.syncEliminatedState, false);
         BuffManagerComponent.ClearAllBuffs();
         StatBlock.RemoveModifierSource(Damage.SOURCE_MODIFIER_ID);
         if (TryGetComponent(out HealthComponent healthComponent))
         {
-            healthComponent.Reset(StatBlock.GetStat(StatType.Life));
+            healthComponent.ResetForRound(StatBlock.GetStat(StatType.Life));
         }
+        Rpc(MethodName.syncEliminatedState, false, GlobalPosition);
 
         if (TryGetComponent(out MoveComponent moveComponent))
         {
@@ -267,7 +251,6 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
         if (TryGetComponent(out AbilityComponent abilityComponent))
         {
             abilityComponent.RoundReset();
-            abilityComponent.Disable();
         }
     }
 
@@ -329,14 +312,12 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
             abilityComponent.Disable();
         }
 
-        _isEliminated = true;
-        GlobalPosition = EliminatedPosition;
-        Rpc(MethodName.syncEliminatedState, true);
+        Rpc(MethodName.syncEliminatedState, true, EliminatedPosition);
     }
 
     public PlayerCharacter GetCameraTarget()
     {
-        return _isSpectating && _spectateTarget != null ? _spectateTarget : this;
+        return _isSpectating && IsInstanceValid(_spectateTarget) ? _spectateTarget : this;
     }
 
     public void AddKill()
@@ -421,7 +402,7 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
 
     private List<PlayerCharacter> GetSpectateTargets()
     {
-        return _gameManager.GetPlayers()
+        return Match.GetPlayers()
             .Where(player => player != this && player.IsTargetable)
             .OrderBy(player => player.PlayerId)
             .ToList();
@@ -434,7 +415,7 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
             return;
         }
 
-        if (_spectateTarget == null || !_spectateTarget.IsTargetable)
+        if (!IsInstanceValid(_spectateTarget) || !_spectateTarget.IsTargetable)
         {
             SpectateRelative(1);
             return;
@@ -461,9 +442,10 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void syncEliminatedState(bool eliminated)
+    private void syncEliminatedState(bool eliminated, Vector2 position)
     {
         _isEliminated = eliminated;
+        GlobalPosition = position;
         SetTargetable(!eliminated);
 
         if (eliminated)
@@ -478,7 +460,6 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
                 abilityComponent.Disable();
             }
 
-            GlobalPosition = EliminatedPosition;
             StartSpectating();
         }
         else

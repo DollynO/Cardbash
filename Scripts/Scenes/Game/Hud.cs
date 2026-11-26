@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CardBase.Scripts;
+using CardBase.Scripts.Abilities;
 using CardBase.Scripts.Cards;
 using CardBase.Scripts.GameSettings;
 using CardBase.Scripts.PlayerScripts;
@@ -15,7 +16,6 @@ public partial class Hud : CanvasLayer
     private const double KillFeedEntryLifetime = 8.0;
     private const int KillFeedMaxEntries = 6;
     private const float DarknessStacksForFullEffect = 10f;
-    private static readonly string[] AbilityTierLabels = { "I", "II", "III" };
 
     [Export] private Container _drawUiContainer;
     [Export] private Label _waitLabel;
@@ -35,17 +35,26 @@ public partial class Hud : CanvasLayer
     private PackedScene _cardDrawTemplate;
     private List<CardDrawTemplate> cardTemplates = new();
     private ItemManagerComponent _displayedItemManager;
-    private string _displayedItemSignature = string.Empty;
+    private bool refreshItemsQueued;
+    private HBoxContainer rewardRow;
+    private HBoxContainer rewardSlots;
+    private float _displayedDarkness = float.NaN;
     private Label _fpsLabel;
     private double _fpsRefreshTimer;
     private VBoxContainer _killFeedContainer;
     private readonly List<KillFeedEntry> _killFeedEntries = new();
     private PanelContainer _damageHistoryPanel;
-    private Label _damageHistoryLabel;
+    private RichTextLabel _damageHistoryLabel;
+    internal string VisibleDeathRecap => _damageHistoryPanel?.Visible == true ? _damageHistoryLabel.GetParsedText() : null;
     private double _damageHistoryHideAt;
+    private ComboPreview _comboPreview;
+    private readonly Dictionary<ComboCue, AudioStreamPlayer> _comboSounds = new();
+#if TOOLS
+    internal int ComboConfirmationCount { get; private set; }
+    internal string LastComboConfirmation { get; private set; }
+#endif
 
-    [Signal]
-    public delegate void CardLockedEventHandler(int playerId, string cardGuid);
+
 
     private Card _selectedCard;
     // Called when the node enters the scene tree for the first time.
@@ -54,15 +63,83 @@ public partial class Hud : CanvasLayer
         _clear_card_box();
         _cardDrawTemplate = ResourceLoader.Load("res://Scenes/CardDrawTemplate.tscn") as PackedScene;
         _healthBar.AllowGreater = true;
+        var rerollLabel = _rerollButton.GetNode<Label>("Label");
+        rerollLabel.AddThemeFontOverride("font", ThemeDB.FallbackFont);
+        rerollLabel.AddThemeFontSizeOverride("font_size", 22);
+        rerollLabel.AddThemeConstantOverride("line_spacing", -3);
         _gameManager.CardSystem.UpdateHandCardsEventHandler += update_hand_cards;
-        _gameManager.EventBus.MatchEventBus.ScoreChangedEventHandler += score_changed;
+        _gameManager.MatchEvents.ScoreChangedEventHandler += score_changed;
 
-        _gameManager.EventBus.MatchEventBus.RoundStartEventHandler += on_round_start;
+        _gameManager.MatchEvents.RoundStartEventHandler += on_round_start;
         SetProcessInput(true);
         AddKillFeed();
         AddDamageHistoryPanel();
         AddFpsLabel();
         AddDebugConsole();
+        _comboPreview = new ComboPreview();
+        AddChild(_comboPreview);
+
+        rewardWaiting = new Label
+        {
+            Name = "RewardPendingCount",
+            Visible = false,
+            AnchorRight = 1f,
+            AnchorTop = 0.76f,
+            AnchorBottom = 0.76f,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        rewardWaiting.AddThemeFontSizeOverride("font_size", 24);
+        rewardWaiting.AddThemeColorOverride("font_outline_color", new Color("201820"));
+        rewardWaiting.AddThemeConstantOverride("outline_size", 6);
+        AddChild(rewardWaiting);
+
+        rewardRow = new HBoxContainer { Name = "RoundRewards", Visible = false };
+        rewardRow.AddThemeConstantOverride("separation", 8);
+        rewardRow.AddChild(new Label { Text = "Round rewards" });
+        rewardSlots = new HBoxContainer { Name = "Slots" };
+        rewardRow.AddChild(rewardSlots);
+        var itemScroll = _itemContainer.GetParent();
+        var inventory = itemScroll.GetParent();
+        inventory.AddChild(rewardRow);
+        inventory.MoveChild(rewardRow, itemScroll.GetIndex());
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        _comboPreview.UpdatePreview(_gameManager, _gameManager.GetPlayerCharacter(Multiplayer.GetUniqueId()));
+    }
+
+    internal void ShowComboConfirmation(long playerId, ComboCue cue)
+    {
+        if (playerId == Multiplayer.GetUniqueId()) PlayComboConfirmation((int)cue);
+        else RpcId(playerId, MethodName.PlayComboConfirmation, (int)cue);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void PlayComboConfirmation(int value)
+    {
+        var cue = (ComboCue)value;
+        if (!_comboSounds.TryGetValue(cue, out var player))
+        {
+            player = new AudioStreamPlayer { Stream = ComboAudio.Create(cue), VolumeDb = -12f };
+            _comboSounds.Add(cue, player);
+            AddChild(player);
+        }
+
+        player.Play();
+#if TOOLS
+        ComboConfirmationCount++;
+        LastComboConfirmation = cue.ToString();
+#endif
+    }
+
+    public override void _ExitTree()
+    {
+        BindItems(null);
+        _gameManager.CardSystem.UpdateHandCardsEventHandler -= update_hand_cards;
+        _gameManager.MatchEvents.ScoreChangedEventHandler -= score_changed;
+        _gameManager.MatchEvents.RoundStartEventHandler -= on_round_start;
     }
 
     public override void _Input(InputEvent @event)
@@ -195,9 +272,9 @@ public partial class Hud : CanvasLayer
             AnchorTop = 0f,
             AnchorRight = 0.5f,
             AnchorBottom = 0f,
-            OffsetLeft = -220f,
+            OffsetLeft = -330f,
             OffsetTop = 96f,
-            OffsetRight = 220f,
+            OffsetRight = 330f,
             OffsetBottom = 180f,
             MouseFilter = Control.MouseFilterEnum.Ignore,
             ZIndex = 36,
@@ -236,24 +313,24 @@ public partial class Hud : CanvasLayer
 
         var title = new Label
         {
-            Text = "Damage history",
+            Text = "Death recap · last 2 s",
             ClipText = true,
         };
-        title.AddThemeFontSizeOverride("font_size", 14);
+        title.AddThemeFontSizeOverride("font_size", 22);
         title.AddThemeColorOverride("font_color", Colors.White);
         title.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.85f));
         title.AddThemeConstantOverride("outline_size", 3);
         textStack.AddChild(title);
 
-        _damageHistoryLabel = new Label
+        _damageHistoryLabel = new RichTextLabel
         {
-            ClipText = true,
+            BbcodeEnabled = true,
+            FitContent = true,
+            ScrollActive = false,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _damageHistoryLabel.AddThemeFontSizeOverride("font_size", 12);
-        _damageHistoryLabel.AddThemeColorOverride("font_color", new Color(0.85f, 0.9f, 1f, 0.9f));
-        _damageHistoryLabel.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.85f));
-        _damageHistoryLabel.AddThemeConstantOverride("outline_size", 2);
+        _damageHistoryLabel.AddThemeFontSizeOverride("normal_font_size", 23);
         textStack.AddChild(_damageHistoryLabel);
     }
     
@@ -309,6 +386,14 @@ public partial class Hud : CanvasLayer
     {
         _clear_card_box();
         cardTemplates.Clear();
+        ShowDrawUi(true);
+        if (args.cards.Count == 0)
+        {
+            _cardBox.Visible = false;
+            _lockButton.Disabled = true;
+            _rerollButton.Disabled = true;
+            ShowWaitLabel(true);
+        }
         _selectedCard = null;
         var player = _gameManager.GetPlayers().FirstOrDefault(p => p.PlayerId == Multiplayer.GetUniqueId());
 
@@ -334,7 +419,7 @@ public partial class Hud : CanvasLayer
             }
             
             cardTemplate.Name = card.EffectGUID;
-            cardTemplate.SetCard(card, GetDrawCardDisplayName(card, player));
+            cardTemplate.SetCard(card, player);
             cardTemplate.SetLockState(kvp.locked);
             cardTemplate.CardClicked += on_card_clicked;
             cardTemplate.LockCardClicked += on_lock_clicked;
@@ -344,28 +429,11 @@ public partial class Hud : CanvasLayer
         }
     }
 
-    private static string GetDrawCardDisplayName(Card card, PlayerCharacter player)
-    {
-        if (card?.CardType != CardType.Ability || player == null)
-        {
-            return card?.DisplayName;
-        }
-
-        var currentTierIndex = -1;
-        if (player.TryGetComponent(out AbilityComponent abilityComponent)
-            && abilityComponent.networkAbilities.TryGetValue(card.EffectGUID, out var ability))
-        {
-            currentTierIndex = ability.SkillLevel;
-        }
-
-        var nextTierIndex = Mathf.Clamp(currentTierIndex + 1, 0, AbilityTierLabels.Length - 1);
-        return $"{card.DisplayName} ({AbilityTierLabels[nextTierIndex]})";
-    }
-
     // Called every frame. 'delta' is the elapsed time since the previous frame.
     public override void _Process(double delta)
     {
         UpdateKillFeed();
+        if (refreshItemsQueued) RefreshItems();
         UpdateDamageHistory();
 
         if (_fpsLabel == null || !_fpsLabel.Visible)
@@ -383,14 +451,14 @@ public partial class Hud : CanvasLayer
 
     public void ShowKillFeedEntry(string killerName, string victimName)
     {
-        AddKillFeedEntry(killerName, victimName);
+        AddFeedEntry(CreateKillFeedEntryNode(killerName, victimName));
         Rpc(MethodName.ClientShowKillFeedEntry, killerName, victimName);
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = false, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void ClientShowKillFeedEntry(string killerName, string victimName)
     {
-        AddKillFeedEntry(killerName, victimName);
+        AddFeedEntry(CreateKillFeedEntryNode(killerName, victimName));
     }
 
     public void ShowDamageHistoryForPlayer(long playerId, string damagePreview)
@@ -422,19 +490,119 @@ public partial class Hud : CanvasLayer
             AddDamageHistoryPanel();
         }
 
-        _damageHistoryLabel.Text = $"Last 2s: {damagePreview}";
+        var rows = damagePreview.Split('\n').Select(CardPresentation.Escape).ToArray();
+        rows[0] = $"[color=#f4ce80]{rows[0]}[/color]";
+        _damageHistoryLabel.Text = string.Join("\n", rows);
         _damageHistoryPanel.Visible = true;
         _damageHistoryHideAt = Godot.Time.GetTicksMsec() / 1000.0 + KillFeedEntryLifetime;
     }
 
-    private void AddKillFeedEntry(string killerName, string victimName)
+    private Label arenaRuleLabel;
+
+    internal void ShowArenaRule(Card card)
+    {
+        if (card == null)
+        {
+            arenaRuleLabel?.Hide();
+            return;
+        }
+        if (arenaRuleLabel == null)
+        {
+            arenaRuleLabel = new Label
+            {
+                Name = "ArenaRule",
+                AnchorRight = 1f,
+                OffsetTop = 35f,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            arenaRuleLabel.AddThemeColorOverride("font_color", new Color("ffda9d"));
+            arenaRuleLabel.AddThemeColorOverride("font_outline_color", new Color("201820"));
+            arenaRuleLabel.AddThemeConstantOverride("outline_size", 6);
+            AddChild(arenaRuleLabel);
+        }
+        arenaRuleLabel.Text = $"Arena rule · {card.DisplayName} · {card.Description}";
+        arenaRuleLabel.Show();
+    }
+
+    private CenterContainer rewardOffer;
+    private Label rewardWaiting;
+
+    internal void ShowRewardNotice(string message) => AddFeedEntry(new Label { Text = message });
+
+    internal void ShowRewardPendingCount(int count)
+    {
+        rewardWaiting.Text = count == 1 ? "1 player still needs to choose" : $"{count} players still need to choose";
+        rewardWaiting.Visible = _gameManager.Phase == MatchPhase.Rewards && count > 0;
+    }
+
+    internal void ShowRewardOffer(Card card, string[] equipped, Action<int> submit)
+    {
+        CloseRewardOffer();
+        rewardOffer = new CenterContainer
+        {
+            Name = "RoundRewardOffer",
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            ZIndex = 10,
+        };
+        var panel = new PanelContainer { Name = "RewardPanel" };
+        var content = new VBoxContainer();
+        content.AddChild(new Label { Text = "Catch-up draw", HorizontalAlignment = HorizontalAlignment.Center });
+        var preview = GD.Load<PackedScene>("res://Prefabs/Cards/CardTemplate.tscn").Instantiate<CardTemplate>();
+        var cardSlot = new Control
+        {
+            CustomMinimumSize = preview.CustomMinimumSize,
+            SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+        };
+        cardSlot.AddChild(preview);
+        preview.Card = card;
+        content.AddChild(cardSlot);
+
+        var actions = new VBoxContainer();
+        void AddChoice(string label, int choice)
+        {
+            var button = new Button { Text = label };
+            button.Pressed += () =>
+            {
+                foreach (Button action in actions.GetChildren()) action.Disabled = true;
+                submit(choice);
+            };
+            actions.AddChild(button);
+        }
+
+        if (equipped.Length == 0)
+            AddChoice("Accept card", 0);
+        else
+            for (var i = 0; i < equipped.Length; i++)
+                AddChoice($"Replace {equipped[i]}", i);
+        AddChoice(equipped.Length == 0 ? "Skip reward" : "Keep both", -1);
+        content.AddChild(actions);
+        panel.AddChild(content);
+        rewardOffer.AddChild(panel);
+        AddChild(rewardOffer);
+        rewardOffer.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+    }
+
+    internal void CloseRewardOffer()
+    {
+        if (rewardOffer == null) return;
+        RemoveChild(rewardOffer);
+        rewardOffer.QueueFree();
+        rewardOffer = null;
+    }
+
+    public void ShowDraftFailure(string cardName)
+    {
+        AddFeedEntry(new Label { Text = $"Could not apply {cardName}. Your pick was skipped." });
+    }
+
+    private void AddFeedEntry(Control entryNode)
     {
         if (_killFeedContainer == null)
         {
             AddKillFeed();
         }
 
-        var entryNode = CreateKillFeedEntryNode(killerName, victimName);
         _killFeedContainer.AddChild(entryNode);
         _killFeedContainer.MoveChild(entryNode, 0);
         _killFeedEntries.Insert(0, new KillFeedEntry(entryNode, Godot.Time.GetTicksMsec() / 1000.0));
@@ -534,16 +702,30 @@ public partial class Hud : CanvasLayer
         return string.IsNullOrWhiteSpace(name) ? "Unknown" : name;
     }
 
-    public void DisplayRoundInfo(string info)
+    public void ShowMatchPhase(MatchPhase phase, int round, int[] winners)
     {
-        _roundLabel.Text = info;
-        Rpc(MethodName.displayRoundInfoclient, info);
-    }
+        ShowDrawUi(false);
+        if (phase == MatchPhase.Rewards)
+        {
+            _clear_card_box();
+            cardTemplates.Clear();
+        }
+        else
+        {
+            CloseRewardOffer();
+        }
+        rewardWaiting.Hide();
+        if (phase != MatchPhase.Combat) _comboPreview?.UpdatePreview(_gameManager, null);
+        _roundLabel.Text = $"Round {round}";
+        if (phase != MatchPhase.Results) return;
 
-    [Rpc(CallLocal = false, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    public void displayRoundInfoclient(string info)
-    {
-        _roundLabel.Text = info;
+        var teamNames = string.Join(", ", winners.Select(id => ((ColorPlateName)id).ToString()));
+        _roundLabel.Text = $"Match over · Winner: {teamNames}";
+        ProcessMode = ProcessModeEnum.Always;
+        var leave = new Button { Text = "Return to menu" };
+        AddChild(leave);
+        leave.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
+        leave.Pressed += () => _gameManager.LeaveGame(Multiplayer.GetUniqueId());
     }
 
     public void ShowDrawUi(bool visible)
@@ -552,7 +734,6 @@ public partial class Hud : CanvasLayer
         if (visible)
         {
             _lockButton.Disabled = false;
-            _rerollButton.Disabled = false;
             UpdateRerollButtonText();
             _cardBox.Visible = true;
             ShowWaitLabel(false);
@@ -567,30 +748,17 @@ public partial class Hud : CanvasLayer
 
     public void UpdatePlayerHud(PlayerCharacter player)
     {
-        if (player == null)
-        {
-            return;
-        }
+        BindItems(player?.ItemManagerComponent);
+        if (player == null) return;
 
         UpdateDarknessEffect(player.StatBlock.GetStat(StatType.Darkness));
-        if (player.TryGetComponent(out HealthComponent healthComponent))
-        {
-            _healthBar.SetHealth(healthComponent.CurrentHealth, healthComponent.MaxHealth);
-        }
-
-        if (player.TryGetComponent(out ItemManagerComponent imc))
-        {
-            RefreshItemsIfChanged(imc);
-        }
-
-        if (player.PlayerId == Multiplayer.GetUniqueId())
-        {
-            UpdateRerollButtonText(player);
-        }
+        _healthBar.SetHealth(player.HealthComponent.CurrentHealth, player.HealthComponent.MaxHealth);
     }
 
     private void UpdateDarknessEffect(float darknessStacks)
     {
+        if (_displayedDarkness == darknessStacks) return;
+        _displayedDarkness = darknessStacks;
         if (_darknessEffect?.Material is not ShaderMaterial shaderMaterial)
         {
             return;
@@ -607,19 +775,16 @@ public partial class Hud : CanvasLayer
             return;
         }
 
-        player ??= _gameManager.GetPlayers().FirstOrDefault(p => p.PlayerId == Multiplayer.GetUniqueId());
-        var cost = _gameManager.Settings.CardRerollCosts;
-        var availablePurchases = 0;
-
-        if (player != null && cost > 0)
-        {
-            availablePurchases = _gameManager.ScoreSystem.GetTeamScore(player) / cost;
-        }
-
-        var purchaseText = cost > 0
-            ? $"x{availablePurchases}"
-            : "unlimited";
-        _rerollButton.SetText($"Reroll ({cost}) {purchaseText}");
+        player ??= _gameManager.GetPlayerCharacter(Multiplayer.GetUniqueId());
+        var free = _gameManager.CardSystem.HasFreeReroll;
+        var cost = free ? 0 : _gameManager.Settings.CardRerollCosts;
+        var score = _gameManager.ScoreSystem.GetTeamScore(player);
+        var affordable = score >= cost;
+        var balance = affordable ? $"Team score {score} → {score - cost}" : $"Team score {score} / {cost}";
+        var price = free ? "Winner reroll · free" : cost == 0 ? "Reroll · free" : $"Reroll · {cost} points";
+        _rerollButton.SetText($"{price}\n{balance}");
+        _rerollButton.TooltipText = affordable ? $"Reroll the hand for {cost} team points." : $"Need {cost - score} more team points.";
+        _rerollButton.Disabled = player == null || _lockButton.Disabled || !affordable;
     }
 
     private void _clear_card_box()
@@ -635,13 +800,13 @@ public partial class Hud : CanvasLayer
         var player = _gameManager.GetPlayers().FirstOrDefault(p => p.PlayerId == Multiplayer.GetUniqueId());
         if (player == null) return;
         
-        _gameManager.Context.CardSystem.LockCard(player, card);
+        _gameManager.CardSystem.LockCard(player, card);
     }
 
     private void on_unlock_clicked(Card card)
     {
         var player = _gameManager.GetPlayers().FirstOrDefault(p => p.PlayerId == Multiplayer.GetUniqueId());
-        _gameManager.Context.CardSystem.UnlockCard(player, card);
+        _gameManager.CardSystem.UnlockCard(player, card);
     }
 
     private void _on_card_lock_pressed()
@@ -655,7 +820,7 @@ public partial class Hud : CanvasLayer
         _waitLabel.Visible = true;
         _lockButton.Disabled = true;
         _rerollButton.Disabled = true;
-        EmitSignal(SignalName.CardLocked, Multiplayer.GetUniqueId(), _selectedCard.EffectGUID);
+        _gameManager.CardSystem.SubmitPick(_selectedCard.EffectGUID);
     }
 
     private void _on_card_reroll_pressed()
@@ -667,7 +832,7 @@ public partial class Hud : CanvasLayer
         }
 
         _selectedCard = null;
-        _gameManager.Context.CardSystem.RerollHand(player);
+        _gameManager.CardSystem.RerollHand(player);
     }
 
     private void on_card_clicked(Card card)
@@ -681,35 +846,64 @@ public partial class Hud : CanvasLayer
         cardTemplates.ForEach(ct => ct.NotifyCardSelected(card.EffectGUID));
     }
 
-    private void RefreshItemsIfChanged(ItemManagerComponent imc)
+    private void BindItems(ItemManagerComponent items)
     {
-        var itemSignature = string.Join("|", imc.NetItems
-            .OrderBy(kvp => kvp.Key)
-            .Select(kvp => $"{kvp.Key}:{kvp.Value.IsDisabled}"));
-
-        if (_displayedItemManager == imc && _displayedItemSignature == itemSignature)
+        if (_displayedItemManager == items) return;
+        if (_displayedItemManager != null)
         {
-            return;
+            _displayedItemManager.ItemAdded -= OnItemsChanged;
+            _displayedItemManager.ItemRemoved -= OnItemsChanged;
+            _displayedItemManager.ItemEnabled -= OnItemsChanged;
+            _displayedItemManager.ItemDisabled -= OnItemsChanged;
         }
-
-        _displayedItemManager = imc;
-        _displayedItemSignature = itemSignature;
-        RefreshItems(imc);
+        _displayedItemManager = items;
+        if (items != null)
+        {
+            items.ItemAdded += OnItemsChanged;
+            items.ItemRemoved += OnItemsChanged;
+            items.ItemEnabled += OnItemsChanged;
+            items.ItemDisabled += OnItemsChanged;
+        }
+        RefreshItems();
     }
 
-    private void RefreshItems(ItemManagerComponent imc)
+    private void OnItemsChanged(object sender, ItemEventArgs args) => refreshItemsQueued = true;
+
+    private void RefreshItems()
     {
-        foreach (var child in _itemContainer.GetChildren())
+        refreshItemsQueued = false;
+        foreach (var row in new[] { _itemContainer, rewardSlots })
         {
-            child.QueueFree();
+            foreach (var child in row.GetChildren())
+            {
+                row.RemoveChild(child);
+                child.QueueFree();
+            }
         }
 
-        foreach (var kvp in imc.NetItems)
+        rewardRow.Hide();
+        if (_displayedItemManager == null) return;
+        foreach (var item in _displayedItemManager.NetItems.Values)
         {
-            var item = new TextureRect();
-            item.Texture = kvp.Value.Icon;
-            item.ExpandMode = TextureRect.ExpandModeEnum.FitWidth;
-            _itemContainer.AddChild(item);
+            var isReward = !string.IsNullOrEmpty(item.RewardCardId);
+            TextureRect icon = isReward ? new RewardSlot() : new TextureRect();
+            icon.Texture = item.Icon;
+            icon.TooltipText = item.DisplayName;
+            icon.Modulate = item.IsDisabled ? Colors.Gray : Colors.White;
+            if (icon is RewardSlot slot)
+            {
+                slot.CustomMinimumSize = new Vector2(32, 32);
+                slot.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
+                slot.StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered;
+                slot.Bind(item);
+                rewardSlots.AddChild(slot);
+                rewardRow.Show();
+            }
+            else
+            {
+                icon.ExpandMode = TextureRect.ExpandModeEnum.FitWidth;
+                _itemContainer.AddChild(icon);
+            }
         }
     }
 

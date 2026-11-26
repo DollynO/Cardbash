@@ -9,10 +9,9 @@ namespace CardBase.Scripts.Abilities;
 
 public static class AbilityManager
 {
-    public static Dictionary<string, Func<PlayerCharacter, BaseCardableObject>> Abilities = new()
+    private static readonly Dictionary<string, Func<PlayerCharacter, Ability>> Abilities = new()
     {
         // projectile
-        { AbilityIds.FireballGuid, creator => new FireballAbility(creator) },
         { AbilityIds.IceArrowGuid, creator => new IceArrowAbility(creator) },
         { AbilityIds.GrapplingHookGuid, creator => new GrapplingHookAbility(creator) },
         { AbilityIds.CorruptedBoltGuid, creator => new CorruptedBolt(creator) },
@@ -44,16 +43,17 @@ public static class AbilityManager
         { AbilityIds.IceStormGuid, creator => new IceStorm(creator) },
     };
 
-    public static BaseCardableObject Create(string GUID, PlayerCharacter creator)
+    internal static Func<PlayerCharacter, Ability> Resolve(string guid, GameplayConfigEntry definition)
     {
-        if (!Abilities.TryGetValue(GUID, out var constructor))
-        {
-            return null;
-        }
+        if (definition?.Behavior == "fireball" || (definition?.Behavior == null && guid == AbilityIds.FireballGuid))
+            return creator => new FireballAbility(guid, creator);
 
-        var ability = constructor(creator);
-        GameplayConfigManager.ApplyToAbility(ability as Ability);
-        return ability;
+        return definition?.Behavior == null ? Abilities.GetValueOrDefault(guid) : null;
+    }
+
+    public static Ability Create(string guid, PlayerCharacter creator)
+    {
+        return Resolve(guid, GameplayConfigManager.GetEntry(GameplayConfigKind.Ability, guid))?.Invoke(creator);
     }
 }
 

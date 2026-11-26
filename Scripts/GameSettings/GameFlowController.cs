@@ -1,238 +1,136 @@
-using System.Collections.Generic;
 using System.Linq;
 using CardBase.Scripts;
+using CardBase.Scripts.GameSettings;
 using Godot;
 
-[GlobalClass]
 public partial class GameFlowController : Node
 {
-    private GameModeSettings settings;
-    private IGameMode _mode;
-    private readonly GameContext _ctx;
+    private readonly GameManager match;
+    private readonly IGameMode mode;
+    public MatchPhase Phase { get; private set; }
+    private int round;
+    private int draw;
+    private bool roundCheckQueued;
 
-    private MatchPhase _phase = MatchPhase.None;
-    private int _roundIndex;
-
-    private readonly List<(long id, string guid)> pickedCards = new();
-    private int drawRoundIndex;
-    private bool allCardsDrawn;
-    private bool gameStarted;
-    public EventBus EventBus => EventBus.Instance;
-
-    public GameFlowController(GameContext ctx, GameModeSettings settings)
+    public GameFlowController(GameManager match, IGameMode mode)
     {
-        _ctx = ctx;
-        this.settings = settings;
+        this.match = match;
+        this.mode = mode;
     }
 
     public override void _Ready()
     {
-        // Node lifecycle reference: :contentReference[oaicite:3]{index=3}
-        if (Multiplayer.IsServer())
-        {
-
-            _mode = new LastTeamStandingMode(settings);
-            _mode.ServerInitialize(_ctx);
-
-        }
-
-        _ctx.GameManager.Hud.CardLocked += HudOnCardLocked;
-    }
-
-    private void HudOnCardLocked(int playerId, string cardGuid)
-    {
-        RpcId(1, MethodName.SyncSelectedCard, playerId, cardGuid);
-    }
-
-    [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void SyncSelectedCard(int playerId, string cardGuid)
-    {
-        if (Multiplayer.IsServer())
-        {
-            if (pickedCards.Any(p => p.id == playerId)
-                || !_ctx.CardSystem.CanSelectCard(playerId, cardGuid))
-            {
-                return;
-            }
-
-            pickedCards.Add((playerId, cardGuid));
-
-            if (pickedCards.Count == _ctx.Players.Count)
-            {
-                ServerFinishDraw();
-            }
-        }
-        else
-        {
-            GD.PrintErr("Synced Card not to server.");
-        }
+        SetProcess(false);
     }
 
     public void Start()
     {
-        if (Multiplayer.IsServer() && !gameStarted)
-        {
-            _mode?.ServerStartGame();
-            gameStarted = true;
-        }
+        if (Phase != MatchPhase.Loading) return;
+        BeginRound(null);
+    }
 
-        _phase = MatchPhase.RoundSetup;
+    private void BeginRound(Team winner)
+    {
+        round++;
+        draw = 0;
+        if (round > 1)
+        {
+            match.RoundRewards.ClearArenaRule();
+            match.RespawnPlayers();
+        }
+        foreach (var player in match.GetPlayers()) player.RoundReset(round);
+        if (round > 1) match.RoundRewards.Award(round, winner);
+        if (match.RoundRewards.HasPendingOffers())
+        {
+            PublishPhase(MatchPhase.Rewards);
+            match.RoundRewards.RevealOffers();
+        }
+        else
+        {
+            StartDraft();
+        }
+    }
+
+    private void StartDraft()
+    {
+        PublishPhase(MatchPhase.Draft);
+        BeginDraw();
+    }
+
+    private void BeginDraw()
+    {
+        draw++;
+        match.CardSystem.DrawCards(5);
     }
 
     public override void _Process(double delta)
     {
-        if (!Multiplayer.IsServer()) return;
-
-        switch (_phase)
+        if (Phase == MatchPhase.Rewards)
         {
-            case MatchPhase.RoundSetup:
-                ServerEnterRoundSetup();
-                break;
-
-            case MatchPhase.CardDraw:
-                if (ServerIsCardSelectionComplete())
-                    ServerAdvance(MatchPhase.CardApply);
-                break;
-
-            case MatchPhase.CardApply:
-                ServerApplyCards();
-                ServerAdvance(MatchPhase.CardDrawEnd);
-                break;
-
-            case MatchPhase.CardDrawEnd:
-                if (ServerCheckDrawEnd())
-                {
-                    StartCombatRound();
-                    ServerAdvance(MatchPhase.Combat);
-                }
-                else
-                {
-                    ServerAdvance(MatchPhase.CardDraw);
-                }
-                break;
-
-            case MatchPhase.Combat:
-                drawRoundIndex = 0;
-                _mode.ServerTick(delta);
-
-                if (_mode.ServerIsRoundOver(out var rr))
-                    ServerEndRound(rr);
-                break;
-
-            case MatchPhase.RoundEnd:
-                if (_mode.ServerIsGameOver(out var gr))
-                    ServerEndGame(gr);
-                else
-                    ServerAdvance(MatchPhase.RoundSetup);
-                break;
-        }
-    }
-
-    private bool ServerCheckDrawEnd()
-    {
-        return drawRoundIndex == settings.CardsPerRound;
-    }
-
-    private bool ServerIsCardSelectionComplete()
-    {
-        return allCardsDrawn;
-    }
-
-    private void ServerEnterRoundSetup()
-    {
-        _roundIndex++;
-        _ctx.TeamSystem.UpdateTeams();
-        _mode.ServerStartRound(_roundIndex);
-        EventBus.MatchEventBus.EmitRoundStart(new MatchEventArgs(_roundIndex));
-
-        Rpc(nameof(ClientRoundSetup), _roundIndex);
-
-        ServerAdvance(MatchPhase.CardDraw);
-    }
-
-    private void StartCombatRound()
-    {
-        _mode.ServerStartCombat();
-        _ctx.GameManager.StartBattleRoyaleArea();
-    }
-
-    private void ServerAdvance(MatchPhase next)
-    {
-        _phase = next;
-
-        Rpc(nameof(ClientPhaseChanged), (int)_phase);
-
-        if (next == MatchPhase.CardDraw)
-        {
-            allCardsDrawn = false;
-            ServerBeginCardDraw();
-        }
-    }
-
-    private void ServerBeginCardDraw()
-    {
-        drawRoundIndex++;
-        foreach (var player in _ctx.Players.Values)
-        {
-            if (player.TryGetComponent(out AbilityComponent abilityComponent))
-            {
-                abilityComponent.EnterCardDrawPhase();
-            }
+            if (!match.RoundRewards.HasPendingOffers()) StartDraft();
+            return;
         }
 
-        _ctx.CardSystem.DrawCards(5);
-
-        foreach (var kvp in _ctx.Players)
+        if (match.CardSystem.HasPendingPicks) return;
+        match.CardSystem.ApplyPicks();
+        if (draw < match.Settings.CardsPerRound)
         {
-            RpcId(kvp.Key, MethodName.OpenDrawOnClient);
+            BeginDraw();
+            return;
         }
+
+        match.CardSystem.ExpireFreeRerolls();
+        match.RoundRewards.ApplyArenaRule();
+        foreach (var player in match.GetPlayers()) player.RoundStart();
+        match.StartBattleRoyaleArea();
+        PublishPhase(MatchPhase.Combat);
+        RequestRoundCheck();
+    }
+
+    public void RequestRoundCheck()
+    {
+        if (Phase != MatchPhase.Combat || roundCheckQueued) return;
+        roundCheckQueued = true;
+        Callable.From(CheckRound).CallDeferred();
+    }
+
+    private void CheckRound()
+    {
+        roundCheckQueued = false;
+        if (!IsInsideTree() || Phase != MatchPhase.Combat
+            || !mode.TryFinishRound(match.TeamSystem.Teams.Values, out var winner)) return;
+
+        match.StopBattleRoyaleArea();
+        match.AbilitySpawner.ClearSpawns();
+        match.MatchEvents.EmitRoundEnd(new MatchEventArgs(round));
+        match.ScoreSystem.AddToTeamScore(winner, match.Settings.PointsOnRoundEnd);
+        var winners = match.TeamSystem.Teams.Values
+            .Where(team => match.ScoreSystem.GetTeamScore(team) >= match.Settings.PointsToWin)
+            .Select(team => team.TeamId).ToArray();
+        if (winners.Length > 0) PublishPhase(MatchPhase.Results, winners);
+        else BeginRound(winner);
+    }
+
+    private void PublishPhase(MatchPhase phase, int[] winners = null)
+    {
+        Rpc(MethodName.ReceivePhase, (int)phase, round, winners ?? System.Array.Empty<int>());
     }
 
     [Rpc(CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void OpenDrawOnClient()
+    private void ReceivePhase(int phase, int roundNumber, int[] winners)
     {
-        _ctx.GameManager.Hud.ShowDrawUi(true);
-    }
-
-    private void ServerFinishDraw()
-    {
-        Rpc(MethodName.CloseDrawOnClient);
-        allCardsDrawn = true;
-    }
-
-    [Rpc(CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void CloseDrawOnClient()
-    {
-        EventBus.MatchEventBus.EmitGamePhaseStarted(new MatchEventArgs(_roundIndex));
-        _ctx.GameManager.Hud.ShowDrawUi(false);
-    }
-
-    private void ServerApplyCards()
-    {
-        foreach (var kvp in _ctx.Players)
+        Phase = (MatchPhase)phase;
+        SetProcess(Multiplayer.IsServer() && (Phase is MatchPhase.Draft or MatchPhase.Rewards));
+        round = roundNumber;
+        var events = match.MatchEvents;
+        var args = new MatchEventArgs(round);
+        if (Phase == MatchPhase.Draft) events.EmitRoundStart(args);
+        if (Phase == MatchPhase.Combat) events.EmitGamePhaseStarted(args);
+        if (Phase == MatchPhase.Results) events.EmitMatchEnd(args);
+        match.Hud.ShowMatchPhase(Phase, round, winners);
+        if (Phase == MatchPhase.Results)
         {
-            var selectedCards = pickedCards.Where(p => p.id == kvp.Key).Select(p => p.guid).ToList();
-            _ctx.CardSystem.ServerApplyCards(selectedCards, kvp.Value);
+            match.ProcessMode = ProcessModeEnum.Disabled;
         }
-
-        pickedCards.Clear();
-    }
-
-
-    private void ServerEndRound(RoundResult rr)
-    {
-        _ctx.GameManager.StopBattleRoyaleArea();
-        _mode.RoundResults.Add(rr);
-        _phase = MatchPhase.RoundEnd;
-    }
-
-    [Rpc] private void ClientPhaseChanged(int phase) { /* update HUD */ }
-
-    [Rpc]
-    private void ClientRoundSetup(int roundIndex) { /* show */ }
-
-    private void ServerEndGame(GameResult gr)
-    {
-        _phase = MatchPhase.GameEnd;
     }
 }

@@ -16,6 +16,7 @@ public abstract class Buff : IBuff
     public IEntityComponent Target { get; set; }
 
     public DamageType BuffType { get; protected set; }
+    internal virtual string StatusAnnotation => "";
 
     protected bool IsStackable { get; set; }
     protected int MaxStacks { get; set; } = 0;

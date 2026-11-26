@@ -6442,13 +6442,13 @@ normal = Vector2(0, 1)
 normal = Vector2(-1, 0)
 distance = -4127.0
 
-[node name="Game" type="Node2D" node_paths=PackedStringArray("_spawner", "Hud", "_tileMapLayer", "_spawnPoint")]
+[node name="Game" type="Node2D" node_paths=PackedStringArray("AbilitySpawner", "_spawner", "Hud", "_tileMapLayer")]
 script = ExtResource("1_awesl")
 _playerCharScene = ExtResource("2_dr7ob")
+AbilitySpawner = NodePath("GlobalAbilitySpawner")
 _spawner = NodePath("MultiplayerSpawner")
 Hud = NodePath("HUD")
 _tileMapLayer = NodePath("MapContainer/GroundLayer")
-_spawnPoint = NodePath("Spawn Point")
 metadata/_edit_horizontal_guides_ = [3.0]
 metadata/_edit_vertical_guides_ = [2944.0]
 
@@ -6539,7 +6539,7 @@ Text = "Submit"
 [node name="CardReroll" parent="HUD/DrawUi/VBoxContainer" instance=ExtResource("5_amcby")]
 layout_mode = 2
 size_flags_horizontal = 4
-Text = "Reroll (10) x0"
+Text = "Reroll"
 
 [node name="WaitLabel" type="Label" parent="HUD/DrawUi"]
 visible = false
@@ -6782,9 +6782,6 @@ Text = "Settings"
 [node name="LeaveMatch" parent="GameMenu/PanelContainer/MarginContainer/VBoxContainer" instance=ExtResource("17_jlbfk")]
 layout_mode = 2
 Text = "Leave"
-
-[node name="Spawn Point" type="Node2D" parent="."]
-position = Vector2(1000, 1000)
 
 [node name="GlobalAbilitySpawner" type="Node2D" parent="." node_paths=PackedStringArray("abilitySpawner", "GameManager")]
 script = ExtResource("13_v4tnd")

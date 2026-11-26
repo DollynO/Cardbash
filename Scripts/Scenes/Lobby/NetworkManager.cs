@@ -9,6 +9,7 @@ public partial class NetworkManager : Node
 
     public Dictionary<long, Player> CurrentPlayers = new();
     public string LocalUsername { get; set; }
+    public event System.Action<long> PlayerLeft;
     public string HostIP { get; set; }
     private bool _hostSignalsConnected;
     private bool _clientSignalsConnected;
@@ -79,26 +80,11 @@ public partial class NetworkManager : Node
         ResetNetworkState();
     }
 
-    public async void CloseServer()
+    public void CloseServer()
     {
         if (!Multiplayer.IsServer())
         {
             return;
-        }
-
-        if (Multiplayer.MultiplayerPeer == null)
-        {
-            SceneManager.Instance?.LoadMenuScene();
-            ResetNetworkState();
-            return;
-        }
-
-        Rpc(MethodName.CloseNetworkSceneOnPeer);
-        await ToSignal(GetTree().CreateTimer(0.1), Timer.SignalName.Timeout);
-
-        if (Multiplayer.MultiplayerPeer != null)
-        {
-            Multiplayer.MultiplayerPeer.Close();
         }
 
         ResetNetworkState();
@@ -184,6 +170,7 @@ public partial class NetworkManager : Node
         {
             CurrentPlayers[id].QueueFree();
             CurrentPlayers.Remove(id);
+            PlayerLeft?.Invoke(id);
         }
     }
 
@@ -206,13 +193,6 @@ public partial class NetworkManager : Node
     {
         DeleteClient();
         EmitSignal(SignalName.OnServerDisconnected);
-    }
-
-    [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = false, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void CloseNetworkSceneOnPeer()
-    {
-        ResetNetworkState();
-        SceneManager.Instance?.LoadMenuScene();
     }
 
     private void ResetNetworkState()

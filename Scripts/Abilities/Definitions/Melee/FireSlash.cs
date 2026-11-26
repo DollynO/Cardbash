@@ -9,9 +9,6 @@ public class FireSlash : Ability
 {
     public FireSlash(PlayerCharacter creator) : base(AbilityIds.FireSlashGuid, creator)
     {
-        this.DisplayName = "Fire Slash";
-        this.Description = "Melee fire strike. ";
-        this.IconPath = "res://Sprites/SkillIcons/Fire/10_Fire_Tongue.png";
     }
 
     public override void RoundReset()
@@ -76,13 +73,15 @@ public class FireSlash : Ability
                 Callbacks = new AbilityVolumeCallbacks { OnActivation = OnActivation },
             };
             ApplyVolumeConfig(stats);
-            GlobalAbilitySpawner.SpawnAbilityVolume(stats);
+            GlobalAbilitySpawner.SpawnAbilityVolume(stats)?.InheritCastEffects(arg2);
         }
     }
 
+    internal const float UpgradedAilmentChance = 0.35f;
+
     protected override void ApplyUpdate1()
     {
-        BaseAilmentChance = 0.35f;
+        BaseAilmentChance = UpgradedAilmentChance;
     }
 
     protected override void ApplyUpdate2()

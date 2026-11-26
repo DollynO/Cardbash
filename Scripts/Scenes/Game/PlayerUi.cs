@@ -1,4 +1,3 @@
-using System.Linq;
 using CardBase.Scripts;
 using CardBase.Scripts.PlayerScripts;
 using Godot;
@@ -20,7 +19,6 @@ public partial class PlayerUi : Control
     [Export] private GridContainer extendedStatOverviewContainer;
     
     private System.Collections.Generic.Dictionary<StatType, StatOverviewElement> _statOverviewElements = new();
-    private PlayerCharacter _statOverviewPlayer;
 
     private int slotCallerIndex;
 
@@ -29,7 +27,6 @@ public partial class PlayerUi : Control
     {
         PlayerOverviewPanel.Visible = false;
         gameManager = GetNode<GameManager>("/root/Main/Game");
-        currentPlayer = gameManager.GetPlayers().FirstOrDefault(x => x.Name == Multiplayer.GetUniqueId().ToString());
         
         foreach (var abilityFrame in _abilityFrames)
         {
@@ -38,7 +35,7 @@ public partial class PlayerUi : Control
         }
 
         _abilityPopupMenu.Clicked += newAbilityIndexClicked;
-        EventBus.Instance.CardSystemEventBus.CardLockedEventHandler += card_locked;
+
         
         foreach (var child in statOverviewContainer.GetChildren())
         {
@@ -50,113 +47,25 @@ public partial class PlayerUi : Control
         }
     }
 
-    private void card_locked(object sender, CardEventArgs args)
-    {
-        
-    }
-
     private void createStatOverview()
     {
-        _statOverviewElements.Clear();
-        foreach (var child in statOverviewContainer.GetChildren())
+        void Add(StatType stat, string icon, string name, string description, GridContainer container = null)
         {
-            child.QueueFree();
+            var value = FormatStat(stat, currentPlayer.StatBlock.GetStat(stat));
+            AddStatOverviewElement(stat, icon, name, description, value, container);
         }
 
-        _statOverviewPlayer = currentPlayer;
-        
-        if (currentPlayer.TryGetComponent(out StatblockComponent component))
-        {
-            AddStatOverviewElement(
-                StatType.Armor,
-                "res://Sprites/StatOverview/amor_icon.png",
-                "Armor",
-                "Defends the player from physical damage",
-                component.GetStat(StatType.Armor).ToString("0.00"));
-
-            AddStatOverviewElement(
-                StatType.EnergyShield,
-                "res://Sprites/StatOverview/energy_shield_icon.png",
-                "Energy Shield",
-                "Shields for magic damage",
-                component.GetStat(StatType.EnergyShield).ToString("0.00"));
-            
-            AddStatOverviewElement(
-                StatType.CritChance,
-                "res://Sprites/StatOverview/crit.png",
-                "Crit",
-                "Crit change doubles damage",
-                component.GetStat(StatType.CritChance).ToString("0.00"));
-
-            AddStatOverviewElement(
-                StatType.MovementSpeed,
-                "res://Sprites/StatOverview/movement.png",
-                "Movement speed",
-                "Movement speed of the player",
-                component.GetStat(StatType.MovementSpeed).ToString("0"));
-
-            
-            // extended stat overview
-            AddStatOverviewElement(
-                StatType.DmgFireBonus,
-                "res://Sprites/Items/fire_orb.png",
-                "Fire damage",
-                "Increased fire damage",
-                FormatPercentBonus(component.GetStat(StatType.DmgFireBonus)),
-                extendedStatOverviewContainer);
-
-            AddStatOverviewElement(
-                StatType.DmgIceBonus,
-                "res://Sprites/Items/ice_orb.png",
-                "Ice damage",
-                "Increased ice damage",
-                FormatPercentBonus(component.GetStat(StatType.DmgIceBonus)),
-                extendedStatOverviewContainer);
-
-            AddStatOverviewElement(
-                StatType.DmgLightningBonus,
-                "res://Sprites/Items/lightning_orb.png",
-                "Lightning damage",
-                "Increased lightning damage",
-                FormatPercentBonus(component.GetStat(StatType.DmgLightningBonus)),
-                extendedStatOverviewContainer);
-
-            AddStatOverviewElement(
-                StatType.DmgPoisonBonus,
-                "res://Sprites/Items/poison_orb.png",
-                "Poison damage",
-                "Increased poison damage",
-                FormatPercentBonus(component.GetStat(StatType.DmgPoisonBonus)),
-                extendedStatOverviewContainer);
-
-            AddStatOverviewElement(
-                StatType.DmgPhysicalBonus,
-                "res://Sprites/Items/physical_orb.png",
-                "Physical damage",
-                "Increased physical damage",
-                FormatPercentBonus(component.GetStat(StatType.DmgPhysicalBonus)),
-                extendedStatOverviewContainer);
-
-            AddStatOverviewElement(
-                StatType.DmgHolyBonus,
-                "res://Sprites/Items/holy_orb.png",
-                "Holy damage",
-                "Increased holy damage",
-                FormatPercentBonus(component.GetStat(StatType.DmgHolyBonus)),
-                extendedStatOverviewContainer);
-
-            AddStatOverviewElement(
-                StatType.DmgDarknessBonus,
-                "res://Sprites/Items/darkness_orb.png",
-                "Darkness damage",
-                "Increased darkness damage",
-                FormatPercentBonus(component.GetStat(StatType.DmgDarknessBonus)),
-                extendedStatOverviewContainer);
-            
-            
-        }
-        
-        
+        Add(StatType.Armor, "res://Sprites/StatOverview/amor_icon.png", "Armor", "Defends the player from physical damage");
+        Add(StatType.EnergyShield, "res://Sprites/StatOverview/energy_shield_icon.png", "Energy Shield", "Shields for magic damage");
+        Add(StatType.CritChance, "res://Sprites/StatOverview/crit.png", "Crit", "Crit change doubles damage");
+        Add(StatType.MovementSpeed, "res://Sprites/StatOverview/movement.png", "Movement speed", "Movement speed of the player");
+        Add(StatType.DmgFireBonus, "res://Sprites/Items/fire_orb.png", "Fire damage", "Increased fire damage", extendedStatOverviewContainer);
+        Add(StatType.DmgIceBonus, "res://Sprites/Items/ice_orb.png", "Ice damage", "Increased ice damage", extendedStatOverviewContainer);
+        Add(StatType.DmgLightningBonus, "res://Sprites/Items/lightning_orb.png", "Lightning damage", "Increased lightning damage", extendedStatOverviewContainer);
+        Add(StatType.DmgPoisonBonus, "res://Sprites/Items/poison_orb.png", "Poison damage", "Increased poison damage", extendedStatOverviewContainer);
+        Add(StatType.DmgPhysicalBonus, "res://Sprites/Items/physical_orb.png", "Physical damage", "Increased physical damage", extendedStatOverviewContainer);
+        Add(StatType.DmgHolyBonus, "res://Sprites/Items/holy_orb.png", "Holy damage", "Increased holy damage", extendedStatOverviewContainer);
+        Add(StatType.DmgDarknessBonus, "res://Sprites/Items/darkness_orb.png", "Darkness damage", "Increased darkness damage", extendedStatOverviewContainer);
     }
 
     private void AddStatOverviewElement(
@@ -174,43 +83,25 @@ public partial class PlayerUi : Control
         _statOverviewElements[statType] = element;
     }
 
-    private void updateStatOverview()
+    private static string FormatStat(StatType stat, float value) => stat switch
     {
-        if (currentPlayer == null)
-        {
-            return;
-        }
+        StatType.MovementSpeed => value.ToString("0"),
+        StatType.Armor or StatType.EnergyShield or StatType.CritChance => value.ToString("0.00"),
+        _ => FormatPercentBonus(value),
+    };
 
-        if (_statOverviewPlayer != currentPlayer || _statOverviewElements.Count == 0)
-        {
-            createStatOverview();
-            return;
-        }
-
-        if (!currentPlayer.TryGetComponent(out StatblockComponent component))
-        {
-            return;
-        }
-
-        updateStatValue(StatType.CritChance, component.GetStat(StatType.CritChance).ToString("0.00"));
-        updateStatValue(StatType.EnergyShield, component.GetStat(StatType.EnergyShield).ToString("0.00"));
-        updateStatValue(StatType.Armor, component.GetStat(StatType.Armor).ToString("0.00"));
-        updateStatValue(StatType.MovementSpeed, component.GetStat(StatType.MovementSpeed).ToString("0"));
-        updateStatValue(StatType.DmgFireBonus, FormatPercentBonus(component.GetStat(StatType.DmgFireBonus)));
-        updateStatValue(StatType.DmgIceBonus, FormatPercentBonus(component.GetStat(StatType.DmgIceBonus)));
-        updateStatValue(StatType.DmgLightningBonus, FormatPercentBonus(component.GetStat(StatType.DmgLightningBonus)));
-        updateStatValue(StatType.DmgPoisonBonus, FormatPercentBonus(component.GetStat(StatType.DmgPoisonBonus)));
-        updateStatValue(StatType.DmgPhysicalBonus, FormatPercentBonus(component.GetStat(StatType.DmgPhysicalBonus)));
-        updateStatValue(StatType.DmgHolyBonus, FormatPercentBonus(component.GetStat(StatType.DmgHolyBonus)));
-        updateStatValue(StatType.DmgDarknessBonus, FormatPercentBonus(component.GetStat(StatType.DmgDarknessBonus)));
+    private void OnStatChanged(StatType stat, float value)
+    {
+        if (_statOverviewElements.TryGetValue(stat, out var element)) element.UpdateValue(FormatStat(stat, value));
     }
 
-    private void updateStatValue(StatType statType, string value)
+    private void OnSlotChanged(int slot, NetAbility ability) => _abilityFrames[slot].UpdateUi(ability);
+
+    public override void _ExitTree()
     {
-        if (_statOverviewElements.TryGetValue(statType, out var element))
-        {
-            element.UpdateValue(value);
-        }
+        if (currentPlayer == null) return;
+        currentPlayer.StatBlock.StatChanged -= OnStatChanged;
+        currentPlayer.AbilityComponent.SlotChanged -= OnSlotChanged;
     }
 
     private static string FormatPercentBonus(float value)
@@ -228,7 +119,7 @@ public partial class PlayerUi : Control
     private void openAbilityMenu(int index)
     {
         _abilityPopupMenu.Visible = true;
-        _abilityPopupMenu.ShowAbilities(currentPlayer.AbilityComponent.GetNetAbilities());
+        _abilityPopupMenu.ShowAbilities(currentPlayer.AbilityComponent.GetNetAbilities(), currentPlayer.StatBlock);
         slotCallerIndex = index;
         _abilityPopupMenu.GlobalPosition = _abilityFrames[index].GlobalPosition - _abilityPopupMenu.Size;
     }
@@ -243,20 +134,22 @@ public partial class PlayerUi : Control
 
         PlayerOverviewPanel.Visible = Input.IsActionPressed("HudPlayerOverview");
 
-        currentPlayer ??= gameManager.GetPlayers().FirstOrDefault(x => x.Name == Multiplayer.GetUniqueId().ToString());
         if (currentPlayer == null)
         {
-            return;
+            currentPlayer = gameManager.GetPlayerCharacter(Multiplayer.GetUniqueId());
+            if (currentPlayer == null) return;
+
+            foreach (var frame in _abilityFrames) frame.BindStats(currentPlayer.StatBlock);
+            createStatOverview();
+            currentPlayer.StatBlock.StatChanged += OnStatChanged;
+            currentPlayer.AbilityComponent.SlotChanged += OnSlotChanged;
+            for (var i = 0; i < _abilityFrames.Count; i++)
+                OnSlotChanged(i, currentPlayer.AbilityComponent.GetNetAbility(i));
         }
 
-        updateStatOverview();
-
-        var networkAbilities = currentPlayer.AbilityComponent.GetNetAbilities();
-        for (var i = 0; i < _abilityFrames.Count; i++)
-        {
-            var netAbility = networkAbilities.FirstOrDefault(a => a.Index == i);
-            _abilityFrames[i].UpdateUi(netAbility);
-        }
+        var sharedCooldown = gameManager.Phase == MatchPhase.Combat && currentPlayer.IsTargetable
+            ? currentPlayer.AbilityComponent.GetSharedCooldown() : Vector2.Zero;
+        foreach (var frame in _abilityFrames) frame.UpdateSharedCooldown(sharedCooldown);
     }
 
     private void CreatePlayerOverview()

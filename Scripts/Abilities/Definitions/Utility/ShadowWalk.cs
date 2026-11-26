@@ -11,15 +11,14 @@ public class ShadowWalk : Ability
 
     public ShadowWalk(IEntityComponent creator) : base(AbilityIds.ShadowWalkGuid, creator)
     {
-        this.Description = "Get invisible, get revealed if damage taken. Upgrade 1: increase movement speed. Upgrade 2: not revealed on damage taken";
-        this.DisplayName = "Stealth walk";
-        this.IconPath = "res://Sprites/SkillIcons/Dark/16_Shadow.png";
-        
-        if (creator != null)
+        var events = creator.EventBus.CombatEventBus;
+        events.DamageTakeEventHandler += CreatorOnDamageTaken;
+        events.AbilityCastedEventHandler += CreatorOnAbilityCasted;
+        ((Node)creator).TreeExiting += () =>
         {
-            creator.EventBus.CombatEventBus.DamageTakeEventHandler += CreatorOnDamageTaken;
-            creator.EventBus.CombatEventBus.AbilityCastedEventHandler += CreatorOnAbilityCasted;
-        }
+            events.DamageTakeEventHandler -= CreatorOnDamageTaken;
+            events.AbilityCastedEventHandler -= CreatorOnAbilityCasted;
+        };
 
         stealth = new Stealth(creator, creator)
         {

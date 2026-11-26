@@ -11,14 +11,15 @@ public enum CardType
     Spell,
     WorldModifier,
     Modifier,
+    RoundReward,
 }
 
 public interface ICard : IBaseProperty
 {
-    public void ApplyEffect(IContext context);
+    public bool ApplyEffect(IContext context);
 }
 
-public partial class Card : Node, ICard
+public partial class Card : Resource, ICard
 {
     public CardType CardType { get; set; }
     public string EffectGUID { get; set; }
@@ -37,15 +38,7 @@ public partial class Card : Node, ICard
         this.CardType = type;
     }
 
-    public virtual void ApplyEffect(IContext context)
-    {
-
-    }
-
-    public override void _Ready()
-    {
-
-    }
+    public virtual bool ApplyEffect(IContext context) => false;
 
     public Dictionary ToDict()
     {
@@ -66,6 +59,7 @@ public partial class Card : Node, ICard
             CardType.Ability => (AbilityCard)GlobalCardManager.Instance.GetCard((string)dict["EffectGUID"], (CardType)(int)dict["CardType"]),
             CardType.Spell => throw new NotImplementedException(),
             CardType.WorldModifier => throw new NotImplementedException(),
+            CardType.RoundReward => GlobalCardManager.Instance.GetCard((string)dict["EffectGUID"], CardType.RoundReward),
             CardType.Modifier => throw new NotImplementedException(),
             _ => throw new Exception()
         };

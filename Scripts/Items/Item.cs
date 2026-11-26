@@ -19,6 +19,7 @@ public abstract partial class Item : BaseCardableObject
 
     public abstract void ApplyItem(IEntityComponent targetEntity);
     public abstract void RemoveItem(IEntityComponent targetEntity);
+    internal abstract StatModifier PickModifier { get; }
 
     public virtual void ApplyGameplayConfig(GameplayConfigEntry config)
     {
@@ -42,6 +43,25 @@ public abstract partial class Item : BaseCardableObject
         return GameplayConfigManager.GetItemParam(GUID, paramName, fallback);
     }
 
+    protected void ApplyStatItemModifier(IEntityComponent target, StatModifier modifier)
+    {
+        if (target.TryGetComponent(out StatblockComponent stats))
+        {
+            stats.RemoveModifierSource(InstanceGuid);
+            stats.AddModifiers(modifier);
+        }
+
+        if (modifier.Stat == StatType.Life && target.TryGetComponent(out HealthComponent health))
+            health.ApplyMod(modifier);
+    }
+
+    protected void RemoveStatItemModifier(IEntityComponent target, StatModifier modifier)
+    {
+        if (target.TryGetComponent(out StatblockComponent stats)) stats.RemoveModifierSource(InstanceGuid);
+        if (modifier?.Stat == StatType.Life && target.TryGetComponent(out HealthComponent health))
+            health.RemoveMod(modifier.Id);
+    }
+
     public void DisableItem(IEntityComponent targetEntity)
     {
         IsDisabled = true;
@@ -59,6 +79,7 @@ public sealed class NetItem
 {
     public string DisplayName { get; init; }
     public string IconPath { get; init; }
+    internal string RewardCardId { get; init; } = "";
 
     public bool IsDisabled { get; set; }
 
@@ -75,6 +96,7 @@ public sealed class NetItem
     public NetItem(Item item)
         : this(item.DisplayName, item.IconPath, item.IsDisabled)
     {
+        if (item is RewardItem reward) RewardCardId = reward.Card.EffectGUID;
     }
 
     public Dictionary<string, Variant> ToDict()
@@ -84,6 +106,7 @@ public sealed class NetItem
             { nameof(DisplayName), DisplayName },
             { nameof(IconPath), IconPath },
             { nameof(IsDisabled), IsDisabled },
+            { nameof(RewardCardId), RewardCardId },
         };
     }
 
@@ -91,6 +114,9 @@ public sealed class NetItem
     {
         return new NetItem((string)dict[nameof(DisplayName)],
             (string)dict[nameof(IconPath)],
-            (bool)dict[nameof(IsDisabled)]);
+            (bool)dict[nameof(IsDisabled)])
+        {
+            RewardCardId = dict.TryGetValue(nameof(RewardCardId), out var rewardId) ? (string)rewardId : "",
+        };
     }
 }

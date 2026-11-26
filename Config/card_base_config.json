@@ -2,8 +2,9 @@
   "version": 1,
   "abilities": {
     "EE277E3F-A8D2-4AE8-9DE4-01B8158DD000": {
+      "behavior": "fireball",
       "displayName": "Fireball",
-      "description": "Fireball Description",
+      "description": "Launch a fireball at the target.",
       "iconPath": "res://Sprites/SkillIcons/Fire/7_Fireball.png",
       "cooldown": 1.5,
       "baseDamage": 16,
@@ -25,11 +26,15 @@
         "animationOffsetX": 0,
         "animationOffsetY": 0
       },
-      "baseAilmentChance": 0
+      "baseAilmentChance": 0,
+      "upgrades": [
+        "Store {capacity} charges.",
+        "Hits trigger a delayed blast for {explosion}."
+      ]
     },
     "8E481FBF-DE0A-4673-BDF1-50EE9CC041D4": {
       "displayName": "Ice Arrow",
-      "description": "Fires an ice arrow",
+      "description": "Fire a piercing arrow that can inflict Frost.",
       "iconPath": "res://Sprites/SkillIcons/Snow/8_Ice_Arrow.png",
       "cooldown": 5,
       "baseDamage": 25,
@@ -55,7 +60,7 @@
     },
     "534F2A0B-3807-41F0-A05A-9955D5EF713B": {
       "displayName": "Grappling Hook",
-      "description": "Fires a grappling hook that pulls the enemy to the caster.",
+      "description": "Hook a target and pull it toward you.",
       "iconPath": "res://Sprites/SkillIcons/Metal/17_Magnet.png",
       "cooldown": 9,
       "baseDamage": 0,
@@ -81,7 +86,7 @@
     },
     "278888C7-D0EC-49B9-AD64-BFB69C1B8348": {
       "displayName": "Corrupted Bolt",
-      "description": "Applies Corruption debuff.",
+      "description": "Inflict Corruption for {corruptionDamage} over {corruptionTime}.",
       "iconPath": "res://Sprites/SkillIcons/Dark/17_The power_of_darkness.png",
       "cooldown": 6,
       "baseDamage": 0,
@@ -107,7 +112,7 @@
     },
     "92BE9E82-B796-47D7-A33B-6B048DD49871": {
       "displayName": "Agony",
-      "description": "Applies a stacking darkness damage-over-time debuff.",
+      "description": "Apply Agony for {agonyDamage} over {agonyTime} per stack.",
       "iconPath": "res://Sprites/SkillIcons/Dark/7_Black_Label.png",
       "cooldown": 5,
       "baseDamage": 0,
@@ -132,16 +137,20 @@
         "angleOffsetWildfire": 0
       },
       "maxStack": 1,
-      "baseAilmentChance": 0
+      "baseAilmentChance": 0,
+      "upgrades": [
+        "Apply four stacks per hit.",
+        "Spread Agony in a {radiusWildfire:px} area."
+      ]
     },
     "10633462-9097-41ED-9331-6454F0AEAF93": {
       "displayName": "Orbiting Ice Shard",
-      "description": "Passively creates orbiting ice shards. Upgrade 1: increases Frost chance. Upgrade 2: recast fires all orbiting shards in the aim direction.",
+      "description": "Grow orbiting shards that strike on contact.",
       "iconPath": "res://Sprites/SkillIcons/Snow/16_Ice_Ball.png",
       "cooldown": 3.5,
       "baseDamage": 14,
       "damageType": 3,
-      "maxStack": 1,
+      "maxStack": 3,
       "baseAilmentChance": 0.25,
       "params": {
         "projectileSpeed": 0,
@@ -158,17 +167,21 @@
         "projectileScaleY": 1,
         "animationOffsetX": 0,
         "animationOffsetY": 0,
-        "maxProjectiles": 3,
+        "freezeStacks": 6,
         "stunDuration": 1,
         "ringRadius": 100,
         "ringScale": 1,
         "recastProjectileSpeed": 750,
         "recastProjectileLifetime": 4
-      }
+      },
+      "upgrades": [
+        "Hits have {shardChance} ailment chance.",
+        "Recast to fire all orbiting shards."
+      ]
     },
     "F42A4786-A727-48B1-8CE7-9F26A222ED55": {
       "displayName": "Ric-O-Spam",
-      "description": "SPAAAM. Upgrade 1: increases maximum stacks. Upgrade 2: cloned projectiles gain 20% speed per generation, up to 3x.",
+      "description": "Fire a ricocheting shot that splits on impact.",
       "iconPath": "res://Sprites/SkillIcons/Snow/8_Ice_Arrow.png",
       "cooldown": 4.5,
       "baseDamage": 20,
@@ -198,11 +211,15 @@
         "maxCloneSpeedGeneration": 6
       },
       "maxStack": 1,
-      "baseAilmentChance": 0
+      "baseAilmentChance": 0,
+      "upgrades": [
+        "Store {capacity} charges.",
+        "Each generation gains speed, up to {maxCloneSpeedMultiplier:x}."
+      ]
     },
     "A40C5A0A-79D9-4B56-9897-87E61D23B902": {
       "displayName": "Snowball",
-      "description": "Shoots a snowball",
+      "description": "Roll a growing snowball that slows on contact.",
       "iconPath": "res://Sprites/SkillIcons/Snow/16_Ice_Ball.png",
       "cooldown": 6,
       "baseDamage": 1,
@@ -226,11 +243,14 @@
         "healthIncreasePerSecond": 5
       },
       "maxStack": 1,
-      "baseAilmentChance": 0
+      "baseAilmentChance": 0,
+      "upgrades": [
+        "The snowball grows 20% faster."
+      ]
     },
     "1DD05202-6BE7-489E-9411-CC968BF5BCB5": {
       "displayName": "Fire Slash",
-      "description": "Melee fire strike. ",
+      "description": "Sweep a fiery arc in front of you.",
       "iconPath": "res://Sprites/SkillIcons/Fire/10_Fire_Tongue.png",
       "cooldown": 2,
       "baseDamage": 30,
@@ -245,11 +265,15 @@
         "shapeUpdateInterval": 0.016
       },
       "maxStack": 1,
-      "baseAilmentChance": 0
+      "baseAilmentChance": 0,
+      "upgrades": [
+        "Hits have {slashChance} ailment chance.",
+        "Hits trigger follow-up sweeps."
+      ]
     },
     "2970A4C5-0C86-4EB2-8CB3-067750622083": {
       "displayName": "Lightning Strike",
-      "description": "Fast lightning strike. Upgrade 2: lightning jumps to a nearby enemy after hitting.",
+      "description": "Strike in a narrow arc of lightning.",
       "iconPath": "res://Sprites/SkillIcons/Lightning/3_Electric_Boom.png",
       "cooldown": 6,
       "baseDamage": 38,
@@ -269,11 +293,15 @@
         "chainArcWidth": 5
       },
       "maxStack": 1,
-      "baseAilmentChance": 0
+      "baseAilmentChance": 0,
+      "upgrades": [
+        "A hit resets the recharge timer.",
+        "Chain to nearby enemies within {chainRange:px}."
+      ]
     },
     "C9BA2A80-C3D3-4EB7-B6E9-92D6020B62CE": {
       "displayName": "Consecrated Slash",
-      "description": "Let the crusade begin",
+      "description": "Strike in four directions at once.",
       "iconPath": "res://Sprites/SkillIcons/Holy/11_Holy_Wave.png",
       "cooldown": 2,
       "baseDamage": 28,
@@ -292,7 +320,7 @@
     },
     "DC432A01-3394-4AF4-BE1B-9289A4E88268": {
       "displayName": "Poison Jab",
-      "description": "Well poison jab. Upgrade 1: poisoned targets take increased poison damage briefly. Upgrade 2: lunge before the jab.",
+      "description": "Jab in a short arc that can inflict Poison.",
       "iconPath": "res://Sprites/SkillIcons/Poison/20_Poison_Bone.png",
       "cooldown": 3,
       "baseDamage": 20,
@@ -311,11 +339,15 @@
         "venomDashDuration": 0.15
       },
       "maxStack": 1,
-      "baseAilmentChance": 0.6
+      "baseAilmentChance": 0.6,
+      "upgrades": [
+        "Poisoned targets take {toxicWoundPoisonDamageIncrease:%} more poison damage for {toxicWoundDuration:s}.",
+        "Lunge before the jab."
+      ]
     },
     "92DF5DEB-48D7-48A7-B884-9DF358573157": {
       "displayName": "Dark Edge",
-      "description": "Consumes all darkness / active debuffs on the target and deals damage for each consumed.",
+      "description": "Consume darkness effects to power your strike.",
       "iconPath": "res://Sprites/SkillIcons/Dark/10_Dark_Blade.png",
       "cooldown": 4,
       "baseDamage": 8,
@@ -334,7 +366,7 @@
     },
     "61B5DDB4-A447-4942-87F9-BBF93C3E125A": {
       "displayName": "Shatter Strike",
-      "description": "A brutal melee blow that consumes all stacks of Frost on the target, detonating the icy buildup. The chill explodes into shards, stunning the enemy briefly while dealing heavy cold-infused damage.",
+      "description": "Shatter Frost stacks for a stronger ice hit.",
       "iconPath": "res://Sprites/SkillIcons/Snow/18_Ice_Sword.png",
       "cooldown": 5,
       "baseDamage": 25,
@@ -344,6 +376,7 @@
         "radius": 250,
         "angle": 45,
         "angleOffset": 0,
+        "frostBonusPerStack": 0.1,
         "activationTime": 0.25,
         "duration": 0,
         "tickInterval": 0.5,
@@ -353,7 +386,7 @@
     },
     "4355909D-53F8-42E5-8E03-3647FEC6E8B5": {
       "displayName": "Plagueburst",
-      "description": "Bursts all corruption and agony buffs to cause damage. Upgrade 1: consumed debuffs spread to nearby enemies.",
+      "description": "Detonate Corruption and Agony stacks.",
       "iconPath": "res://Sprites/SkillIcons/Dark/15_Rod_of_Darkness.png",
       "cooldown": 8,
       "baseDamage": 8,
@@ -366,16 +399,21 @@
         "duration": 0,
         "tickInterval": 0.5,
         "shapeUpdateInterval": 0.016,
+        "dualDebuffMultiplier": 2,
         "contagionRadius": 90,
         "contagionActivationTime": 0.05,
         "contagionAgonyStacks": 2
       },
       "maxStack": 1,
-      "baseAilmentChance": 0
+      "baseAilmentChance": 0,
+      "upgrades": [
+        "Spread consumed debuffs within {contagionRadius:px}.",
+        "Double damage when both debuffs are consumed."
+      ]
     },
     "ECD03AF9-850B-457C-A799-2D9E99D29B7F": {
       "displayName": "Blink",
-      "description": "Teleports to the target position. Upgrade 1: leaves a targetable afterimage minion at the start position. Upgrade 2: arrival creates a small shock AoE.",
+      "description": "Teleport toward your aim point.",
       "iconPath": "res://Sprites/SkillIcons/Lightning/9_Lightning_Strike.png",
       "cooldown": 7,
       "baseDamage": 0,
@@ -392,11 +430,14 @@
         "afterimageAnimationOffsetY": 0
       },
       "maxStack": 1,
-      "baseAilmentChance": 0
+      "baseAilmentChance": 0,
+      "upgrades": [
+        "Leave a targetable afterimage for {afterimageDuration:s}."
+      ]
     },
     "B807C6E2-0061-4081-910B-1EB05891E500": {
       "displayName": "Escape Jump",
-      "description": "Jump backwards. Upgrade 1: leave smoke that slows enemies. Upgrade 2: boost your next attack.",
+      "description": "Leap backward, away from your aim point.",
       "iconPath": "res://Sprites/SkillIcons/Metal/17_Magnet.png",
       "cooldown": 8,
       "baseDamage": 0,
@@ -410,11 +451,15 @@
         "smokeSlow": 0.3
       },
       "maxStack": 1,
-      "baseAilmentChance": 0
+      "baseAilmentChance": 0,
+      "upgrades": [
+        "Leave smoke for {smokeDuration:s} that slows by {smokeSlow:%}.",
+        "Boost your next attack after jumping."
+      ]
     },
     "51741359-9A12-439B-99DA-5527407ACC71": {
       "displayName": "Stealth walk",
-      "description": "Get invisible, get revealed if damage taken. Upgrade 1: increase movement speed. Upgrade 2: not revealed on damage taken",
+      "description": "Vanish for {stealthDuration:s}. Using another ability reveals you.",
       "iconPath": "res://Sprites/SkillIcons/Dark/16_Shadow.png",
       "cooldown": 15,
       "baseDamage": 0,
@@ -425,21 +470,24 @@
         "movementIncrease": 0.2
       },
       "maxStack": 1,
-      "baseAilmentChance": 0
+      "baseAilmentChance": 0,
+      "upgrades": [
+        "Gain {movementIncrease:%} move speed for {movementDuration:s}.",
+        "Stay hidden when damaged."
+      ]
     },
     "C19D6DD4-E8D5-488B-A89C-58A20211BA26": {
       "displayName": "Aegis",
-      "description": "Passively creates Aegis charges that block incoming projectiles.",
+      "description": "Grow shields that block incoming projectiles.",
       "iconPath": "res://Sprites/SkillIcons/Holy/15_Holy_Shield.png",
       "cooldown": 12,
       "baseDamage": 0,
       "damageType": 6,
-      "maxStack": 1,
+      "maxStack": 2,
       "baseAilmentChance": 0,
       "params": {
         "ringRadius": 50,
         "ringScale": 0.5,
-        "maxCharges": 2,
         "activationTime": 0.1,
         "duration": -1,
         "shieldScale": 0.2
@@ -447,7 +495,7 @@
     },
     "F760C46C-28B3-4F34-929B-7F140EB9C683": {
       "displayName": "Charging Beam",
-      "description": "Charging Beam",
+      "description": "Hold to channel a beam. Shock stacks amplify its damage.",
       "iconPath": "res://Sprites/SkillIcons/Snow/11_Ice_Ray.png",
       "cooldown": 8,
       "baseDamage": 4,
@@ -471,7 +519,7 @@
     },
     "CAE877D4-799B-46E7-9BAA-79A7635299C9": {
       "displayName": "Meteor",
-      "description": "Meteor",
+      "description": "Call down a meteor at your aim point.",
       "iconPath": "res://Sprites/SkillIcons/Fire/1_Meteorite.png",
       "cooldown": 8,
       "baseDamage": 65,
@@ -491,7 +539,7 @@
     },
     "4E0183B5-C1E9-4A46-9970-8FDD7BEE7C26": {
       "displayName": "IceStorm",
-      "description": "IceStorm",
+      "description": "Create a storm that deals damage over time.",
       "iconPath": "res://Sprites/SkillIcons/Snow/10_Frost_Whirlwind.png",
       "cooldown": 10,
       "baseDamage": 10,
@@ -505,17 +553,22 @@
         "tickInterval": 0.5,
         "shapeUpdateInterval": 0.016,
         "range": 400,
+        "freezeStacks": 6,
         "ailmentChance": 0.5,
         "stunDuration": 3
       },
       "maxStack": 1,
-      "baseAilmentChance": 0
+      "baseAilmentChance": 0,
+      "upgrades": [
+        "Raise ailment chance to {stormChance}.",
+        "Consume {freezeStacks} or more Frost stacks to stun for {stunDuration:s}."
+      ]
     }
   },
   "items": {
     "798BBD60-2903-41B1-927F-06A27007B282": {
       "displayName": "Chest Armor",
-      "description": "Increases the armor by 50",
+      "description": "Gain {statIncrease} armor.",
       "iconPath": "res://Sprites/Items/ArmorItem.png",
       "params": {
         "statIncrease": 50
@@ -523,7 +576,7 @@
     },
     "3DB74D75-0CDD-4B69-B38C-337ED4CD0A42": {
       "displayName": "EnergyCore",
-      "description": "Increase Energy Shield by 20",
+      "description": "Gain {statIncrease} energy shield.",
       "iconPath": "res://Sprites/Items/EnergyCore.png",
       "params": {
         "statIncrease": 20
@@ -531,7 +584,7 @@
     },
     "F1FCB766-E974-464D-9FA1-BB6506156E08": {
       "displayName": "Life Armour",
-      "description": "Increases life by 25",
+      "description": "Gain {statIncrease} maximum life.",
       "iconPath": "res://Sprites/Items/life_armour.png",
       "params": {
         "statIncrease": 25
@@ -539,7 +592,7 @@
     },
     "D9ED349D-1774-406D-9565-E419C70A1F53": {
       "displayName": "Shaman Puppet",
-      "description": "Increases global ailment chance by 5 %",
+      "description": "Gain {ailmentChance:%} global ailment chance.",
       "iconPath": "res://Sprites/Items/shaman_puppet.png",
       "params": {
         "ailmentChance": 0.05
@@ -547,7 +600,7 @@
     },
     "166D1A7F-8322-420F-A0A8-EC8DBE9FFA54": {
       "displayName": "Crit Dagger",
-      "description": "Increase global crit change by 2 %",
+      "description": "Gain {statIncrease:pct} critical chance.",
       "iconPath": "res://Sprites/Items/CritDagger.png",
       "params": {
         "statIncrease": 2
@@ -555,7 +608,7 @@
     },
     "E852D4A6-1630-4548-A23F-8570F21E41704": {
       "displayName": "Swift Boots",
-      "description": "Increase movement speed by 5 %",
+      "description": "Gain {statIncrease:pct} movement speed.",
       "iconPath": "res://Sprites/Items/SwiftBoots.png",
       "params": {
         "statIncrease": 5
@@ -563,7 +616,7 @@
     },
     "8B005B38-934B-455F-BC82-404D7A8E4B95": {
       "displayName": "Darkness Orb",
-      "description": "Increases the darkness damage by 20 %",
+      "description": "Gain {damageModifier:Darkness} damage.",
       "iconPath": "res://Sprites/Items/darkness_orb.png",
       "params": {
         "damageModifier": 0.2
@@ -571,7 +624,7 @@
     },
     "7C413FE5-8AA4-4BAE-B7DE-134EB160DFCB": {
       "displayName": "Fire Orb",
-      "description": "Increases the fire damage by 20 %",
+      "description": "Gain {damageModifier:Fire} damage.",
       "iconPath": "res://Sprites/Items/fire_orb.png",
       "params": {
         "damageModifier": 0.2
@@ -579,7 +632,7 @@
     },
     "24168D82-FCF4-4EBE-BB9E-CD6F377C2D95": {
       "displayName": "Holy Orb",
-      "description": "Increases the holy damage by 20 %",
+      "description": "Gain {damageModifier:Holy} damage.",
       "iconPath": "res://Sprites/Items/holy_orb.png",
       "params": {
         "damageModifier": 0.2
@@ -587,7 +640,7 @@
     },
     "794C949A-0F0D-4DB4-8FB4-EED63B388E5F": {
       "displayName": "Ice Orb",
-      "description": "Increases the ice damage by 20 %",
+      "description": "Gain {damageModifier:Ice} damage.",
       "iconPath": "res://Sprites/Items/ice_orb.png",
       "params": {
         "damageModifier": 0.2
@@ -595,7 +648,7 @@
     },
     "80EF0A7B-D41C-4E07-AFF9-97578ABB48B0": {
       "displayName": "Lightning Orb",
-      "description": "Increases the Lightning damage by 20 %",
+      "description": "Gain {damageModifier:Lightning} damage.",
       "iconPath": "res://Sprites/Items/lightning_orb.png",
       "params": {
         "damageModifier": 0.2
@@ -603,7 +656,7 @@
     },
     "1E6D23C1-02C5-4F0C-B73A-1BF56986C72F": {
       "displayName": "Physical Orb",
-      "description": "Increases the physical damage by 20 %",
+      "description": "Gain {damageModifier:Physical} damage.",
       "iconPath": "res://Sprites/Items/physical_orb.png",
       "params": {
         "damageModifier": 0.2
@@ -611,7 +664,7 @@
     },
     "67868616-1BC8-4C53-A8DE-2C9BFA16E719": {
       "displayName": "Poison Orb",
-      "description": "Increases the poison damage by 20 %",
+      "description": "Gain {damageModifier:Poison} damage.",
       "iconPath": "res://Sprites/Items/poison_orb.png",
       "params": {
         "damageModifier": 0.2
@@ -619,7 +672,7 @@
     },
     "DC0A184A-8936-497E-BE0D-9EB3922A51AE": {
       "displayName": "Fire frost converter",
-      "description": "Converts 50% of fire damage into frost damage.",
+      "description": "Converts {conversion:pct} of {Fire} damage into {Ice} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FireFrost.png",
       "params": {
         "conversion": 50
@@ -627,7 +680,7 @@
     },
     "A09EFD9E-42B1-4D38-A6A2-61D79604D1E1": {
       "displayName": "Fire lightning converter",
-      "description": "Converts 50% of fire damage into lightning damage.",
+      "description": "Converts {conversion:pct} of {Fire} damage into {Lightning} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FireLightning.png",
       "params": {
         "conversion": 50
@@ -635,7 +688,7 @@
     },
     "776192BB-6C76-4C32-B83A-7EF989F9DA23": {
       "displayName": "Frost fire converter",
-      "description": "Converts 50% of frost damage into fire damage.",
+      "description": "Converts {conversion:pct} of {Ice} damage into {Fire} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FrostFire.png",
       "params": {
         "conversion": 50
@@ -643,7 +696,7 @@
     },
     "80E87A43-974B-4898-BFE8-8E01406D7C63": {
       "displayName": "Frost lightning converter",
-      "description": "Converts 50% of frost damage into lightning damage.",
+      "description": "Converts {conversion:pct} of {Ice} damage into {Lightning} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FrostLightning.png",
       "params": {
         "conversion": 50
@@ -651,7 +704,7 @@
     },
     "0A47CB26-57EA-4FD5-8E55-18504072EA0B": {
       "displayName": "Lightning frost converter",
-      "description": "Converts 50% of lightning damage into frost damage.",
+      "description": "Converts {conversion:pct} of {Lightning} damage into {Ice} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_LightningFrost.png",
       "params": {
         "conversion": 50
@@ -659,7 +712,7 @@
     },
     "13A59827-B8D4-41AB-81F9-E9ECEFF76092": {
       "displayName": "Lightning fire converter",
-      "description": "Converts 50% of lightning damage into fire damage.",
+      "description": "Converts {conversion:pct} of {Lightning} damage into {Fire} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_LightningFire.png",
       "params": {
         "conversion": 50
@@ -667,7 +720,7 @@
     },
     "FCD60C75-10C3-403B-8908-B7F10C172EBD": {
       "displayName": "Fire darkness converter",
-      "description": "Converts 50% of fire damage into darkness damage.",
+      "description": "Converts {conversion:pct} of {Fire} damage into {Darkness} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FireDarkness.png",
       "params": {
         "conversion": 50
@@ -675,7 +728,7 @@
     },
     "0F1428E4-8C1B-414D-A15F-E5C01C60B97B": {
       "displayName": "Fire holy converter",
-      "description": "Converts 50% of fire damage into holy damage.",
+      "description": "Converts {conversion:pct} of {Fire} damage into {Holy} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FireHoly.png",
       "params": {
         "conversion": 50
@@ -683,7 +736,7 @@
     },
     "4689C803-2434-405F-8852-40C3F777D395": {
       "displayName": "Frost darkness converter",
-      "description": "Converts 50% of frost damage into darkness damage.",
+      "description": "Converts {conversion:pct} of {Ice} damage into {Darkness} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FrostDarkness.png",
       "params": {
         "conversion": 50
@@ -691,7 +744,7 @@
     },
     "6261C25A-232F-4E48-9BB6-38B4320B55C6": {
       "displayName": "Frost holy converter",
-      "description": "Converts 50% of frost damage into holy damage.",
+      "description": "Converts {conversion:pct} of {Ice} damage into {Holy} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FrostHoly.png",
       "params": {
         "conversion": 50
@@ -699,7 +752,7 @@
     },
     "38941EC6-DD59-40A3-9F4F-CE9CFA3ED0B2": {
       "displayName": "Lightning darkness converter",
-      "description": "Converts 50% of lightning damage into darkness damage.",
+      "description": "Converts {conversion:pct} of {Lightning} damage into {Darkness} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_LightningDarkness.png",
       "params": {
         "conversion": 50
@@ -707,10 +760,102 @@
     },
     "1E0FC7DC-FE75-4452-ABAA-58E99E45337A": {
       "displayName": "Lightning holy converter",
-      "description": "Converts 50% of lightning damage into holy damage.",
+      "description": "Converts {conversion:pct} of {Lightning} damage into {Holy} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_LightningHoly.png",
       "params": {
         "conversion": 50
+      }
+    }
+  },
+  "rewards": {
+    "167FC678-4706-401A-B9FC-03696A0C2B30": {
+      "behavior": "Health",
+      "enabled": true,
+      "displayName": "Second Wind",
+      "description": "Gain {statIncrease} maximum health.",
+      "iconPath": "res://Sprites/Items/life_armour.png",
+      "params": {
+        "statIncrease": 8
+      }
+    },
+    "A1F159F4-C267-40BF-A757-38FF1EEFB9E7": {
+      "behavior": "Lifesteal",
+      "enabled": true,
+      "displayName": "Blood Price",
+      "description": "Heal for {lifesteal:%} of actual direct ability damage to enemy players, up to {healCap} health per cast.",
+      "iconPath": "res://Sprites/SkillIcons/Poison/16_Bite.png",
+      "params": {
+        "lifesteal": 0.05,
+        "healCap": 3
+      }
+    },
+    "A99AFBAE-DAAC-4938-A5BF-BDE3F0935791": {
+      "behavior": "Explosion",
+      "enabled": true,
+      "displayName": "Chain Reaction",
+      "description": "Your first direct hit per cast starts a {blastDamage} Fire blast with a {blastRadius:px} radius.",
+      "iconPath": "res://Sprites/SkillIcons/Poison/7_Poison_Explosion.png",
+      "params": {
+        "blastDamage": 5,
+        "blastRadius": 75,
+        "blastDelay": 0.25
+      }
+    },
+    "D2ED44C6-ED55-4357-92C4-216648C63AB0": {
+      "behavior": "Recharge",
+      "enabled": true,
+      "displayName": "Quick Study",
+      "description": "One of your abilities has its recharge time reduced by {rechargeReduction:%}.",
+      "iconPath": "res://Sprites/Items/spirit_book.png",
+      "params": {
+        "rechargeReduction": 0.1
+      }
+    },
+    "44BD2EB8-8ED4-492A-94D7-5464035834E2": {
+      "behavior": "DrawWeight",
+      "enabled": true,
+      "displayName": "Sideboard",
+      "description": "One card in your deck has {drawWeight} extra draw weight.",
+      "iconPath": "res://Sprites/Cards/CardTypeIcon/AbilityTypeIcon.png",
+      "params": {
+        "drawWeight": 2
+      }
+    },
+    "CE648B84-2058-4ABD-A7E2-D51D5B35609B": {
+      "behavior": "Wildfire",
+      "enabled": true,
+      "displayName": "Wildfire",
+      "description": "Your first direct hit per cast erupts for {blastDamage} damage of the same element and can spread its ailment.",
+      "iconPath": "res://Sprites/SkillIcons/Fire/2_Firestorm.png",
+      "params": {
+        "blastDamage": 18,
+        "blastRadius": 145,
+        "blastDelay": 0.2,
+        "unlockRound": 4,
+        "blastAilmentChance": 0.5
+      }
+    },
+    "02DF33CA-6F62-4A56-8BAC-A20E23676F7D": {
+      "behavior": "SwapOffenseDefense",
+      "enabled": true,
+      "displayName": "Trading Places",
+      "description": "For one round, all players swap positive Armor and Energy Shield bonuses with outgoing damage bonuses.",
+      "iconPath": "res://Sprites/Items/DMG_Converter_FireFrost.png",
+      "params": {
+        "defensePerDamageBonus": 100,
+        "maxDamageBonus": 0.75,
+        "unlockRound": 4
+      }
+    },
+    "D5DC6D33-8284-442C-84DF-A8D8E7BC5818": {
+      "behavior": "Overclock",
+      "enabled": true,
+      "displayName": "Overclock",
+      "description": "Your abilities recharge {rechargeReduction:%} sooner.",
+      "iconPath": "res://Sprites/Items/EnergyCore.png",
+      "params": {
+        "unlockRound": 6,
+        "rechargeReduction": 0.55
       }
     }
   }

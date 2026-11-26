@@ -98,6 +98,9 @@ public partial class BuffManagerComponent : Node2D, IComponent
             var dict = new Godot.Collections.Dictionary<string, Variant>
             {
                 ["texture"] = buff.IconPath,
+                ["buffId"] = buff.Guid,
+                ["buffType"] = (int)buff.BuffType,
+                ["statusAnnotation"] = buff.StatusAnnotation,
                 ["syncGuid"] = Guid.NewGuid().ToString("N")
             };
             var node = spawner.Spawn(dict);
@@ -107,8 +110,42 @@ public partial class BuffManagerComponent : Node2D, IComponent
         }
         else
         {
+            if (existing is BaseDoTBuff activeDot && buff is BaseDoTBuff addedDot) activeDot.RecordReapplication(addedDot);
             existing.OnActivate();
         }
+    }
+
+    internal int GetComboStackCount(ComboBuff match)
+    {
+        var count = 0;
+        if (Multiplayer.IsServer())
+        {
+            foreach (var buff in activeBuffs)
+                if (buff.RemainingDuration > 0 && match.Matches(buff.Guid, buff.BuffType))
+                    count += buff.StackCount;
+            return count;
+        }
+
+        if (buffRow == null) return 0;
+        for (var i = 0; i < buffRow.GetChildCount(); i++)
+            if (buffRow.GetChild(i) is BuffIconTemplate icon && !icon.IsQueuedForDeletion()
+                && icon.RemainingDurationPercentage > 0 && match.Matches(icon.BuffId, icon.BuffType))
+                count += icon.CurrentStack;
+        return count;
+    }
+
+    internal int ConsumeComboStacks(ComboBuff match)
+    {
+        var count = 0;
+        for (var i = activeBuffs.Count - 1; i >= 0; i--)
+        {
+            var buff = activeBuffs[i];
+            if (buff.RemainingDuration <= 0 || !match.Matches(buff.Guid, buff.BuffType)) continue;
+            count += buff.StackCount;
+            activeBuffs.RemoveAt(i);
+            RemoveBuff(buff);
+        }
+        return count;
     }
 
     public int ConsumeBuff(Type consumeType)
@@ -161,7 +198,12 @@ public partial class BuffManagerComponent : Node2D, IComponent
     private Node CustomSpawner(Variant data)
     {
         var dic = data.AsGodotDictionary<string, Variant>();
-        var node = new BuffIconTemplate();
+        var node = new BuffIconTemplate
+        {
+            BuffId = (string)dic["buffId"],
+            BuffType = (DamageType)(int)dic["buffType"],
+            StatusAnnotation = (string)dic["statusAnnotation"]
+        };
         node.SetBuff(IconLoader.Instance.LoadImage((string)dic["texture"]));
         node.Name = (string)dic["syncGuid"];
         node.SetMultiplayerAuthority(1);

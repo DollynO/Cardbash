@@ -288,6 +288,7 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
     }
 
     protected AbilityVolumeStats stats;
+    public IEntityComponent Caster => stats?.Owner;
     protected AbilityVolumeCallbacks callbacks;
     private InternalState internalState;
 
@@ -313,8 +314,6 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
     private List<IEntityComponent> entityInPullArea = new();
     private HashSet<IEntityComponent> hitEntities = new();
     private List<IProjectileBehavior> projectileBehaviors = new();
-    private List<Vector2> oldPolygons = new();
-    private int forceUpdateCounter = 5;
     private bool callerCollisionReady;
     private Timer lifetimeTimer;
     private Area2D pullArea;
@@ -327,6 +326,14 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
 
     public ProjectileSpawnRequest SpawnRequest { get; private set; }
     public ProjectileRuntime Runtime { get; private set; } = ProjectileRuntime.Empty();
+    internal AbilityCastEffects CastEffects { get; set; }
+    internal void InheritCastEffects(AbilityVolume source)
+    {
+        if (source != null) CastEffects = source.CastEffects ??= new AbilityCastEffects();
+    }
+
+    internal DamageType BaseDamageType => stats.BaseDamageType;
+
     public int TeamId => stats?.Owner is ITeamAffiliation team ? team.TeamId : -1;
 
     [Signal]
@@ -898,66 +905,17 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
 
         }
 
-        // Update collision area on server at specified interval
-        if (Multiplayer.IsServer() && internalState != InternalState.DEACTIVATION)
+        // The replicated transform and local terrain determine the display outline on each peer.
+        // Only the authority installs the corresponding collision polygon.
+        if (!stats.IsStationary && internalState != InternalState.DEACTIVATION)
         {
-            // For stationary AOEs, only calculate once (already done in _Ready)
-            if (!stats.IsStationary)
+            shapeUpdateTimeCount += (float)delta;
+            if (shapeUpdateTimeCount >= stats.ShapeUpdateInterval)
             {
-                shapeUpdateTimeCount += (float)delta;
-                if (shapeUpdateTimeCount >= stats.ShapeUpdateInterval)
-                {
-                    shapeUpdateTimeCount = 0f;
-                    CalculateCollisionArea();
-                    UpdateDisplayPolygon();
-
-                    if (this.forceUpdateCounter == 5)
-                    {
-                        this.forceUpdateCounter = 0;
-                        this.oldPolygons.Clear();
-                    }
-                    this.forceUpdateCounter++;
-
-                    if (!areEqualApprox(this.polygon.Polygon.ToList(), this.oldPolygons))
-                    {
-                        var pointDict = new Godot.Collections.Dictionary<int, Vector2>();
-                        var uvDict = new Godot.Collections.Dictionary<int, Vector2>();
-
-                        if (this.oldPolygons.Count != this.polygon.Polygon.Length)
-                        {
-                            var index = 0;
-                            foreach (var vector2 in this.polygon.Polygon)
-                            {
-                                pointDict.Add(index, vector2);
-                                index++;
-                            }
-
-                            index = 0;
-                            foreach (var vector2 in this.polygon.UV)
-                            {
-                                uvDict.Add(index, vector2);
-                                index++;
-                            }
-                        }
-                        else
-                        {
-                            for (var i = 0; i < this.polygon.Polygon.Length; i++)
-                            {
-                                if (this.polygon.Polygon[i] != this.oldPolygons[i])
-                                {
-                                    pointDict.Add(i, this.polygon.Polygon[i]);
-                                    uvDict.Add(i, this.polygon.UV[i]);
-                                }
-                            }
-                        }
-
-                        this.oldPolygons.Clear();
-                        this.oldPolygons = this.polygon.Polygon.ToList();
-                        Rpc(MethodName.updateClients, pointDict, uvDict);
-                    }
-
-                    QueueRedraw();
-                }
+                shapeUpdateTimeCount = 0f;
+                CalculateCollisionArea();
+                UpdateDisplayPolygon();
+                QueueRedraw();
             }
         }
 
@@ -1305,36 +1263,6 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
         QueueFree();
     }
 
-    [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = false, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered)]
-    private void updateClients(Godot.Collections.Dictionary<int, Vector2> points, Godot.Collections.Dictionary<int, Vector2> uvPoints)
-    {
-        if (points.Count <= 0)
-        {
-            return;
-        }
-
-        var tmpPoints = polygon.Polygon.ToList();
-        var tmpUVs = polygon.UV.ToList();
-        if (tmpPoints.Count == 0)
-        {
-            tmpPoints.AddRange(points.Values);
-            tmpUVs.AddRange(uvPoints.Values);
-        }
-        else
-        {
-            foreach (var kvp in points)
-            {
-                var index = kvp.Key;
-                tmpPoints[index] = kvp.Value;
-                tmpUVs[index] = uvPoints[index];
-            }
-        }
-
-        polygon.Polygon = tmpPoints.ToArray();
-        polygon.UV = tmpUVs.ToArray();
-        QueueRedraw();
-    }
-
     private void AnimateTick()
     {
         // Create a quick pulse effect
@@ -1389,14 +1317,15 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
 
     private void CalculateRectangleCollisionArea()
     {
+        // Like cones, owner-anchored rectangles extend along the owner's local +Y aim axis.
         var width = stats.Width > 0f ? stats.Width : stats.Radius * 0.2f;
         var halfWidth = width * 0.5f;
         var localPoints = new[]
         {
-            new Vector2(0f, -halfWidth),
-            new Vector2(stats.Radius, -halfWidth),
-            new Vector2(stats.Radius, halfWidth),
-            new Vector2(0f, halfWidth),
+            new Vector2(-halfWidth, 0f),
+            new Vector2(-halfWidth, stats.Radius),
+            new Vector2(halfWidth, stats.Radius),
+            new Vector2(halfWidth, 0f),
         };
 
         foreach (var point in localPoints)
@@ -1644,17 +1573,4 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
 
     private readonly record struct DamageVisualPart(Color Color, float Stop);
 
-    private bool areEqualApprox(List<Vector2> a, List<Vector2> b)
-    {
-        if (a.Count != b.Count)
-            return false;
-
-        for (var i = 0; i < a.Count; i++)
-        {
-            if (!a[i].IsEqualApprox(b[i]))
-                return false;
-        }
-
-        return true;
-    }
 }

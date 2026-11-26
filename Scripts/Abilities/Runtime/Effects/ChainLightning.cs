@@ -101,6 +101,7 @@ public class ChainLightning
         var hitContext = new HitContext
         {
             AbilityGuid = abilityGuid,
+            EffectName = "Chain lightning",
             Source = source,
             Target = target,
             Damages = new Dictionary<DamageType, Damage>

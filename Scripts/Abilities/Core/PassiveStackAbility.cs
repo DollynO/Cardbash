@@ -1,38 +1,20 @@
 using System;
-using CardBase.Scripts.GameSettings;
-using CardBase.Scripts.PlayerScripts;
 
 namespace CardBase.Scripts.Abilities;
 
 public abstract class PassiveStackAbility : Ability
 {
     private bool passiveGenerationStarted;
-    private double passiveCooldown;
 
-    protected int PassiveStackCount { get; private set; }
-    protected int MaxPassiveStacks { get; private set; } = 1;
     protected override bool UsesStandardCooldown => false;
 
     protected PassiveStackAbility(string guid, IEntityComponent creator) : base(guid, creator)
     {
     }
 
-    protected void InitializePassiveStacks(int stackCount)
-    {
-        MaxPassiveStacks = Math.Max(1, stackCount);
-        MaxStack = MaxPassiveStacks;
-        SyncPassiveStackCount();
-    }
-
     public override bool Activate()
     {
         return CanManualCast() && ActivateWithoutStack();
-    }
-
-    public override void ApplyGameplayConfig(GameplayConfigEntry config)
-    {
-        base.ApplyGameplayConfig(config);
-        SyncPassiveStackCount();
     }
 
     public override void RoundReset()
@@ -43,8 +25,7 @@ public abstract class PassiveStackAbility : Ability
     public override void PrepareForCardDraw()
     {
         passiveGenerationStarted = false;
-        passiveCooldown = GetPassiveCooldown();
-        CurrentCooldown = passiveCooldown;
+        CurrentCooldown = GetCooldownDuration();
         ClearPassiveStacks();
     }
 
@@ -60,21 +41,18 @@ public abstract class PassiveStackAbility : Ability
             return;
         }
 
-        passiveCooldown -= delta;
-        CurrentCooldown = Math.Max(0, passiveCooldown);
-        if (passiveCooldown > 0)
+        CurrentCooldown = Math.Max(0, CurrentCooldown - delta);
+        if (CurrentCooldown > 0)
         {
             return;
         }
 
         if (CreatePassiveStack())
         {
-            PassiveStackCount = Math.Min(PassiveStackCount + 1, MaxPassiveStacks);
-            SyncPassiveStackCount();
+            CurrentStack = Math.Min(CurrentStack + 1, MaxStack);
         }
 
-        passiveCooldown = GetPassiveCooldown();
-        CurrentCooldown = passiveCooldown;
+        CurrentCooldown = GetCooldownDuration();
     }
 
     protected virtual bool CanManualCast()
@@ -84,26 +62,24 @@ public abstract class PassiveStackAbility : Ability
 
     protected virtual bool CanCreatePassiveStack()
     {
-        return PassiveStackCount < MaxPassiveStacks;
+        return CurrentStack < MaxStack;
     }
 
     protected bool ConsumePassiveStack()
     {
-        if (PassiveStackCount <= 0)
+        if (CurrentStack <= 0)
         {
             return false;
         }
 
-        PassiveStackCount--;
-        SyncPassiveStackCount();
+        CurrentStack--;
         return true;
     }
 
     protected int ConsumeAllPassiveStacks()
     {
-        var stackCount = PassiveStackCount;
-        PassiveStackCount = 0;
-        SyncPassiveStackCount();
+        var stackCount = CurrentStack;
+        CurrentStack = 0;
         return stackCount;
     }
 
@@ -112,28 +88,11 @@ public abstract class PassiveStackAbility : Ability
         ConsumeAllPassiveStacks();
     }
 
-    protected virtual double GetPassiveCooldown()
-    {
-        if (Caller != null && Caller.TryGetComponent(out StatblockComponent statblock))
-        {
-            return BaseCooldown * statblock.GetStat(StatType.CooldownReduction);
-        }
-
-        return BaseCooldown;
-    }
-
     protected abstract bool CreatePassiveStack();
 
     public override void BeginCombat()
     {
         passiveGenerationStarted = true;
-        passiveCooldown = GetPassiveCooldown();
-        CurrentCooldown = passiveCooldown;
-    }
-
-    private void SyncPassiveStackCount()
-    {
-        CurrentStack = PassiveStackCount;
-        MaxStack = MaxPassiveStacks;
+        CurrentCooldown = GetCooldownDuration();
     }
 }

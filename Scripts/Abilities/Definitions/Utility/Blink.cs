@@ -11,9 +11,6 @@ public class Blink : Ability
 
     public Blink(PlayerCharacter creator) : base(AbilityIds.BlinkGuid, creator)
     {
-        this.DisplayName = "Blink";
-        this.Description = "Teleports to the target position.";
-        this.IconPath = "res://Sprites/SkillIcons/Lightning/9_Lightning_Strike.png";
     }
 
     public override void RoundReset()

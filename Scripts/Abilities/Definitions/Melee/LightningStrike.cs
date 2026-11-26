@@ -12,9 +12,6 @@ public class LightningStrike : Ability
 
     public LightningStrike(PlayerCharacter creator) : base(AbilityIds.LightningStrikeGuid, creator)
     {
-        this.DisplayName = "Lightning Strike";
-        this.Description = "Fast lightning strike. Upgrade 2: lightning jumps to a nearby enemy after hitting.";
-        this.IconPath = "res://Sprites/SkillIcons/Lightning/3_Electric_Boom.png";
     }
 
     public override void RoundReset()
@@ -94,7 +91,7 @@ public class LightningStrike : Ability
             return chainLightning;
         }
 
-        var gameManager = ((Node)Caller).GetTree().Root.GetNode<GameManager>("/root/Main/Game");
+        var gameManager = ((PlayerCharacter)Caller).Match;
         chainLightning = new ChainLightning(Caller, gameManager, GlobalAbilitySpawner, GUID, new ChainLightningConfig
         {
             Range = ConfigParam("chainRange", 180f),

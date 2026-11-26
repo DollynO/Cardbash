@@ -171,40 +171,29 @@ public partial class PlaytestBridge : Node
                 else Network.StartClient("127.0.0.1", port);
                 _main.LoadLobbyScene();
                 await Until(() => Network.Multiplayer.MultiplayerPeer?.GetConnectionStatus()
-                    == MultiplayerPeer.ConnectionStatus.Connected && Network.CurrentPlayers.ContainsKey(Multiplayer.GetUniqueId()));
+                    == MultiplayerPeer.ConnectionStatus.Connected && Network.CurrentPlayers.ContainsKey(Multiplayer.GetUniqueId())
+                    && !(Lobby.Get("notReadyButton").AsGodotObject() as BaseButton).Disabled);
                 return Snapshot();
             case "prepare_player":
                 Require(Lobby != null, "Player preparation requires a lobby.");
                 Require(Network.CurrentPlayers.ContainsKey(Multiplayer.GetUniqueId()), "Local player has not connected yet.");
-                var deck = new Deck { DisplayName = "Playtest deck", GUID = Guid.NewGuid().ToString() };
-                try
+                var catalog = GlobalCardManager.Instance;
+                int deckIndex;
+                if (args.TryGetProperty("saved_deck_guid", out var saved))
                 {
-                    deck.SetIcon(0);
-                    var cards = args.ValueKind == JsonValueKind.Object && args.TryGetProperty("cards", out var cardArgs)
-                        ? cardArgs : default;
-                    if (cards.ValueKind == JsonValueKind.Undefined)
-                        deck.Cards.Add(GlobalCardManager.Instance.AbilityCards[AbilityIds.FireballGuid], new Counter(10));
-                    else
-                    {
-                        Require(cards.ValueKind == JsonValueKind.Object, "cards must map card GUIDs to counts.");
-                        foreach (var entry in cards.EnumerateObject())
-                        {
-                            var card = FindCard(entry.Name);
-                            var count = entry.Value.GetInt32();
-                            Require(count >= 1 && count <= 100, "Card counts must be between 1 and 100.");
-                            deck.Cards.Add(card, new Counter(count));
-                        }
-                        Require(deck.Cards.Count > 0 && deck.Cards.Count <= 100, "Supply 1 to 100 card types.");
-                    }
-                    var team = Integer(args, "team", Multiplayer.IsServer() ? 0 : 1, 0, ColorPlate.Colors.Count - 1);
-                    AddChild(deck);
-                    GlobalCardManager.Instance.Decks.Add(deck);
-                    Lobby.update_ui();
-                    Lobby.Call("_on_deck_selected", GlobalCardManager.Instance.Decks.Count - 1);
-                    Lobby.Call("_on_team_selected", team);
-                    Lobby.Call("_on_not_ready_pressed");
+                    deckIndex = catalog.Decks.ToList().FindIndex(d => d.GUID == saved.GetString());
+                    Require(deckIndex >= 0, "Saved deck was not loaded.");
                 }
-                catch { if (deck.GetParent() == null) deck.Free(); throw; }
+                else
+                {
+                    deckIndex = catalog.Decks.Count;
+                    catalog.Decks.Add(CreatePlaytestDeck(args));
+                }
+                var team = Integer(args, "team", Multiplayer.IsServer() ? 0 : 1, 0, ColorPlate.Colors.Count - 1);
+                Lobby.update_ui();
+                Lobby.Call("_on_deck_selected", deckIndex);
+                Lobby.Call("_on_team_selected", team);
+                Lobby.Call("_on_not_ready_pressed");
                 await Frames(3);
                 return Snapshot();
             case "start_match":
@@ -213,8 +202,25 @@ public partial class PlaytestBridge : Node
                     "Every player must prepare a deck and be ready.");
                 var fields = Lobby.Get("gameSettingFields").AsGodotArray<LineEdit>();
                 fields[0].Text = Integer(args, "cards_per_round", 1, 1, 20).ToString();
+                if (args.TryGetProperty("points_to_win", out _))
+                    fields[1].Text = Integer(args, "points_to_win", 100, 1, 1000).ToString();
+                if (args.TryGetProperty("friendly_fire", out var friendlyFire))
+                    ((CheckBox)Lobby.Get("friendlyFireToggle").AsGodotObject()).ButtonPressed = friendlyFire.GetBoolean();
+                if (args.TryGetProperty("chaos_draft", out var chaosDraft))
+                    Lobby.Get("chaosModeToggle").As<CheckBox>().ButtonPressed = chaosDraft.GetBoolean();
                 Lobby.Call("_on_start_pressed");
                 await Until(() => Game?.GetPlayerCharacter(Multiplayer.GetUniqueId())?.HealthComponent?.MaxHealth > 0);
+                return Snapshot();
+            case "fail_next_pick":
+                Require(Game?.Phase == MatchPhase.Draft && Multiplayer.IsServer(), "Requires a draft on the host.");
+                var target = Game.GetPlayerCharacter(args.GetProperty("player_id").GetInt64());
+                var original = target?.Deck.Cards.Keys.SingleOrDefault(c => c.EffectGUID == Text(args, "guid"));
+                Require(original != null, "Card is missing from the player's deck.");
+                var failing = new FaultingPick { Original = original, EffectGUID = original.EffectGUID,
+                    DisplayName = original.DisplayName, CardType = original.CardType };
+                var originalCount = target.Deck.Cards[original];
+                target.Deck.Cards.Remove(original);
+                target.Deck.Cards.Add(failing, originalCount);
                 return Snapshot();
             case "choose_card":
                 Require(Game != null, "No match is running.");
@@ -249,6 +255,108 @@ public partial class PlaytestBridge : Node
                 }
                 finally { ReleaseActions(); }
                 await Frames(2);
+                return Snapshot();
+            case "hud":
+                Require(Game != null, "Requires a match.");
+                var inspect = args.TryGetProperty("inspect_damage", out var inspectArg) && inspectArg.GetBoolean();
+                var ui = Game.Hud.GetNode<PlayerUi>("PlayerUi");
+                var slotFrames = ui.Get("_abilityFrames").AsGodotArray<AbilityFrame>();
+                var icons = Game.Hud.Get("_itemContainer").AsGodotObject() as Container;
+                var reroll = Game.Hud.GetNode<ButtonPrefab>("DrawUi/VBoxContainer/CardReroll");
+                return new
+                {
+                    target = Game.GetPlayerCharacter(Multiplayer.GetUniqueId()).GetCameraTarget().PlayerId,
+                    reroll_text = reroll.GetNode<Label>("Label").Text,
+                    reroll_enabled = !reroll.Disabled,
+                    death_recap = Game.Hud.VisibleDeathRecap,
+                    free_reroll = Game.CardSystem.HasFreeReroll,
+                    arena_rule = Game.Hud.GetNodeOrNull<Label>("ArenaRule") is { Visible: true } rule ? rule.Text : null,
+                    reward_pending = Game.Hud.GetNode<Label>("RewardPendingCount") is { Visible: true } pending ? pending.Text : null,
+                    reward_offer = Walk(Game.Hud.GetNodeOrNull("RoundRewardOffer"), 5)
+                        .OfType<CardTemplate>().FirstOrDefault()?.Card.EffectGUID,
+                    rewards = Walk(Game.Hud.FindChild("RoundRewards", true, false), 3).OfType<RewardSlot>()
+                        .Select(n => new { name = n.TooltipText, details = n.EffectDetails }).ToArray(),
+                    combo_hints = Walk(Game.Hud.GetNode("ComboPreview"), 5).OfType<Label>()
+                        .Where(label => label.IsVisibleInTree()).Select(label => label.Text).ToArray(),
+                    combo_confirmations = Game.Hud.ComboConfirmationCount,
+                    last_combo = Game.Hud.LastComboConfirmation,
+                    slot_cooldowns = slotFrames.Select(frame =>
+                    {
+                        var number = frame.Get("_cdNumber").AsGodotObject() as Label;
+                        return number.IsVisibleInTree() ? number.Text : null;
+                    }).ToArray(),
+                    items = icons.GetChildren().OfType<TextureRect>().Where(n => !n.IsQueuedForDeletion())
+                        .Select(n => new { icon = n.Texture?.ResourcePath, name = n.TooltipText, disabled = n.Modulate == Colors.Gray }).ToArray(),
+                    slot_details = slotFrames.Select(f => f.Details(inspect)).ToArray(),
+                    offers = Walk(Game.Hud.Get("_cardBox").AsGodotObject() as Control, 8).OfType<CardTemplate>()
+                        .Where(c => !c.IsQueuedForDeletion() && c.Card != null)
+                        .ToDictionary(c => c.Card.EffectGUID, c => c.Details(inspect)),
+                    slots = slotFrames.Select(f => (f.Get("_abilityIcon").AsGodotObject() as TextureRect).Texture?.ResourcePath).ToArray(),
+                    armor = ui.Get("statOverviewContainer").AsGodotObject() is Container stats
+                        ? (stats.GetChild<StatOverviewElement>(0).Get("_value").AsGodotObject() as Label)?.Text : null,
+                };
+            case "choose_reward":
+                var offer = Game?.Hud.GetNodeOrNull("RoundRewardOffer");
+                Require(offer != null, "No pending round reward.");
+                var rewardButtons = Walk(offer, 5).OfType<Button>().ToArray();
+                var rewardChoice = Integer(args, "choice", -1, -1, rewardButtons.Length - 2);
+                rewardButtons[rewardChoice < 0 ? ^1 : rewardChoice].EmitSignal(BaseButton.SignalName.Pressed);
+                await Frames(3);
+                return Snapshot();
+            case "swap_ability":
+                Require(Game?.Phase == MatchPhase.Combat, "Requires combat.");
+                var loadout = Game.GetPlayerCharacter(Multiplayer.GetUniqueId()).AbilityComponent;
+                var revision = loadout.LoadoutRevision;
+                var previousState = new Vector2[AbilityComponent.SlotCount];
+                foreach (var ability in loadout.GetNetAbilities())
+                    previousState[ability.Index] = new Vector2(ability.Cooldowns.X, ability.Stacks.X);
+                loadout.SwapAbilities(Integer(args, "target", 1, 1, AbilityComponent.SlotCount) - 1,
+                    Integer(args, "source", 1, 1, AbilityComponent.SlotCount) - 1);
+                await Until(() => revision != loadout.LoadoutRevision);
+                if (args.TryGetProperty("replay_previous", out var replay) && replay.GetBoolean())
+                    loadout.Call("UpdateRuntimeState", revision, previousState);
+                return Snapshot();
+            case "eliminate_players":
+                Require(Game?.Phase == MatchPhase.Combat && Multiplayer.IsServer(), "Requires combat on the host.");
+                var targets = args.GetProperty("players").EnumerateArray()
+                    .Select(id => Game.GetPlayerCharacter(id.GetInt64())).ToArray();
+                Require(targets.Length > 0 && targets.All(p => p?.IsTargetable == true), "Expected living players.");
+                PlayerCharacter killer = null;
+                if (args.TryGetProperty("killer_id", out var killerId))
+                {
+                    killer = Game.GetPlayerCharacter(killerId.GetInt64());
+                    Require(killer?.IsTargetable == true, "Expected a living killer.");
+                }
+                foreach (var targetPlayer in targets)
+                    targetPlayer.HealthComponent.ApplyTrueDamage(targetPlayer.HealthComponent.CurrentHealth, killer);
+                return Snapshot();
+            case "arena":
+                Require(Game != null, "Requires a match.");
+                await Frames(1);
+                var bounds = Game.GetMapBoundry();
+                var area = Game.GetNode<BattleRoyaleArea>(nameof(BattleRoyaleArea));
+                var camera = GetViewport().GetCamera2D();
+                return new
+                {
+                    bounds = new[] { bounds.Position.X, bounds.Position.Y, bounds.End.X, bounds.End.Y },
+                    camera = new[] { camera.LimitLeft, camera.LimitTop, camera.LimitRight, camera.LimitBottom },
+                    area = new[] { area.MapPosition.X, area.MapPosition.Y, area.MapPosition.X + area.MapSize.X,
+                        area.MapPosition.Y + area.MapSize.Y },
+                    obstructed = Game.GetPlayers().Where(p => p.TestMove(p.GlobalTransform, Vector2.Zero,
+                        recoveryAsCollision: true)).Select(p => p.PlayerId).ToArray()
+                };
+            case "change_item":
+                Require(Game?.Phase == MatchPhase.Combat && Multiplayer.IsServer(), "Requires combat on the host.");
+                var inventory = Game.GetPlayerCharacter(args.GetProperty("player_id").GetInt64())?.ItemManagerComponent;
+                var item = inventory?.Items.SingleOrDefault(i => i.GUID == Text(args, "guid"));
+                Require(item != null, "Expected one matching item.");
+                switch (Text(args, "action"))
+                {
+                    case "disable": inventory.TemporaryDisableItem(item.InstanceGuid); break;
+                    case "enable": inventory.TemporaryEnableItem(item.InstanceGuid); break;
+                    case "remove": inventory.RemoveItem(item); break;
+                    default: throw new ArgumentException("Expected disable, enable or remove.");
+                }
                 return Snapshot();
             case "place_player":
                 Require(Game != null && Multiplayer.IsServer(), "Only the match host can place players for a test.");
@@ -313,6 +421,7 @@ public partial class PlaytestBridge : Node
             peer_id = connected ? Multiplayer.GetUniqueId() : 0,
             is_server = connected && Multiplayer.IsServer(),
             connection = peer?.GetConnectionStatus().ToString() ?? "Disconnected",
+            allocated_bytes = GC.GetAllocatedBytesForCurrentThread(),
             physics_frame = Engine.GetPhysicsFrames(), fps = Engine.GetFramesPerSecond(),
             viewport = Vec(GetViewport().GetVisibleRect().Size),
             lobby_players = Network.CurrentPlayers.Values.Select(p => new
@@ -321,6 +430,9 @@ public partial class PlaytestBridge : Node
             {
                 id = p.PlayerId, name = p.PlayerName, team = p.TeamId, position = Vec(p.GlobalPosition),
                 velocity = Vec(p.Velocity), health = p.HealthComponent?.CurrentHealth, max_health = p.HealthComponent?.MaxHealth,
+                reconciliations = p.TryGetComponent(out MovementPredictionComponent prediction) ? prediction.ReconciliationCount : 0,
+                observer_sends = prediction?.ObserverSends ?? 0,
+                ring_limits = p.AbilityComponent?.RingContainer?.GetChildren().OfType<Ring>().Select(r => r.MaxStacks).ToArray(),
                 targetable = p.IsTargetable, kills = p.Kills, deaths = p.Deaths,
                 aim = p.PlayerInput == null ? null : Vec(p.PlayerInput.ClientGlobalMousePosition),
                 abilities = p.AbilityComponent == null ? Array.Empty<object>() : (Multiplayer.IsServer()
@@ -331,6 +443,11 @@ public partial class PlaytestBridge : Node
                         slot = a.Index + 1, cooldown = a.Cooldowns.X, max_cooldown = a.Cooldowns.Y,
                         stacks = a.Stacks.X, max_stacks = a.Stacks.Y, level = a.SkillLevel }).ToArray(),
             }).ToArray(),
+            phase = game?.Phase.ToString(),
+            round_label = (game?.Hud.Get("_roundLabel").AsGodotObject() as Label)?.Text,
+            scores = game?.ScoreSystem.TeamScores,
+            feed = game == null ? Array.Empty<string>() : Walk(game.Hud.GetNode("KillFeed"), 5)
+                .OfType<Label>().Select(label => label.Text).ToArray(),
             card_selection_visible = cardBox?.IsVisibleInTree() ?? false,
             hand = cardBox == null ? Array.Empty<object>() : Walk(cardBox, 8).OfType<CardTemplate>()
                 .Where(c => !c.IsQueuedForDeletion() && c.Card != null).Select(c => (object)new
@@ -354,6 +471,29 @@ public partial class PlaytestBridge : Node
         if (depth <= 0) yield break;
         foreach (var child in node.GetChildren())
             foreach (var descendant in Walk(child, depth - 1)) yield return descendant;
+    }
+
+    private static Deck CreatePlaytestDeck(JsonElement args)
+    {
+        var deck = new Deck { DisplayName = "Playtest deck", GUID = Guid.NewGuid().ToString() };
+        deck.SetIcon(0);
+        var cards = args.ValueKind == JsonValueKind.Object && args.TryGetProperty("cards", out var cardArgs)
+            ? cardArgs : default;
+        if (cards.ValueKind == JsonValueKind.Undefined)
+            deck.Cards.Add(GlobalCardManager.Instance.AbilityCards[AbilityIds.FireballGuid], new Counter(10));
+        else
+        {
+            Require(cards.ValueKind == JsonValueKind.Object, "cards must map card GUIDs to counts.");
+            foreach (var entry in cards.EnumerateObject())
+            {
+                var card = FindCard(entry.Name);
+                var count = entry.Value.GetInt32();
+                Require(count >= 1 && count <= 100, "Card counts must be between 1 and 100.");
+                deck.Cards.Add(card, new Counter(count));
+            }
+            Require(deck.Cards.Count > 0 && deck.Cards.Count <= 100, "Supply 1 to 100 card types.");
+        }
+        return deck;
     }
 
     private static Card FindCard(string guid)
@@ -395,7 +535,9 @@ public partial class PlaytestBridge : Node
 
     private void RecordEvent(object sender, EventBusTraceEventArgs args)
     {
-        _events.Enqueue(new { time_ms = Time.GetTicksMsec(), bus = args.BusName, name = args.EventName });
+        var score = args.Args as ScoreEventArgs;
+        _events.Enqueue(new { time_ms = Time.GetTicksMsec(), bus = args.BusName, name = args.EventName,
+            team = score?.TeamId, score = score?.Score });
         while (_events.Count > 200) _events.Dequeue();
     }
 
@@ -441,5 +583,18 @@ public partial class PlaytestBridge : Node
     }
 
     private static object Vec(Vector2 vector) => new { x = vector.X, y = vector.Y };
+}
+internal partial class FaultingPick : Card
+{
+    internal Card Original { get; init; }
+
+    public override bool ApplyEffect(IContext context)
+    {
+        var deck = ((PlayerContext)context).player.Deck;
+        var count = deck.Cards[this];
+        deck.Cards.Remove(this);
+        deck.Cards.Add(Original, count);
+        throw new InvalidOperationException("Simulated draft effect failure");
+    }
 }
 #endif
