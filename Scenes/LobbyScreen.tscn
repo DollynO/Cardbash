@@ -5,7 +5,7 @@
 [ext_resource type="PackedScene" uid="uid://dcrvnet8y28ok" path="res://Prefabs/Buttons/red_button.res" id="2_7rmyw"]
 [ext_resource type="PackedScene" uid="uid://gi8i5cvds6au" path="res://Scenes/PlayerSlot.tscn" id="3_p6nru"]
 
-[node name="LobbyScreen" type="ColorRect" node_paths=PackedStringArray("readyButton", "notReadyButton", "startButton", "_teamSelect", "_deckSelect", "_playerListContainer", "gameSettingFields", "friendlyFireToggle", "chaosModeToggle")]
+[node name="LobbyScreen" type="ColorRect" node_paths=PackedStringArray("readyButton", "notReadyButton", "startButton", "_teamSelect", "_deckSelect", "_playerListContainer", "gameSettingFields", "friendlyFireToggle", "chaosModeToggle", "arenaPreviewToggle")]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -20,9 +20,10 @@ _teamSelect = NodePath("CanvasLayer/MarginContainer/VBoxContainer2/MainContainer
 _deckSelect = NodePath("CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/PlayerSettings/Player Settings/DeckSelect")
 _playerListContainer = NodePath("CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/PlayerList/ScrollContainer/PlayerListContainer")
 _playerSlotScene = ExtResource("3_p6nru")
-gameSettingFields = [NodePath("CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer/CardsPerRoundInput"), NodePath("CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer/PointsToWinInput"), NodePath("CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer/PointsOnRoundEndInput"), NodePath("CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer/PointsOnKillInput"), NodePath("CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer/BattleRoyaleStartDelayInput"), NodePath("CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer/BattleRoyaleShrinkSpeedInput"), NodePath("CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer/BattleRoyaleDamageInput")]
+gameSettingFields = [NodePath("CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer/CardsPerRoundInput"), NodePath("CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer/PointsToWinInput"), NodePath("CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer/PointsOnRoundEndInput"), NodePath("CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer/PointsOnKillInput"), NodePath("CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer/BattleRoyaleStartDelayInput"), NodePath("CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer/BattleRoyaleShrinkSpeedInput"), NodePath("CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer/BattleRoyaleDamageInput"), NodePath("CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer/PlayerLimitInput")]
 friendlyFireToggle = NodePath("CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer/FriendlyFireToggle")
 chaosModeToggle = NodePath("CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer/ChaosModeToggle")
+arenaPreviewToggle = NodePath("CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer/ArenaPreviewToggle")
 
 [node name="CanvasLayer" type="CanvasLayer" parent="."]
 
@@ -163,14 +164,14 @@ grow_horizontal = 2
 grow_vertical = 2
 columns = 2
 
-[node name="GameRounds" type="Label" parent="CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer"]
+[node name="PlayerLimit" type="Label" parent="CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer"]
 layout_mode = 2
-text = "Rounds per Game"
+text = "Player limit"
 
-[node name="GameRoundsInput" type="LineEdit" parent="CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer"]
+[node name="PlayerLimitInput" type="LineEdit" parent="CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer"]
 layout_mode = 2
-text = "-"
-placeholder_text = "3"
+text = "8"
+placeholder_text = "8"
 virtual_keyboard_type = 2
 
 [node name="CardsPerRound" type="Label" parent="CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer"]
@@ -212,7 +213,8 @@ virtual_keyboard_type = 2
 
 [node name="BattleRoyaleStartDelay" type="Label" parent="CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer"]
 layout_mode = 2
-text = "BR start seconds"
+text = "Shrink delay (s)"
+tooltip_text = "Seconds of combat before the arena begins to shrink."
 
 [node name="BattleRoyaleStartDelayInput" type="LineEdit" parent="CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer"]
 layout_mode = 2
@@ -254,6 +256,15 @@ text = "Chaos draft"
 [node name="ChaosModeToggle" type="CheckBox" parent="CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer"]
 layout_mode = 2
 tooltip_text = "Unlock shared chaos cards for everyone as the match progresses."
+
+[node name="ArenaPreview" type="Label" parent="CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer"]
+layout_mode = 2
+text = "Final zone preview"
+
+[node name="ArenaPreviewToggle" type="CheckBox" parent="CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/GameSettings/GridContainer"]
+layout_mode = 2
+button_pressed = true
+tooltip_text = "Show where the final safe zone will be."
 
 [node name="Footer" type="Panel" parent="CanvasLayer/MarginContainer/VBoxContainer2"]
 custom_minimum_size = Vector2(0, 100)
@@ -305,14 +316,9 @@ grow_horizontal = 2
 grow_vertical = 2
 Text = "Ready?"
 
-[node name="LobbyUpdateTimer" type="Timer" parent="."]
-wait_time = 0.1
-autostart = true
-
 [connection signal="pressed" from="CanvasLayer/MarginContainer/VBoxContainer2/Header/Back" to="." method="_on_back_pressed"]
 [connection signal="item_selected" from="CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/PlayerSettings/Player Settings/TeamSelect" to="." method="_on_team_selected"]
 [connection signal="item_selected" from="CanvasLayer/MarginContainer/VBoxContainer2/MainContainer/Main/Settings/VSplitContainer/PlayerSettings/Player Settings/DeckSelect" to="." method="_on_deck_selected"]
 [connection signal="pressed" from="CanvasLayer/MarginContainer/VBoxContainer2/Footer/Ready" to="." method="_on_ready_pressed"]
 [connection signal="pressed" from="CanvasLayer/MarginContainer/VBoxContainer2/Footer/Start" to="." method="_on_start_pressed"]
 [connection signal="pressed" from="CanvasLayer/MarginContainer/VBoxContainer2/Footer/NotReady" to="." method="_on_not_ready_pressed"]
-[connection signal="timeout" from="LobbyUpdateTimer" to="." method="update_ui"]

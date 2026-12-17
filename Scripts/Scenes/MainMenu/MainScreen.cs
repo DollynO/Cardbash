@@ -2,7 +2,6 @@ using Godot;
 using System;
 using System.Linq;
 using System.Net;
-using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using CardBase.Scripts.PlayerScripts;
 using Godot.Collections;
@@ -17,28 +16,71 @@ public partial class MainScreen : Control
 
     [Export] private LineEdit _ip_address;
     [Export] private LineEdit _port;
-    [Export] private Label _localIpAddress;
     [Export] private Panel _keybindingScreen;
     [Export] private Array<ButtonPrefab> _keybindingButtons;
     [Export] private Label _keybindingMessage;
 
     private NetworkManager _network;
+    private LineEdit onlineInvite, localInvite;
+    private CheckBox remember;
+    private OptionButton interfaces;
+    private Label status;
+    private const string SavedInvite = "user://online_invite.txt";
     private int _listeningAbilitySlot = -1;
 
     // Called when the node enters the scene tree for the first time.
     public override void _Ready()
     {
+        GetNode<BaseButton>("VBoxContainer/MapBuilder").Pressed += () => SceneManager.Instance.OpenMapBuilder();
         AbilityKeyBindings.ApplySavedBindings();
         _network = GetNode<NetworkManager>(NetworkManager.GetNetworkManagerPath());
-        _network.OnConnectedToServer += OnConnectedToServer;
-        LoadLobbySettings(_username.Text,  _ip_address.Text);
-        UpdateLocalIpAddress();
-        UpdateKeybindingButtons();
-    }
+        var grid = _port.GetParent();
+        _username.MaxLength = 48;
+        LineEdit Invite(string label)
+        {
+            grid.AddChild(new Label { Text = label, HorizontalAlignment = HorizontalAlignment.Right });
+            var edit = new LineEdit { Secret = true, MaxLength = 97 };
+            grid.AddChild(edit);
+            return edit;
+        }
+        onlineInvite = Invite("Online invitation (id:key)");
+        localInvite = Invite("Local invitation");
+        grid.AddChild(new Label { Text = "Host interface", HorizontalAlignment = HorizontalAlignment.Right });
+        interfaces = new OptionButton();
+        grid.AddChild(interfaces);
+        foreach (var ip in IP.GetLocalAddresses().Where(ip => IPAddress.TryParse(ip, out var a) &&
+            a.AddressFamily == AddressFamily.InterNetwork && ip != "127.0.0.1").Distinct().Append("127.0.0.1"))
+            interfaces.AddItem(ip);
+        remember = new CheckBox { Text = "Save online key in plaintext on this computer" };
 
-    // Called every frame. 'delta' is the elapsed time since the previous frame.
-    public override void _Process(double delta)
-    {
+        using var saved = FileAccess.Open(SavedInvite, FileAccess.ModeFlags.Read);
+        if (saved != null) { onlineInvite.Text = saved.GetLine(); remember.ButtonPressed = true; }
+        remember.Toggled += enabled =>
+        {
+            if (!enabled && FileAccess.FileExists(SavedInvite)) DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(SavedInvite));
+        };
+        var form = _mpScreen.GetNode<VBoxContainer>("VBoxContainer");
+        var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        form.AddChild(buttons);
+        form.AddChild(remember);
+        form.MoveChild(remember, 1);
+        form.MoveChild(buttons, 2);
+        _username.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        var host = grid.GetNode<ButtonPrefab>("Host");
+        var join = grid.GetNode<ButtonPrefab>("Join");
+        host.Reparent(buttons, false);
+        join.Reparent(buttons, false);
+        var online = GD.Load<PackedScene>("res://Prefabs/Buttons/green_button_big.tscn").Instantiate<ButtonPrefab>();
+        buttons.AddChild(online);
+        buttons.MoveChild(online, 0);
+        online.SetText("Play Online");
+        online.Pressed += () => Join(true);
+        foreach (var control in grid.GetChildren().OfType<Control>()) control.AddThemeFontSizeOverride("font_size", 22);
+        status = new Label { HorizontalAlignment = HorizontalAlignment.Center };
+        form.AddChild(status);
+        _network.OnConnectedToServer += OnConnectedToServer;
+        LoadLobbySettings();
+        UpdateKeybindingButtons();
     }
 
     private void _on_deck_builder_pressed()
@@ -49,9 +91,9 @@ public partial class MainScreen : Control
 
     private void _on_multiplayer_pressed()
     {
-        _port.Text = "8080";
-        LoadLobbySettings(_username.Text,  _ip_address.Text);
-        UpdateLocalIpAddress();
+        _port.Text = "7777";
+        LoadLobbySettings();
+        GetNode<Control>("VBoxContainer").Hide();
         _mpScreen.Visible = true;
     }
 
@@ -70,9 +112,14 @@ public partial class MainScreen : Control
 
     private void _on_cancel_mp_pressed()
     {
+        status.Text = "";
+        if (_network.Role != SessionRole.None) _network.DeleteClient();
+        localInvite.Clear();
+        if (!remember.ButtonPressed) onlineInvite.Clear();
         _port.Text = string.Empty;
-        LoadLobbySettings(_username.Text,  _ip_address.Text);
+        LoadLobbySettings();
         _mpScreen.Visible = false;
+        GetNode<Control>("VBoxContainer").Show();
     }
 
     private void _on_cancel_keybindings_pressed()
@@ -150,21 +197,33 @@ public partial class MainScreen : Control
             return;
         }
 
-        _network.StartHost(int.Parse(_port.Text));
-        var scene_manager = GetNode("..") as SceneManager;
-        scene_manager?.LoadLobbyScene();
+        if (int.TryParse(_port.Text, out int port) && _network.StartHost(port, interfaces.GetItemText(interfaces.Selected)))
+        {
+            status.Text = "";
+            localInvite.Clear();
+            if (!remember.ButtonPressed) onlineInvite.Clear();
+        }
+        else status.Text = "Choose a valid interface and an available UDP port.";
     }
 
-    private void _on_join_pressed()
-    {
-        if (!TrySetLocalUsername())
-        {
-            return;
-        }
+    private void _on_join_pressed() => Join(false);
 
-        _network.StartClient(_ip_address.Text, int.Parse(_port.Text));
-        var scene_manager = GetNode("..") as SceneManager;
-        scene_manager?.LoadLobbyScene();
+    private void Join(bool online)
+    {
+        if (!TrySetLocalUsername()) return;
+        if (!int.TryParse(_port.Text, out int port)) { status.Text = "Enter a port from 1 to 65535."; return; }
+        _network.StartClient(_ip_address.Text, port, online ? onlineInvite.Text : localInvite.Text, online);
+        status.Text = _network.Notice;
+    }
+
+    public void ShowSessionNotice()
+    {
+        if (_network == null) return;
+        GetNode<Control>("VBoxContainer").Hide();
+        _mpScreen.Visible = true;
+        status.Text = _network.Notice;
+        localInvite.Clear();
+        if (!remember.ButtonPressed) onlineInvite.Clear();
     }
 
     private bool TrySetLocalUsername()
@@ -228,44 +287,25 @@ public partial class MainScreen : Control
         }
     }
 
-    private void UpdateLocalIpAddress()
-    {
-        if (_localIpAddress == null)
-        {
-            return;
-        }
-
-        _localIpAddress.Text = GetLocalIpAddressText();
-    }
-
-    private static string GetLocalIpAddressText()
-    {
-        var addresses = NetworkInterface.GetAllNetworkInterfaces()
-            .Where(networkInterface =>
-                networkInterface.OperationalStatus == OperationalStatus.Up
-                && networkInterface.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-            .SelectMany(networkInterface => networkInterface.GetIPProperties().UnicastAddresses)
-            .Select(addressInfo => addressInfo.Address)
-            .Where(address =>
-                address.AddressFamily == AddressFamily.InterNetwork
-                && !IPAddress.IsLoopback(address))
-            .Select(address => address.ToString())
-            .Distinct()
-            .ToList();
-
-        return addresses.Count == 0 ? "Not available" : string.Join(", ", addresses);
-    }
-
     private void OnConnectedToServer()
     {
+        status.Text = "";
+        if (_network.Role == SessionRole.OnlineClient && remember.ButtonPressed)
+        {
+            using var file = FileAccess.Open(SavedInvite, FileAccess.ModeFlags.Write);
+            file?.StoreLine(onlineInvite.Text);
+            if (file != null && OS.GetName() == "Linux")
+                FileAccess.SetUnixPermissions(SavedInvite, FileAccess.UnixPermissionFlags.ReadOwner | FileAccess.UnixPermissionFlags.WriteOwner);
+        }
+        localInvite.Clear();
+        if (!remember.ButtonPressed) onlineInvite.Clear();
         SaveSettings(_network.LocalUsername, _network.HostIP);
     }
 
-    private static void LoadLobbySettings(string name, string ip)
+    private void LoadLobbySettings()
     {
         using var file = FileAccess.Open(LobbySettingsPath, FileAccess.ModeFlags.Read);
-        name = file?.GetLine().Trim() ?? string.Empty;
-        ip = file?.GetLine().Trim() ?? string.Empty;
+        if (file != null) { _username.Text = file.GetLine().Trim(); _ip_address.Text = file.GetLine().Trim(); }
     }
 
     private static void SaveSettings(string username, string ip)

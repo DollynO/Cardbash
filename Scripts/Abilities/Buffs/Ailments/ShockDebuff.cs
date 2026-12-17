@@ -6,6 +6,7 @@ public class ShockDebuff : Buff
 {
     internal const string BuffId = "25C6FDD0-4499-4F9E-AC8D-0655C6965FD3";
     private StatModifier stat_modifier;
+    private bool beamStacking;
     private float base_reduction = 5;
 
     public ShockDebuff(IEntityComponent caller, IEntityComponent target) : base(caller, target)
@@ -22,10 +23,22 @@ public class ShockDebuff : Buff
     }
 
 
+    internal void ConfigureBeamStacks(int limit, float duration)
+    {
+        beamStacking = true;
+        MaxStacks = System.Math.Max(0, limit - 1);
+        Duration = duration;
+    }
+
     protected override void InternalOnActivate()
     {
         if (Target.TryGetComponent<StatblockComponent>(out var statBlock))
         {
+            if (beamStacking)
+            {
+                statBlock.RemoveModifierSource(stat_modifier.SourceId);
+                stat_modifier.Value = -System.Math.Min(.8f, StackCount * .05f);
+            }
             statBlock.AddModifiers(stat_modifier);
         }
     }

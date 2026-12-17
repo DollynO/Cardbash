@@ -95,7 +95,7 @@ public class Plagueburst : Ability
             CanAffectOwner = false,
         };
         ApplyVolumeConfig(stats);
-        GlobalAbilitySpawner.SpawnAbilityVolume(stats);
+        SpawnMeleeStrike(stats);
     }
 
     private void OnActivation(List<IEntityComponent> playersHit, AbilityVolume source)

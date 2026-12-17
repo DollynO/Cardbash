@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Linq;
+using CardBase.Scripts.GameSettings;
 using CardBase.Scripts;
 using CardBase.Scripts.Abilities.Buffs;
 using CardBase.Scripts.Abilities.TriggerStrategy;
@@ -10,7 +12,6 @@ namespace CardBase.Scripts.Abilities;
 public class ChargingBeam : Ability
 {
     private AbilityVolume _ray;
-    private float deltaSum = 0;
     private float aoeBaseDamage = 20;
     private readonly string castSlowModifierSourceId = System.Guid.NewGuid().ToString("N");
     private bool _isBeamActive;
@@ -125,78 +126,66 @@ public class ChargingBeam : Ability
 
     private void onHit(IEntityComponent entityComponent, float delta)
     {
-        if (entityComponent.TryGetComponent<BuffManagerComponent>(out var buffManagerComponent) && entityComponent.TryGetComponent(out DamageAbleComponent dac))
+        if (!entityComponent.TryGetComponent(out BuffManagerComponent buffs)
+            || !entityComponent.TryGetComponent(out DamageAbleComponent damageable)) return;
+        var combo = CombatCombos.Evaluate(GUID, UpdateCounter, buffs);
+        var damage = new Damage { DamageNumber = (float)BaseDamage * combo.DamageMultiplier * delta, Type = BaseType };
+        var ctx = new HitContext
         {
-            this.deltaSum += delta;
-            if (deltaSum >= ConfigParam("damageTickInterval", 0.5f))
-            {
-                var combo = CombatCombos.Evaluate(GUID, UpdateCounter, buffManagerComponent);
-                var dmg = new Damage() { AilmentChance = this.BaseAilmentChance, DamageNumber = (float)this.BaseDamage * combo.DamageMultiplier * deltaSum, Type = this.BaseType };
-                deltaSum = 0;
+            AbilityGuid = GUID,
+            SuppressAilments = true,
+            Damages = new Dictionary<DamageType, Damage> { [damage.Type] = damage },
+            Source = Caller,
+            Target = entityComponent,
+        };
+        if (!damageable.ReceiveHit(new Hit(_ray, ctx))) return;
 
-                var dict = new Dictionary<DamageType, Damage>
-                {
-                    [dmg.Type] = dmg
-                };
-
-                var ctx = new HitContext()
-                {
-                    AbilityGuid = GUID,
-                    Damages = dict,
-                    Source = Caller,
-                    Target = entityComponent,
-                };
-                var hit = new Hit(_ray, ctx);
-
-
-                dac.ReceiveHit(hit);
-                buffManagerComponent.ApplyBuff(new ShockDebuff(ctx.Source, ctx.Target));
-
-                if (combo.TriggersBurst)
-                {
-                    var aoeStats = new AbilityVolumeStats
-                    {
-                        Radius = ConfigParam("shockAoeRadius", 100f),
-                        ActivationTime = ConfigParam("shockAoeActivationTime", 0.5f),
-                        Duration = ConfigParam("shockAoeDuration", 0f),
-                        IsStationary = true,
-                        StationaryPosition = ((Node2D)ctx.Target).GlobalPosition,
-                        Callbacks = new AbilityVolumeCallbacks
-                        {
-                            OnActivation = onAoeActivation,
-                            OnDeactivation = null,
-                            OnTick = null,
-                        },
-                        Owner = Caller,
-                    };
-                    ApplyVolumeDamagePreview(aoeStats);
-                    GlobalAbilitySpawner.SpawnAbilityVolume(aoeStats)?.InheritCastEffects(_ray);
-                }
-            }
-
+        var before = buffs.GetComboStackCount(CombatCombos.ShockStacks);
+        var config = GameplayConfigManager.GetEntry(GameplayConfigKind.Ability, GUID);
+        var cap = CombatCombos.BeamShockCap(UpdateCounter, config);
+        var ownShock = buffs.GetActiveBuffs<ShockDebuff>().FirstOrDefault(shock => shock.Caller == Caller);
+        if (before >= cap)
+        {
+            if (ownShock is { RemainingDuration: > 0 }) ownShock.RemainingDuration = ownShock.Duration;
+            return;
         }
+
+        var shock = new ShockDebuff(Caller, entityComponent);
+        var duration = UpdateCounter >= 2 ? ConfigParam("shockDurationTier3", 12f) : shock.Duration;
+        (ownShock ?? shock).ConfigureBeamStacks(cap, duration);
+        buffs.ApplyBuff(shock);
+        if (buffs.GetComboStackCount(CombatCombos.ShockStacks) <= before
+            || !CombatCombos.Evaluate(GUID, UpdateCounter, buffs).TriggersBurst) return;
+
+        if (entityComponent is not Node2D target) return;
+        var blast = new AbilityVolumeStats
+        {
+            Radius = ConfigParam("shockAoeRadius", 100f),
+            ActivationTime = ConfigParam("shockAoeActivationTime", 0.5f),
+            Duration = ConfigParam("shockAoeDuration", 0f),
+            IsStationary = true,
+            StationaryPosition = target.GlobalPosition,
+            Owner = Caller,
+            CanAffectOwner = false,
+            Callbacks = new AbilityVolumeCallbacks { OnActivation = onAoeActivation },
+        };
+        ApplyVolumeDamagePreview(blast);
+        GlobalAbilitySpawner.SpawnAbilityVolume(blast)?.InheritCastEffects(_ray);
     }
 
     private void onAoeActivation(List<IEntityComponent> obj, AbilityVolume aoeBase)
     {
         CombatCombos.Confirm(Caller, aoeBase, ComboCue.ShockBurst);
-        var dict = new Dictionary<DamageType, Damage>();
-        var damage = new Damage()
-        {
-            AilmentChance = BaseAilmentChance,
-            Type = BaseType,
-            DamageNumber = ConfigParam("shockAoeDamage", aoeBaseDamage),
-        };
-        dict.Add(BaseType, damage);
-
         foreach (var entity in obj)
         {
+            var damage = new Damage { Type = BaseType, DamageNumber = ConfigParam("shockAoeDamage", aoeBaseDamage) };
             var hitContext = new HitContext
             {
                 Source = Caller,
                 Target = entity,
                 AbilityGuid = GUID,
-                Damages = dict
+                SuppressAilments = true,
+                Damages = new Dictionary<DamageType, Damage> { [BaseType] = damage }
             };
             var hit = new Hit(aoeBase, hitContext);
             if (entity.TryGetComponent(out DamageAbleComponent dac))

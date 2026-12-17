@@ -346,7 +346,8 @@ public partial class AbilityComponent : Node2D, IComponent
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true, TransferMode =  MultiplayerPeer.TransferModeEnum.Reliable)]
     private void swapAbilitiesServer(int targetIndex, int sourceIndex)
     {
-        if (!Multiplayer.IsServer() || Multiplayer.GetRemoteSenderId() != ((PlayerCharacter)Parent).PlayerId
+        var sender = Multiplayer.GetRemoteSenderId();
+        if (!SceneManager.Instance.Network.Permit(sender, "swapAbility", 10) || sender != ((PlayerCharacter)Parent).PlayerId
             || targetIndex is < 0 or >= SlotCount || targetIndex == sourceIndex
             || !Abilities.Remove(sourceIndex, out var source)) return;
 

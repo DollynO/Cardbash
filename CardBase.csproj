@@ -5,6 +5,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="tools/session-tests/**/*.cs" />
     <Folder Include="Scenes\" />
   </ItemGroup>
 </Project>

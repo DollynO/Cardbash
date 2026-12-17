@@ -144,6 +144,40 @@ def check_missed_stop(command, peers, relay):
     print("PASS: observer recovered the missed stop from an idle heartbeat", flush=True)
 
 
+def check_team_indicators(command, peers):
+    host, teammate, *enemies = peers
+    teammate_id = command(teammate, "state")["peer_id"]
+
+    def place(peer, x, y):
+        command(host, "place_player", {
+            "player_id": command(peer, "state")["peer_id"],
+            "position": {"x": x, "y": y},
+        })
+
+    for index, enemy in enumerate(enemies):
+        place(enemy, 320, 1000 + 100 * index)
+    place(teammate, 3800, 1000)
+    for observer, target, sign in ((host, teammate_id, 1), (teammate, 1, -1)):
+        arrows = wait_for(lambda: command(observer, "hud")["teammate_indicators"])
+        assert [arrow["id"] for arrow in arrows] == [target], arrows
+        arrow = arrows[0]
+        width = command(observer, "state")["viewport"]["x"]
+        expected_edge = width - 32 if sign > 0 else 32
+        assert abs(arrow["position"]["x"] - expected_edge) < 1 and sign * arrow["direction"]["x"] > 0.95, arrow
+
+    place(teammate, 2000, 1960)
+    viewport = command(host, "state")["viewport"]
+    bottom = wait_for(lambda: next((arrow for arrow in command(host, "hud")["teammate_indicators"]
+                                    if abs(arrow["position"]["y"] - viewport["y"] + 32) < 1), None))
+    assert bottom["direction"]["y"] > 0 and abs(bottom["position"]["x"] - viewport["x"] / 2) > 300, bottom
+
+    for index, peer in enumerate(peers):
+        place(peer, 2000, 1000 + 100 * index)
+    for peer in (host, teammate):
+        wait_for(lambda: not command(peer, "hud")["teammate_indicators"])
+    print("PASS: teammate arrows track off-screen allies, clear when they return, and avoid the ability bar", flush=True)
+
+
 def check_round_and_inventory(command, peers):
     host, mover, spectator, last_opponent = peers
     ids = [command(peer, "state")["peer_id"] for peer in peers]
@@ -221,6 +255,7 @@ def main():
         for i, peer in enumerate(peers):
             peer_id = command(peer, "state")["peer_id"]
             command(host, "place_player", {"player_id": peer_id, "position": {"x": 2000, "y": 1000 + 100 * i}})
+        check_team_indicators(command, peers)
         command(host, "wait", {"frames": 100})
         assert measure(command, peers, relays, False) <= 21
         assert measure(command, peers, relays, True) <= 60

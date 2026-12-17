@@ -34,11 +34,23 @@ def prepare_peers(command, peers, options, relays):
     for i, (client, relay) in enumerate(zip(peers[1:], relays, strict=True)):
         if relay:
             relay.forward_to(game_port)
-        command(client, "join", {"port": relay.port if relay else game_port, "username": f"Bridge client {i+1}"})
+        command(client, "join", {"port": relay.port if relay else game_port, "host_port": game_port, "username": f"Bridge client {i+1}"})
     wait_for(lambda: len(command(host, "state")["lobby_players"]) == len(peers))
     for peer, deck in zip(peers, options, strict=True):
+        cards = deck.get("cards")
+        if cards and sum(cards.values()) < 8:
+            # Small fixtures specify the desired types. Repeat their first card to make a legal starting deck.
+            cards = dict(cards)
+            cards[next(iter(cards))] += 8 - sum(cards.values())
+            deck = dict(deck, cards=cards)
         command(peer, "prepare_player", deck)
     wait_for(lambda: all(p["ready"] for p in command(host, "state")["lobby_players"]))
+
+
+def choose_boon(command, peer, choice=1):
+    command(peer, "choose_reward", {"choice": 0})
+    wait_for(lambda: any("+" in option["text"] for option in command(peer, "hud")["reward_offer"]))
+    command(peer, "choose_reward", {"choice": choice})
 
 
 def start_peers(command, peers, options, draws, points_to_win, relays):
@@ -174,7 +186,7 @@ def check_combat_victory(match, relay, variant, saved_deck):
             assert not command(host, "hud")["death_recap"]
             wait_for(lambda: command(client, "hud")["reward_offer"])
             assert not match.hand(host) and not match.hand(client)
-            command(client, "choose_reward", {"choice": 0})
+            choose_boon(command, client)
             match.choose(client, variant)  # The failed pick did not exhaust this card.
             wait_for(lambda: command(client, "state")["phase"] == "Combat")
             assert match.player(host, 1)["abilities"][0]["level"] == 0
@@ -204,7 +216,7 @@ def check_custom_abilities(match):
     saved_deck = "c04b6111-213e-4f13-bc0e-3b9bf16233f2"
     decks = Path(match.command(client, "ping")["user_data"]) / "decks.json"
     with decks.open("x") as file:
-        json.dump([{"guid": saved_deck, "name": "Saved flare", "icon": 0, "cards": {variant: 1}}], file)
+        json.dump([{"guid": saved_deck, "name": "Saved flare", "icon": 0, "cards": {variant: 8}}], file)
     try:
         with LoopbackRelay() as relay:
             check_combat_victory(match, relay, variant, saved_deck)
@@ -312,7 +324,7 @@ def check_reroll_purchase(match):
     wait_for(lambda: command(host, "state")["phase"] == "Combat")
     command(host, "eliminate_players", {"players": [command(client, "state")["peer_id"]], "killer_id": 1})
     wait_for(lambda: command(client, "hud")["reward_offer"])
-    command(client, "choose_reward", {"choice": 0})
+    choose_boon(command, client)
     old_hand = wait_for(lambda: match.hand(host))
     hud = command(host, "hud")
     assert hud["reroll_enabled"] and hud["free_reroll"] and "Team score 25 → 25" in hud["reroll_text"], hud["reroll_text"]

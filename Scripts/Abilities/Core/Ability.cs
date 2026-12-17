@@ -360,6 +360,37 @@ public abstract class Ability : BaseCardableObject
         ApplyVolumeDamagePreview(stats);
     }
 
+    protected bool DealAbilityHit(IEntityComponent target, AbilityVolume volume, float damage, string effectName = null)
+    {
+        if (!target.TryGetComponent(out DamageAbleComponent receiver)) return false;
+        return receiver.ReceiveHit(new Hit(volume, new HitContext
+        {
+            AbilityGuid = GUID,
+            Source = Caller,
+            Target = target,
+            EffectName = effectName,
+            Damages = new() { [BaseType] = new Damage
+                { Type = BaseType, DamageNumber = damage, AilmentChance = BaseAilmentChance } },
+        }));
+    }
+
+    protected void SpawnMeleeStrike(AbilityVolumeStats stats)
+    {
+        if (Caller is not PlayerCharacter player) return;
+        var count = player.ItemManagerComponent.EchoCopies;
+        var activation = stats.Callbacks.OnActivation;
+        if (count > 0)
+        {
+            stats.Callbacks.OnActivation = (targets, volume) =>
+            {
+                Items.CombatItem.SpawnEcho(player, this, stats, volume, count);
+                activation(targets, volume);
+            };
+        }
+        var strike = GlobalAbilitySpawner.SpawnAbilityVolume(stats);
+        if (strike != null) strike.IsMeleeStrike = true;
+    }
+
     protected void ApplyVolumeDamagePreview(AbilityVolumeStats stats)
     {
         if (stats == null)

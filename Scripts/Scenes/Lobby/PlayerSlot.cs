@@ -31,8 +31,8 @@ public partial class PlayerSlot : Panel
     {
         _currentPlayer = player;
         _nameText.Text = player.Username;
-        _nameText.Set("theme_override_colors/font_color", player.IsMultiplayerAuthority() ? _currentColor : _defaultColor);
-        _kickButton.Visible = Multiplayer.IsServer() && !player.IsMultiplayerAuthority();
+        _nameText.Set("theme_override_colors/font_color", (player.PlayerId == Multiplayer.GetUniqueId()) ? _currentColor : _defaultColor);
+        _kickButton.Visible = Multiplayer.IsServer() && !(player.PlayerId == Multiplayer.GetUniqueId());
         _ready.Visible = player.IsReady;
         _notReady.Visible = !player.IsReady;
         _teamColor.Color = ColorPlate.Colors[player.TeamNumber];

@@ -192,7 +192,7 @@ public partial class MovementPredictionComponent : Node2D, IComponent
         }
 
         var senderId = Multiplayer.GetRemoteSenderId();
-        if (senderId != 0 && senderId != character.PlayerId)
+        if (senderId != 0 && (senderId != character.PlayerId || !SceneManager.Instance.Network.Permit(senderId, "move", 180)))
         {
             return;
         }

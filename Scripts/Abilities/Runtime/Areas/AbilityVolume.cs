@@ -11,6 +11,7 @@ namespace CardBase.Scripts.Abilities;
 
 public class AbilityVolumeCallbacks
 {
+    internal bool OwnerOnly { get; init; }
     public Action<List<IEntityComponent>, AbilityVolume> OnActivation { get; set; }
     public Action<List<IEntityComponent>, AbilityVolume> OnDeactivation { get; set; }
     public Action<IEntityComponent, double, AbilityVolume> OnTick { get; set; }
@@ -331,6 +332,8 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
     {
         if (source != null) CastEffects = source.CastEffects ??= new AbilityCastEffects();
     }
+
+    internal bool IsMeleeStrike { get; set; }
 
     internal DamageType BaseDamageType => stats.BaseDamageType;
 
@@ -686,6 +689,7 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
 
     private bool ShouldAffectPlayer(IEntityComponent entity)
     {
+        if (callbacks?.OwnerOnly == true) return ReferenceEquals(entity, stats.Owner);
         if (entity == this)
         {
             return false;
@@ -1108,6 +1112,11 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
             && ShouldAffectPlayer(entity))
         {
             GlobalPosition += collision.GetTravel();
+            if (Runtime?.PierceEntities == true)
+            {
+                if (!hitEntities.Contains(entity)) HitableObjectCollided(entity);
+                return;
+            }
             if (!hitEntities.Contains(entity))
             {
                 callbacks?.OnHit?.Invoke(entity, this);
@@ -1158,8 +1167,17 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
 
     protected virtual void HitableObjectCollided(IEntityComponent hitObject)
     {
+        if (isDestroying) return;
         hitEntities.Add(hitObject);
         callbacks?.OnHit?.Invoke(hitObject, this);
+        if (!isDestroying && Runtime?.PierceEntities == true && stats.PierceCount > 0 && this is Projectile projectile)
+        {
+            stats.PierceCount--;
+            if (hitObject is Node collider) AddCollisionExceptionWith(collider);
+            callbacks?.OnPierced?.Invoke(GlobalPosition, this);
+            EmitSignal(SignalName.OnPiercing, GlobalPosition, projectile);
+            return;
+        }
         DestroyVolume();
     }
 

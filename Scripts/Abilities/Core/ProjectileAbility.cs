@@ -34,6 +34,9 @@ public abstract class ProjectileAbility : Ability
             if (projectile is { } proj)
             {
                 PostSpawnProjectile(proj);
+                if (Caller is PlayerCharacter player)
+                    player.ItemManagerComponent.OnProjectileCast(this, proj.SpawnRequest, proj.GlobalPosition,
+                        proj.SpawnRequest.Movement.Direction, proj.SpawnRequest.Lifetime.Seconds);
             }
             else
             {

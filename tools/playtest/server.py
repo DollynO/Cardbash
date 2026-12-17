@@ -19,10 +19,10 @@ import uuid
 
 PROJECT = Path(__file__).resolve().parents[2]
 PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
-COMMANDS = ("ping", "state", "catalog", "tree", "events", "wait", "host", "join",
+COMMANDS = ("ping", "state", "catalog", "tree", "events", "wait", "host", "join", "online", "request_settings", "hold_load_ack", "hold_auth_ack",
             "prepare_player", "start_match", "choose_card", "input", "click",
             "place_player", "fail_next_pick", "hud", "arena", "swap_ability", "eliminate_players",
-            "change_item", "choose_reward", "screenshot", "leave")
+            "change_item", "redisplay_rewards", "choose_reward", "screenshot", "leave")
 
 
 def tool(name, description, properties, required=(), read_only=False):
@@ -81,6 +81,7 @@ class Instance:
     token: str
     directory: Path
     headless: bool
+    hosting_port: int | None = None
 
     def info(self):
         return {"instance_id": self.id, "pid": self.process.pid, "port": self.port,
@@ -95,6 +96,7 @@ class PlaytestManager:
         self.godot = godot or os.environ.get("GODOT_BIN")
         self.instances: dict[str, Instance] = {}
         self.laya_policy = None
+        self.local_invites = {}
 
     def engine(self):
         if self.godot:
@@ -175,6 +177,10 @@ class PlaytestManager:
             raise ValueError(f"Unknown command: {command}")
         if arguments is not None and not isinstance(arguments, dict):
             raise ValueError("arguments must be an object.")
+        arguments = dict(arguments or {})
+        port = arguments.get("port", 18080)
+        if command == "join":
+            arguments.setdefault("invite", self.local_invites.get(arguments.pop("host_port", port), ""))
         message = json.dumps({"token": instance.token, "command": command, "arguments": arguments or {}}, allow_nan=False)
         encoded = (message + "\n").encode()
         if len(encoded) > 65536:
@@ -188,7 +194,19 @@ class PlaytestManager:
         response = json.loads(reply)
         if not response.get("ok"):
             raise RuntimeError(response.get("error", "Playtest command failed."))
-        return response["result"]
+        result = response["result"]
+        if command == "host":
+            instance.hosting_port = port
+            self.local_invites[port] = result["invite"]
+            return result["state"]
+        if command == "leave":
+            self._forget_invite(instance)
+        return result
+
+    def _forget_invite(self, instance):
+        if instance.hosting_port is not None:
+            self.local_invites.pop(instance.hosting_port, None)
+            instance.hosting_port = None
 
     def logs(self, instance_id, lines=100):
         if type(lines) is not int or not 1 <= lines <= 1000:
@@ -202,6 +220,7 @@ class PlaytestManager:
     def stop(self, instance_id=None):
         instances = [self.get(instance_id)] if instance_id else list(self.instances.values())
         for instance in instances:
+            self._forget_invite(instance)
             if instance.process.poll() is None:
                 instance.process.terminate()
                 try:

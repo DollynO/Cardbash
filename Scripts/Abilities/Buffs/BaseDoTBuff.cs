@@ -46,7 +46,7 @@ public class BaseDoTBuff : Buff
         return (BaseDamage / Duration) * StackCount * tickDelta;
     }
 
-    private void ApplyDamageTick(float tickDelta)
+    protected void ApplyDamageTick(float tickDelta)
     {
         var damagePoint = GetDamageForTick(tickDelta);
         if (damagePoint <= 0f)

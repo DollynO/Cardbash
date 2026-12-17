@@ -137,11 +137,11 @@ Every command takes `instance_id`, `command`, and an optional `arguments` object
 | `events` | Last 200 gameplay events with timestamps, including team and total for score changes |
 | `host`, `join` | `port` (default 18080), `username`; joins localhost only |
 | `prepare_player` | `team` and optional `cards` mapping GUIDs to counts, or `saved_deck_guid` to select a saved deck |
-| `start_match` | Host sets `cards_per_round` (default 1) and optionally `points_to_win`, `friendly_fire`, and `chaos_draft` |
+| `start_match` | Host sets `cards_per_round` (default 1) and optionally `points_to_win`, `friendly_fire`, `chaos_draft`, `arena_delay` (seconds), `arena_speed`, and `arena_preview` |
 | `arena` | Map edges, camera limits, battle royale bounds and player IDs whose collision shapes overlap a body |
 | `eliminate_players` | Host applies lethal damage to the listed `players` in combat. Supply `killer_id` for player damage or omit it for an environmental death. |
 | `choose_card` | `guid` from the currently visible hand |
-| `choose_reward` | `choice` is `0` to accept into a free slot, the zero-based slot to replace if both are full, or `-1` to skip |
+| `choose_reward` | `choice` is the index of an enabled button in the current HUD `reward_offer` |
 | `fail_next_pick` | Host injects one effect failure for a draft card using `player_id` and `guid` |
 | `input` | `actions` array, `frames` (1–300), optional `aim: {x,y}`, `aim_space: "world"` or `"viewport"` |
 | `click` | `position: {x,y}` in logical viewport coordinates |
@@ -184,12 +184,23 @@ Force-killing the MCP process may require manually stopping its Godot children.
 
 ```sh
 python3 -m unittest discover -s tools/playtest -v
+dotnet build CardBase.csproj
+dotnet run --project tools/session-tests
+python3 tools/playtest/session_test.py
+python3 tools/playtest/session_loss_test.py
 python3 tools/playtest/smoke_test.py --rendered --godot /path/to/Godot_4.7_mono
 python3 tools/playtest/four_peer_test.py
 python3 tools/playtest/combo_test.py
+python3 tools/playtest/ability_upgrades_test.py
+python3 tools/playtest/arena_test.py
 python3 tools/playtest/round_rewards_test.py
 dotnet build CardBase.csproj --configuration ExportRelease
 ```
+
+The [multiplayer guide](../../docs/multiplayer.md) covers testing the exported Linux
+server. Session tests create disposable invitations and temporary server policy files.
+The manager passes the current local invitation to guests on the selected port and
+discards it when the host leaves or stops.
 
 The two-peer integration test covers draft failures, saved decks with host-defined
 Fireball variants, passive stack limits, and a two-round combat victory. A local UDP

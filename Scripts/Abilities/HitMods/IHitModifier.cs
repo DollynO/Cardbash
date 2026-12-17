@@ -31,6 +31,8 @@ public class HitContext
     // Secondary effects can retain the originating ability without triggering its on-hit modifiers again.
     internal string OriginName { get; set; }
     internal string EffectName { get; init; }
+    internal bool SuppressAilments { get; init; }
+    internal AbilityCastEffects CastEffects { get; set; }
     internal ComboCue? ComboTriggered { get; set; }
     public IEntityComponent Target { get; set; }
     public Dictionary<DamageType, Damage> Damages { get; set; }

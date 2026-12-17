@@ -10,6 +10,9 @@ public class ItemManager
 {
     public readonly static Dictionary<string, Func<BaseCardableObject>> Items = new Dictionary<string, Func<BaseCardableObject>>()
     {
+        {ItemIds.EchoHammer, () => new CombatItem(ItemIds.EchoHammer)},
+        {ItemIds.StormSpool, () => new CombatItem(ItemIds.StormSpool)},
+        {ItemIds.CrookedQuiver, () => new CombatItem(ItemIds.CrookedQuiver)},
         {ItemIds.ChestArmorGuid, ()=>new ChestArmor()},
         {ItemIds.EnergyCoreGuid, ()=>new EnergyCore()},
         {ItemIds.LifeArmourGuid, ()=>new LifeArmour()},
@@ -52,6 +55,9 @@ public class ItemManager
 
 public static class ItemIds
 {
+    public const string EchoHammer = "68750F61-F896-4979-B9CB-AD866B163392";
+    public const string StormSpool = "767EC900-7E42-41EB-B102-FCE26E4F91A1";
+    public const string CrookedQuiver = "721DD58C-0F63-40B5-A630-D8462ECE6F64";
     public static string ChestArmorGuid = "798BBD60-2903-41B1-927F-06A27007B282";
     public static string EnergyCoreGuid = "3DB74D75-0CDD-4B69-B38C-337ED4CD0A42";
     public static string LifeArmourGuid = "F1FCB766-E974-464D-9FA1-BB6506156E08";

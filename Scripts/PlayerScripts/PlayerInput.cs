@@ -49,11 +49,13 @@ public partial class PlayerInput : MultiplayerSynchronizer
 
     public override void _Ready()
     {
-        AbilityKeyBindings.ApplySavedBindings();
+
         if (GetMultiplayerAuthority() != Multiplayer.GetUniqueId())
         {
             SetPhysicsProcess(false);
+            SetProcessInput(false);
         }
+        else AbilityKeyBindings.ApplySavedBindings();
     }
 
     // Called every frame. 'delta' is the elapsed time since the previous frame.
@@ -221,6 +223,7 @@ public partial class PlayerInput : MultiplayerSynchronizer
         }
 
         var senderId = Multiplayer.GetRemoteSenderId();
-        return senderId == 0 || senderId == GetMultiplayerAuthority();
+        if (senderId == 0) return GetMultiplayerAuthority() == 1;
+        return senderId == GetMultiplayerAuthority() && SceneManager.Instance.Network.Permit(senderId, "abilityInput", 90);
     }
 }

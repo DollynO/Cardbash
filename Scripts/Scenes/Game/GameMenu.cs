@@ -10,6 +10,11 @@ public partial class GameMenu : CanvasLayer
     // Called when the node enters the scene tree for the first time.
     public override void _Ready()
     {
+        if (_leaveMatch is ButtonPrefab button && SceneManager.Instance.Network.Role == SessionRole.ListenServer)
+        {
+            button.SetText("End Local Game");
+            button.TooltipText = "Ending this game disconnects everyone.";
+        }
         _settings.Disabled = true;
         _leaveMatch.ButtonDown += leaveMatchOnButtonDown;
         Visible = false;

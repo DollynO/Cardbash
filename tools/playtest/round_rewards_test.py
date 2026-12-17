@@ -1,64 +1,26 @@
-"""Exercise post-round rewards and the chaos lobby setting across two Godot peers."""
-
+"""Resolve catch-up choices through the multiplayer HUD and verify both run decks."""
 import json
-import time
+import math
+
+from combo_test import aim, cast
 from pathlib import Path
 
 from server import PlaytestManager
-from smoke_test import FIREBALL, Match, prepare_peers, wait_for
+from smoke_test import FIREBALL, Match, choose_boon, prepare_peers, wait_for
 
 ARMOR = "798BBD60-2903-41B1-927F-06A27007B282"
 BASE = json.loads((Path(__file__).resolve().parents[2] / "Config/card_base_config.json").read_text())
-REWARDS = {card["behavior"]: guid for guid, card in BASE["rewards"].items()}
-CATCHUP_NAMES = {"Second Wind", "Blood Price", "Chain Reaction"}
+SPECIALS = {"Lifesteal", "StationaryHealing", "Damage", "Speed", "DamageAndSpeed"}
 
 
-def configure(match, **enabled):
+def configure(match):
     path = Path(match.command(match.host, "ping")["user_data"]) / "card_custom_config.json"
-    path.write_text(json.dumps({"rewards": {
-        guid: {"enabled": kind in enabled, "params": enabled.get(kind, {})}
-        for kind, guid in REWARDS.items()
-    }}))
-
-
-def start(match, chaos=False, first_pick=ARMOR):
-    prepare_peers(match.command, [match.host, match.client],
-                  [{"team": team, "cards": {ARMOR: 1, FIREBALL: 1}} for team in range(2)], [None])
-    match.command(match.host, "start_match", {"cards_per_round": 1, "points_to_win": 100, "chaos_draft": chaos})
-    for peer in (match.host, match.client):
-        match.choose(peer, first_pick)
-    wait_for(lambda: match.command(match.host, "state")["phase"] == "Combat")
-    return match.command(match.client, "state")["peer_id"]
-
-
-def advance(match, loser, round_number):
-    match.command(match.host, "eliminate_players", {"players": [loser]})
-    for peer in (match.host, match.client):
-        wait_for(lambda: match.command(peer, "state")["round_label"] == f"Round {round_number}")
-
-
-def pick_and_fight(match):
-    for peer in (match.host, match.client):
-        hand = wait_for(lambda: match.hand(peer))
-        match.choose(peer, FIREBALL if FIREBALL in hand else hand[0])
-    wait_for(lambda: match.command(match.host, "state")["phase"] == "Combat")
-
-
-def hud(match, peer):
-    return match.command(peer, "hud")
-
-
-def item_names(match, peer):
-    return [item["name"] for item in hud(match, peer)["rewards"]]
-
-
-def catchup_names(match, peer):
-    return [name for name in item_names(match, peer) if name in CATCHUP_NAMES]
-
-
-def accept_reward(match, peer):
-    wait_for(lambda: hud(match, peer)["reward_offer"])
-    return match.command(peer, "choose_reward", {"choice": 0})
+    path.write_text(json.dumps({
+        "abilities": {FIREBALL: {"baseAilmentChance": 0, "cooldown": .3}},
+        "catchUp": {"OutsideCountWeights": [0, 0, 0, 0, 100]},
+        "rewards": {guid: {"enabled": entry["behavior"] in SPECIALS or entry["behavior"] == "SwapOffenseDefense"}
+                    for guid, entry in BASE["rewards"].items()},
+    }))
 
 
 def finish(match):
@@ -66,185 +28,306 @@ def finish(match):
     wait_for(lambda: match.command(match.client, "state")["stage"] == "menu")
 
 
-def normal(match):
-    configure(match, Health={"statIncrease": 17}, Lifesteal={}, Explosion={}, SwapOffenseDefense={})
-    loser = start(match)
-    assert not hud(match, match.host)["free_reroll"]
-    for round_number in (2, 3):
-        advance(match, loser, round_number)
-        wait_for(lambda: hud(match, match.client)["reward_offer"])
-        assert len(catchup_names(match, match.client)) == round_number - 2
-        accept_reward(match, match.client)
-        wait_for(lambda: len(catchup_names(match, match.client)) == round_number - 1)
-        assert not catchup_names(match, match.host)
-        assert hud(match, match.host)["free_reroll"] and not hud(match, match.client)["free_reroll"]
-        pick_and_fight(match)
+def options(match):
+    return match.command(match.client, "hud")["reward_offer"]
 
-    advance(match, loser, 4)
-    offer = wait_for(lambda: hud(match, match.client)["reward_offer"])
-    assert offer in {REWARDS[key] for key in ("Health", "Lifesteal", "Explosion")}
-    assert not hud(match, match.host)["arena_rule"]
-    old = catchup_names(match, match.client)
-    assert len(old) == 2
-    match.command(match.client, "choose_reward", {"choice": 0})
-    items = wait_for(lambda: (names if len(names := catchup_names(match, match.client)) == 2 and names != old else None))
-    assert old[0] not in items and len(set(items)) == 2
-    assert match.player(match.host, loser)["max_health"] == (117 if "Second Wind" in items else 100)
-    assert all(reward["details"] and "{" not in reward["details"] for reward in hud(match, match.client)["rewards"])
-    assert all(item["name"] == "Chest Armor" for item in hud(match, match.client)["items"])
-    pick_and_fight(match)
-    assert not hud(match, match.host)["arena_rule"]
+
+def click(match, choice, repeat=False):
+    match.command(match.client, "choose_reward", {"choice": choice, "repeat_submission": repeat})
+
+
+def fight(match, prefer=ARMOR):
+    def tick():
+        for peer in (match.host, match.client):
+            hand = match.hand(peer)
+            if hand:
+                match.choose(peer, prefer if prefer in hand else hand[0])
+        return match.command(match.host, "state")["phase"] == "Combat"
+    wait_for(tick)
+
+
+def advance(match, loser):
+    match.command(match.host, "eliminate_players", {"players": [loser]})
+    menu = wait_for(lambda: options(match))
+    assert menu[0]["text"] == "Take a boon"
+    assert not match.command(match.host, "hud")["reward_offer"]
+    return menu
+
+
+def verify_deck(match, loser, size, card=None, copies=None):
+    for peer in (match.host, match.client):
+        deck = match.player(peer, loser)["deck"]
+        assert sum(deck.values()) == size, deck
+        if card:
+            assert deck.get(card, 0) == copies, deck
+
+
+def check_healing(match, loser, stacks, stationary):
+    positions = {1: {"x": 2000, "y": 1000}, loser: {"x": 2200, "y": 1000}}
+    for pid, position in positions.items():
+        match.command(match.host, "place_player", {"player_id": pid, "position": position})
+    aim(match, match.host, positions[loser], frames=12)
+    cast(match, match.host, FIREBALL, positions[loser])
+    wait_for(lambda: match.player(match.host, loser)["health"] < 100)
+    if stationary:
+        # Moving restarts the delay. Measure effective healing only while below max.
+        match.command(match.client, "input", {"actions": ["MoveRight"], "frames": 15})
+        before = match.player(match.host, loser)["health"]
+        match.command(match.host, "wait", {"frames": 30})
+        assert match.player(match.host, loser)["health"] == before
+        match.command(match.host, "wait", {"frames": 40})
+        state = match.command(match.host, "state")
+        match.command(match.host, "wait", {"frames": 60})
+        end = match.command(match.host, "state")
+        hp = lambda snapshot: next(p["health"] for p in snapshot["players"] if p["id"] == loser)
+        seconds = (end["physics_frame"] - state["physics_frame"]) / 60
+        assert math.isclose(hp(end) - hp(state), 2 * stacks * seconds, abs_tol=.15)
+        return
+    before = match.player(match.host, loser)["health"]
+    aim(match, match.client, positions[1], frames=12)
+    cast(match, match.client, FIREBALL, positions[1])
+    wait_for(lambda: match.player(match.host, 1)["health"] < 100)
+    damage = 100 - match.player(match.host, 1)["health"]
+    healed = match.player(match.host, loser)["health"] - before
+    assert math.isclose(healed, damage * .1 * stacks, abs_tol=.01), (healed, damage, stacks)
+
+
+def card_branch(match):
+    configure(match)
+    match.start(1, {ARMOR: 14, FIREBALL: 1}, points_to_win=1000)
+    fight(match)
+    loser = match.command(match.client, "state")["peer_id"]
+    for turn, (name, preview, grow) in enumerate((
+        ("Blood Price", "Lifesteal 0% → 10%", False),
+        ("Blood Price", "Lifesteal 10% → 20%", False),
+        ("Stillwater", "0 HP/s → 2 HP/s", False),
+        ("Stillwater", "2 HP/s → 4 HP/s", True),
+        ("Wind Charm", "0% → 20%", False),
+    )):
+        advance(match, loser)
+        click(match, 1, repeat=True)
+        offer = wait_for(lambda: (o if len(o := options(match)) == 5 else None))
+        match.command(match.host, "redisplay_rewards")
+        assert offer == options(match)
+        assert len({o["text"].split(" · ")[0] for o in offer}) == 5
+        assert all(not o["text"].startswith(("Chest Armor ·", "Fireball ·")) for o in offer)
+        if turn == 0:
+            assert any("Bonus damage 0% → 10%" in o["text"] for o in offer)
+            assert any("Bonus damage 0% → 5% · Bonus speed 0% → 10%" in o["text"] for o in offer)
+        index = next(i for i, o in enumerate(offer) if o["text"].startswith(name))
+        assert preview in offer[index]["text"], offer[index]
+        click(match, index, repeat=True)
+        sizes = wait_for(lambda: (o if len(o := options(match)) == 2 else None))
+        match.command(match.host, "redisplay_rewards")
+        assert sizes == options(match)
+        size = 16 if turn == 4 else 15
+        assert f"Keep deck at {size}" in sizes[0]["text"]
+        assert f"Add copy · {size} → {size + 1} · 0 of {size} → 1 of {size + 1} copies" == sizes[1]["text"]
+        rewards = match.command(match.client, "hud")["rewards"]
+        assert sum(item["name"] == name for item in rewards) == (2 if turn in (1, 3) else 1)
+        click(match, int(grow), repeat=True)
+        verify_deck(match, loser, size + grow)
+        stillwater = next(guid for guid, e in BASE["rewards"].items() if e["behavior"] == "StationaryHealing")
+        fight(match, prefer=stillwater if turn == 4 else ARMOR)
+        if turn == 4:
+            rewards = match.command(match.client, "hud")["rewards"]
+            assert sum(item["name"] == "Stillwater" for item in rewards) == 3
+            verify_deck(match, loser, 16, stillwater, 1)
+        if turn < 4:
+            check_healing(match, loser, 1 + turn % 2, turn >= 2)
     finish(match)
-    print("PASS: catch-up cards wait for acceptance, use their own reward row with tooltips, and cap at two slots", flush=True)
+    print("PASS: committed offers, marginal stack previews, one application and both choices across 15/16 copies", flush=True)
 
 
-def chaos(match):
-    configure(match, Health={"statIncrease": 17}, SwapOffenseDefense={})
-    loser = start(match, chaos=True)
-    for round_number in (2, 3):
-        advance(match, loser, round_number)
-        assert not hud(match, match.client)["arena_rule"]
-        if round_number == 2:
-            wait_for(lambda: hud(match, match.client)["reward_offer"])
-            assert match.player(match.client, loser)["max_health"] == 100
-            accept_reward(match, match.client)
-        else:
+def budget_effects(match):
+    configure(match)
+    match.start(1, {ARMOR: 8}, points_to_win=1000)
+    fight(match)
+    loser = match.command(match.client, "state")["peer_id"]
+    for name, damage, movement in (("War Emblem", .1, 150), ("Wind Charm", .1, 180),
+                                   ("Skirmisher Charm", .15, 195)):
+        advance(match, loser)
+        click(match, 1)
+        offer = wait_for(lambda: (o if len(o := options(match)) == 5 else None))
+        click(match, next(i for i, o in enumerate(offer) if o["text"].startswith(name)))
+        for peer in (match.host, match.client):
+            def applied():
+                p = match.player(peer, loser)
+                return math.isclose(p["fire_bonus"], damage, abs_tol=.0001) and math.isclose(
+                    p["movement_speed"], movement, abs_tol=.001)
+            wait_for(applied)
+        click(match, 0)
+        fight(match)
+    finish(match)
+    print("PASS: damage, speed and split budgets apply additive bonuses against base stats on both peers", flush=True)
+
+
+def destruction(match):
+    match.start(1, {ARMOR: 2, FIREBALL: 7}, points_to_win=1000)
+    fight(match)
+    loser = match.command(match.client, "state")["peer_id"]
+    advance(match, loser)
+    click(match, 2)
+    cards = wait_for(lambda: (o if len(o := options(match)) == 2 else None))
+    click(match, next(i for i, o in enumerate(cards) if "Chest Armor · 2 copies" == o["text"]))
+    verify_deck(match, loser, 8, ARMOR, 1)
+    assert float(match.command(match.client, "hud")["armor"]) == 50
+    fight(match)
+    assert not advance(match, loser)[2]["enabled"]
+    choose_boon(match.command, match.client, choice=0)
+    for peer in (match.host, match.client):
+        wait_for(lambda: match.player(peer, loser)["max_health"] == 108)
+    assert ARMOR in wait_for(lambda: match.hand(match.client))
+    finish(match)
+    print("PASS: destroy removes one drawable copy, preserves armor, disables at eight; chosen boon grants +8 life", flush=True)
+
+
+def spent_draws(match):
+    match.start(1, {FIREBALL: 8}, points_to_win=1000)
+    fight(match)
+    loser = match.command(match.client, "state")["peer_id"]
+    for size in (8, 8, 8, 8, 8, 7, 6):
+        assert not advance(match, loser)[2]["enabled"]
+        choose_boon(match.command, match.client, choice=0)
+        fight(match)
+        verify_deck(match, loser, size, FIREBALL, size)
+    assert match.player(match.client, loser)["abilities"][0]["level"] == 2
+    finish(match)
+    print("PASS: final upgrade retained its copy; subsequent capped draws spent one copy each at eight and seven", flush=True)
+
+
+def repeated_normal(match):
+    # Four missing normal types and one guaranteed outside slot make repeated offers deterministic.
+    catalog = match.command(match.host, "catalog")
+    missing = {item["guid"] for item in catalog if item["type"] == "Item" and item["name"] in
+               {"Chest Armor", "Swift Boots", "Crit Dagger", "Life Armour"}}
+    assert len(missing) == 4
+    deck = {item["guid"]: 1 for item in catalog if item["type"] in ("Ability", "Item") and item["guid"] not in missing}
+    path = Path(match.command(match.host, "ping")["user_data"]) / "card_custom_config.json"
+    path.write_text(json.dumps({"catchUp": {"OutsideCountWeights": [1, 0, 0, 0, 0]}}))
+    match.start(1, deck, points_to_win=1000)
+    fight(match)
+    loser = match.command(match.client, "state")["peer_id"]
+    size = len(deck)
+    for count in (0, 1):
+        advance(match, loser)
+        click(match, 1)
+        offer = wait_for(lambda: (o if len(o := options(match)) == 5 else None))
+        assert sum(o["text"].startswith(("Chest Armor ·", "Swift Boots ·", "Crit Dagger ·", "Life Armour ·")) for o in offer) == 4
+        click(match, next(i for i, o in enumerate(offer) if o["text"].startswith("Chest Armor ·")))
+        copies = wait_for(lambda: (o if len(o := options(match)) == 2 else None))
+        assert f"{count} of {size} → {count+1} of {size+1} copies" in copies[1]["text"]
+        click(match, 1)
+        size += 1
+        verify_deck(match, loser, size, ARMOR, count + 1)
+        fight(match)
+    finish(match)
+    print("PASS: repeat offers exclude every original type and show real duplicate copy counts", flush=True)
+
+
+def legacy_effects(match):
+    path = Path(match.command(match.host, "ping")["user_data"]) / "card_custom_config.json"
+    for behavior, name in (("Recharge", "Quick Study"), ("Explosion", "Chain Reaction")):
+        path.write_text(json.dumps({"rewards": {
+            guid: {"enabled": entry["behavior"] == behavior} for guid, entry in BASE["rewards"].items()
+        }, "abilities": {FIREBALL: {"baseAilmentChance": 0}}}))
+        match.start(1, {FIREBALL: 4, ARMOR: 4})
+        fight(match, prefer=FIREBALL)
+        loser = match.command(match.client, "state")["peer_id"]
+        advance(match, loser)
+        click(match, 1)
+        offer = wait_for(lambda: (o if len(o := options(match)) == 5 else None))
+        click(match, next(i for i, o in enumerate(offer) if o["text"].startswith(name)))
+        click(match, 0)
+        fight(match)
+        if behavior == "Recharge":
+            base = BASE["abilities"][FIREBALL]["cooldown"]
             for peer in (match.host, match.client):
-                player = match.player(peer, loser)
-                assert player["health"] == player["max_health"] == 117, player
-        wait_for(lambda: match.player(match.client, loser)["max_health"] == 117)
-        details = next(card["details"] for card in hud(match, match.client)["rewards"] if card["name"] == "Second Wind")
-        assert "17" in details and "maximum health" in details
-        assert item_names(match, match.client).count("Second Wind") == 1
-        pick_and_fight(match)
+                assert math.isclose(match.player(peer, loser)["abilities"][0]["max_cooldown"], base * .9, abs_tol=.001)
+        else:
+            for pid, x in ((1, 2000), (loser, 2200)):
+                match.command(match.host, "place_player", {"player_id": pid, "position": {"x": x, "y": 1000}})
+            point = {"x": 2000, "y": 1000}
+            aim(match, match.client, point, frames=12)
+            cast(match, match.client, FIREBALL, point)
+            # Direct Fireball and the one delayed blast both use the combat hit pipeline.
+            wait_for(lambda: match.player(match.host, 1)["health"] <= 79)
+        finish(match)
+    print("PASS: budget-priced Quick Study and Chain Reaction resolve through combat", flush=True)
 
-    advance(match, loser, 4)
-    for peer in (match.host, match.client):
-        wait_for(lambda: "Trading Places" in (hud(match, peer)["arena_rule"] or ""))
-    pick_and_fight(match)
-    for peer in (match.host, match.client):
-        wait_for(lambda: float(hud(match, peer)["armor"]) == 0)
-        assert "Trading Places" in item_names(match, peer)
-    advance(match, loser, 5)
-    for peer in (match.host, match.client):
-        wait_for(lambda: float(hud(match, peer)["armor"]) > 0)
-        assert "Trading Places" not in item_names(match, peer)
+
+def scarce_catalog(match):
+    path = Path(match.command(match.host, "ping")["user_data"]) / "card_custom_config.json"
+    path.write_text(json.dumps({
+        "rewards": {guid: {"enabled": entry["behavior"] == "StationaryHealing"} for guid, entry in BASE["rewards"].items()},
+        "catchUp": {"OutsideCountWeights": [0, 0, 0, 0, 1]},
+    }))
+    deck = {item["guid"]: 1 for item in match.command(match.host, "catalog")}
+    match.start(1, deck, points_to_win=1000)
+    fight(match)
+    loser = match.command(match.client, "state")["peer_id"]
+    advance(match, loser)
+    click(match, 2)
+    cards = wait_for(lambda: (o if len(o := options(match)) == len(deck) else None))
+    click(match, next(i for i, o in enumerate(cards) if o["text"].startswith("Chest Armor ·")))
+    fight(match)
+    advance(match, loser)
+    click(match, 1)
+    cards = wait_for(lambda: (o if len(o := options(match)) == 1 else None))
+    assert cards[0]["text"].startswith("Stillwater ·")
+    title = match.command(match.client, "hud")["reward_title"]
+    # The committed offer identifies both shortages even after an original card was destroyed.
+    assert "eligible: 1 outside, 0 normal" in title
+    click(match, 0)
+    click(match, 1)
+    fight(match)
+    assert not advance(match, loser)[1]["enabled"]
     finish(match)
-    print("PASS: chaos unlocks for both teams in round 4; Trading Places applies for combat and resets afterward", flush=True)
+    print("PASS: scarce catalog reports both shortages and preserves original-deck exclusions", flush=True)
 
 
-def check_on_hit(match, effect):
-    config = {"lifesteal": .5, "healCap": 3} if effect == "Lifesteal" else {"blastDamage": 7}
-    configure(match, **{effect: config})
-    loser = start(match)
-    advance(match, loser, 2)
-    accept_reward(match, match.client)
-    pick_and_fight(match)
-    command = match.command
-    for identifier, x in ((1, 2000), (loser, 2200)):
-        command(match.host, "place_player", {"player_id": identifier, "position": {"x": x, "y": 1000}})
-
-    def cast(peer, identifier, x):
-        wait_for(lambda: match.player(peer, identifier)["abilities"][0]["stacks"] > 0)
-        args = {"aim": {"x": x, "y": 1000}, "aim_space": "world"}
-        command(peer, "input", {**args, "frames": 12})
-        command(peer, "input", {**args, "frames": 4, "actions": ["Ability1"]})
-
-    if effect == "Lifesteal":
-        cast(match.host, 1, 2200)
-        wait_for(lambda: match.player(match.host, loser)["health"] == 84)
-    cast(match.client, loser, 2000)
-    wait_for(lambda: match.player(match.host, 1)["health"] == (84 if effect == "Lifesteal" else 77))
-    if effect == "Lifesteal":
-        wait_for(lambda: match.player(match.client, loser)["health"] == 87)
-    else:
-        command(match.client, "wait", {"frames": 60})
-        assert match.player(match.host, 1)["health"] == 77
+def chaos_barrier(match, guest):
+    peers = (match.host, match.client, guest)
+    path = Path(match.command(match.host, "ping")["user_data"]) / "card_custom_config.json"
+    path.write_text(json.dumps({"rewards": {guid: {"enabled": entry["behavior"] == "SwapOffenseDefense"}
+                                            for guid, entry in BASE["rewards"].items()}}))
+    prepare_peers(match.command, peers, [{"team": int(i > 0), "cards": {ARMOR: 4, FIREBALL: 4}}
+                                         for i in range(3)], [None, None])
+    match.command(match.host, "start_match", {"cards_per_round": 1, "points_to_win": 1000, "chaos_draft": True})
+    for round_number in range(1, 5):
+        for peer in peers:
+            hand = wait_for(lambda: match.hand(peer))
+            match.choose(peer, ARMOR if ARMOR in hand else hand[0])
+        wait_for(lambda: match.command(match.host, "state")["phase"] == "Combat")
+        if round_number == 4:
+            for peer in peers:
+                assert "Trading Places" in match.command(peer, "hud")["arena_rule"]
+            break
+        losers = [match.command(p, "state")["peer_id"] for p in peers[1:]]
+        match.command(match.host, "eliminate_players", {"players": losers})
+        wait_for(lambda: options(match))
+        choose_boon(match.command, match.client)
+        assert match.command(match.host, "state")["phase"] == "Rewards"
+        for peer in peers:
+            wait_for(lambda: match.command(peer, "hud")["reward_pending"] == "1 player still needs to choose")
+        choose_boon(match.command, guest)
     finish(match)
-    print(f"PASS: {effect} triggers with configured values on an enemy ability hit", flush=True)
-
-
-def check_recharge(match):
-    configure(match, Recharge={"rechargeReduction": .25})
-    loser = start(match, first_pick=FIREBALL)
-    advance(match, loser, 2)
-    accept_reward(match, match.client)
-    wait_for(lambda: "Quick Study · Fireball" in item_names(match, match.client))
-    base = BASE["abilities"][FIREBALL]["cooldown"]
-    wait_for(lambda: match.player(match.client, loser)["abilities"][0]["max_cooldown"] == base * .75)
-    assert match.player(match.host, 1)["abilities"][0]["max_cooldown"] == base
-    finish(match)
-    print("PASS: Quick Study adjusts the targeted ability's replicated recharge", flush=True)
-
-
-def check_reward_barrier(match, guest):
-    configure(match, Health={}, Explosion={})
-    command = match.command
-    peers = [match.host, match.client, guest]
-    prepare_peers(command, peers, [
-        {"team": int(index != 0), "cards": {ARMOR: 1, FIREBALL: 1}}
-        for index in range(3)
-    ], [None, None])
-    command(match.host, "start_match", {"cards_per_round": 1, "points_to_win": 100})
-    for peer in peers:
-        match.choose(peer, ARMOR)
-    wait_for(lambda: command(match.host, "state")["phase"] == "Combat")
-    losers = [command(peer, "state")["peer_id"] for peer in peers[1:]]
-
-    command(match.host, "eliminate_players", {"players": losers})
-    wait_for(lambda: hud(match, match.client)["reward_offer"] and hud(match, guest)["reward_offer"])
-    for peer in peers:
-        wait_for(lambda: hud(match, peer)["reward_pending"] == "2 players still need to choose")
-    def offer_centered():
-        panel = next((node for node in command(guest, "tree", {"depth": 8})
-                      if node["path"].endswith("/RoundRewardOffer/RewardPanel")), None)
-        if panel is None:
-            return False
-        rect = panel["rect"]
-        viewport = command(guest, "state")["viewport"]
-        return all(abs(rect["position"][axis] + rect["size"][axis] / 2 - viewport[axis] / 2) < 2
-                   for axis in ("x", "y"))
-
-    wait_for(offer_centered)
-    accept_reward(match, match.client)
-    wait_for(lambda: not hud(match, match.client)["reward_offer"])
-    for peer in peers:
-        wait_for(lambda: hud(match, peer)["reward_pending"] == "1 player still needs to choose")
-    remaining_offer = hud(match, guest)["reward_offer"]
-    time.sleep(21)  # Exceed the old 20-second offer expiry.
-    for peer in peers:
-        state = command(peer, "state")
-        assert state["phase"] == "Rewards" and not state["hand"], state
-    assert hud(match, guest)["reward_offer"] == remaining_offer
-    command(guest, "choose_reward", {"choice": -1})
-    for peer in peers:
-        match.choose(peer, FIREBALL)
-        assert hud(match, peer)["reward_pending"] is None
-    wait_for(lambda: command(match.host, "state")["phase"] == "Combat")
-    assert not item_names(match, guest)
-
-    command(match.host, "eliminate_players", {"players": losers})
-    wait_for(lambda: hud(match, match.client)["reward_offer"] and hud(match, guest)["reward_offer"])
-    command(match.client, "choose_reward", {"choice": -1})
-    assert command(match.host, "state")["phase"] == "Rewards"
-    command(guest, "leave")
-    wait_for(lambda: command(match.host, "state")["phase"] == "Draft")
-    assert match.hand(match.host)
-    finish(match)
-    print("PASS: every pending decision blocks the draft beyond 20 seconds; skipping and leaving release the barrier", flush=True)
+    print("PASS: independent losing-player choices block the draft; chaos still activates on round four", flush=True)
 
 
 def main():
     manager = PlaytestManager()
     try:
         match = Match(manager.request, *(manager.launch(headless=True)["instance_id"] for _ in range(2)))
-        normal(match)
-        chaos(match)
-        check_on_hit(match, "Lifesteal")
-        check_on_hit(match, "Explosion")
-        check_recharge(match)
+        card_branch(match)
+        budget_effects(match)
+        destruction(match)
+        spent_draws(match)
+        repeated_normal(match)
+        legacy_effects(match)
+        scarce_catalog(match)
         guest = manager.launch(headless=True)["instance_id"]
-        check_reward_barrier(match, guest)
+        chaos_barrier(match, guest)
         for peer in (match.host, match.client, guest):
             errors = [line for line in manager.logs(peer, 1000)["text"].splitlines()
                       if "ERROR:" in line or "Exception:" in line]

@@ -289,6 +289,7 @@ public partial class DebugConsoleWindow : PanelContainer
         }
 
         var senderId = Multiplayer.GetRemoteSenderId();
+        if (!SceneManager.Instance.Network.Permit(senderId, "console", 3) || command.Length > 128) return;
         var result = ExecuteServerCommand(command, senderId);
         RpcId(senderId, MethodName.ReceiveConsoleCommandResult, result);
     }

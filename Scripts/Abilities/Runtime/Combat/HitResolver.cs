@@ -54,7 +54,7 @@ public class HitResolver
         foreach (var dmg in ctx.Damages)
         {
             targetHealthComponent.ApplyHitDamage(dmg.Value, ctx.Source, name, ctx);
-            ApplyDamageTypeAilment(dmg.Value.Type, dmg.Value.AilmentChance, ctx);
+            if (!ctx.SuppressAilments) ApplyDamageTypeAilment(dmg.Value.Type, dmg.Value.AilmentChance, ctx);
         }
 
         if (!targetHealthComponent.IsDead)

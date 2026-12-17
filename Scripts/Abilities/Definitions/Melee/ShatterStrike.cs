@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using CardBase.Scripts.Abilities.Buffs;
 using CardBase.Scripts.PlayerScripts;
 using Godot;
 
@@ -8,7 +9,7 @@ public class ShatterStrike : Ability
 {
     public ShatterStrike(PlayerCharacter creator) : base(AbilityIds.ShatterStrikeGuid, creator)
     {
-        _hitModifiers.Add(new StackComboHitModifier(this));
+        _hitModifiers.Add(new StackComboHitModifier(this, OnFrostSpent));
     }
 
     public override void RoundReset()
@@ -33,7 +34,7 @@ public class ShatterStrike : Ability
             CanAffectOwner = false
         };
         ApplyVolumeConfig(aoeStats);
-        GlobalAbilitySpawner.SpawnAbilityVolume(aoeStats);
+        SpawnMeleeStrike(aoeStats);
     }
 
     private void OnActivation(List<IEntityComponent> arg1, AbilityVolume arg2)
@@ -64,6 +65,35 @@ public class ShatterStrike : Ability
                 dac.ReceiveHit(hit);
             }
         }
+    }
+
+    private void OnFrostSpent(ComboBuff buff, int count, HitContext hit)
+    {
+        if (UpdateCounter < 1 || hit.Target is not Node2D origin) return;
+        if (UpdateCounter >= 2 && count >= ConfigParam("deepFreezeStacks", 4)
+            && hit.Target.TryGetComponent(out BuffManagerComponent primaryBuffs))
+            primaryBuffs.ApplyBuff(new DeepFreeze(Caller, hit.Target) { Duration = ConfigParam("deepFreezeDuration", .75f) });
+
+        var shards = new AbilityVolumeStats
+        {
+            Radius = ConfigParam("splinterRadius", 130f),
+            ActivationTime = ConfigParam("splinterDelay", .12f),
+            IsStationary = true,
+            StationaryPosition = origin.GlobalPosition,
+            Owner = Caller,
+            CanAffectOwner = false,
+            Callbacks = new AbilityVolumeCallbacks
+            {
+                OnActivation = (targets, _) =>
+                {
+                    foreach (var target in targets)
+                        if (target != hit.Target && target.TryGetComponent(out BuffManagerComponent buffs))
+                            buffs.ApplyBuff(new Frost(Caller, target));
+                },
+            },
+        };
+        ApplyVolumeDamagePreview(shards);
+        GlobalAbilitySpawner.SpawnAbilityVolume(shards);
     }
 
     protected override void ApplyUpdate1()

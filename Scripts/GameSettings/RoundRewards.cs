@@ -10,9 +10,17 @@ namespace CardBase.Scripts.GameSettings;
 
 internal partial class RoundRewards(GameManager match) : Node
 {
-    private const int CatchupSlots = 2;
+    private enum Stage { Reward, Boon, Cards, Destroy, Copy }
+    private sealed class Offer(int round)
+    {
+        internal readonly int Round = round;
+        internal Stage Stage;
+        internal Card[] Cards = Array.Empty<Card>();
+        internal StatModifier[] Boons;
+        internal Card Selected;
+        internal string Explanation;
+    }
     private const int ChaosSlots = 2;
-    private sealed record Offer(int Round, RewardCard Card, RewardItem[] Equipped);
 
     private readonly Dictionary<long, Offer> offers = new();
     private RewardCard arenaRule;
@@ -32,18 +40,9 @@ internal partial class RoundRewards(GameManager match) : Node
     {
         match.CardSystem.SetRoundWinner(winner);
         var pool = GlobalCardManager.Instance.RewardCards.Values.ToArray();
-        var catchupCards = pool.Where(card => !card.IsChaos).ToArray();
         foreach (var player in match.GetPlayers())
-        {
-            if (winner == null || player.TeamId == winner.TeamId) continue;
-            var equipped = player.ItemManagerComponent.Items.OfType<RewardItem>().Where(item => !item.Card.IsChaos).ToArray();
-            var eligible = catchupCards.Where(card => card.CanOffer(player) && equipped.All(item => item.GUID != card.EffectGUID)).ToArray();
-            if (eligible.Length == 0) continue;
-
-            var card = eligible[Random.Shared.Next(eligible.Length)];
-            var replacements = equipped.Length >= CatchupSlots ? equipped : Array.Empty<RewardItem>();
-            offers.Add(player.PlayerId, new Offer(round, card, replacements));
-        }
+            if (winner != null && player.TeamId != winner.TeamId)
+                offers.Add(player.PlayerId, new Offer(round));
 
         if (!match.Settings.ChaosDraft) return;
         var chaosCards = pool.Where(card => card.IsChaos && round >= card.UnlockRound).ToArray();
@@ -91,53 +90,154 @@ internal partial class RoundRewards(GameManager match) : Node
     {
         Rpc(MethodName.SyncPendingCount, offers.Count);
         foreach (var (id, offer) in offers)
-            RpcId(id, MethodName.RevealOffer, offer.Round, offer.Card.EffectGUID,
-                offer.Equipped.Select(item => item.DisplayName).ToArray());
+            Show(match.GetPlayerCharacter(id), offer);
     }
 
-    private void Equip(PlayerCharacter player, RewardCard card, RewardItem replaced = null)
+    private static (Card[] outside, Card[] normal) Candidates(PlayerCharacter player)
     {
-        var inventory = player.ItemManagerComponent;
-        if (replaced != null && !inventory.Items.Contains(replaced)) return;
-        if (!card.ApplyEffect(new PlayerContext { player = player })) return;
-        var equipped = inventory.Items[^1];
-        if (replaced != null) inventory.RemoveItem(replaced);
-        RpcId(player.PlayerId, MethodName.ShowNotice, $"Catch-up draw · {equipped.DisplayName}");
+        var catalog = GlobalCardManager.Instance;
+        var rewards = catalog.RewardCards.Values.Where(card => !card.IsChaos && card.CanOffer(player));
+        var items = catalog.ItemCards.Values.Where(card =>
+        {
+            if (GameplayConfigManager.GetEntry(GameplayConfigKind.Item, card.EffectGUID)?.Enabled == false) return false;
+            if (ItemManager.Create(card.EffectGUID) is not Item item) return false;
+            return item.PickModifier is not { } modifier || !player.StatBlock.TryPreviewItem(modifier, out var after)
+                || after != player.StatBlock.GetStat(modifier.Stat);
+        });
+        var all = rewards.Cast<Card>().Concat(items).Concat(catalog.AbilityCards.Values)
+            .Where(card => !player.StartingCardIds.Contains(card.EffectGUID) &&
+                (card is not AbilityCard || player.AbilityComponent.CanReceiveAbility(card.EffectGUID)));
+        var pools = all.ToLookup(card => card is RewardCard && !player.Deck.Cards.ContainsKey(card));
+        return (pools[true].ToArray(), pools[false].ToArray());
+    }
+
+    private static void RollCards(PlayerCharacter player, Offer offer)
+    {
+        var (outside, normal) = Candidates(player);
+        var rng = Random.Shared;
+        var rolled = RewardItem.Balance.RollCount(rng);
+        rng.Shuffle(outside);
+        rng.Shuffle(normal);
+        var count = Math.Min(outside.Length, Math.Max(rolled, 5 - normal.Length));
+        var cards = outside.Take(count).Concat(normal.Take(5 - count)).ToArray();
+        rng.Shuffle(cards);
+        offer.Cards = cards;
+        if (count != rolled || cards.Length < 5)
+            offer.Explanation = $"Rolled {rolled} outside · eligible: {outside.Length} outside, {normal.Length} normal";
+    }
+
+    private void Show(PlayerCharacter player, Offer offer)
+    {
+        var size = player.Deck.Size;
+        string heading;
+        string[] labels;
+        bool[] enabled = null;
+        switch (offer.Stage)
+        {
+            case Stage.Boon:
+                heading = "Choose a boon";
+                labels = offer.Boons.Select(mod =>
+                {
+                    player.StatBlock.TryPreviewItem(mod, out var after);
+                    return $"{mod.Stat} +{mod.Value:0.###} flat · {player.StatBlock.GetStat(mod.Stat):0.###} → {after:0.###}";
+                }).ToArray();
+                break;
+            case Stage.Cards:
+                heading = offer.Explanation ?? "Choose a card · effect applies immediately";
+                labels = offer.Cards.Select(card => $"{card.DisplayName} · {CardPresentation.PickEffect(player, card)}").ToArray();
+                break;
+            case Stage.Destroy:
+                heading = "Destroy one deck copy";
+                labels = offer.Cards.Select(card => $"{card.DisplayName} · {player.Deck.Cards[card].Count} copies").ToArray();
+                break;
+            case Stage.Copy:
+                heading = $"{offer.Selected.DisplayName} applied";
+                var copies = player.Deck.Cards.TryGetValue(offer.Selected, out var counter) ? counter.Count : 0;
+                labels = new[] { $"Keep deck at {size} · {copies} of {size} copies",
+                    $"Add copy · {size} → {size + 1} · {copies} of {size} → {copies + 1} of {size + 1} copies" };
+                break;
+            default:
+                heading = "Choose your catch-up reward";
+                var (outside, _) = Candidates(player);
+                offer.Boons ??= RewardItem.Balance.FlatBoons.Where(pair => pair.Value > 0 &&
+                    Enum.TryParse<StatType>(pair.Key, out _)).Select(pair =>
+                        new StatModifier(Guid.NewGuid().ToString(), Enum.Parse<StatType>(pair.Key), StatOp.FlatAdd, pair.Value))
+                    .Where(mod => player.StatBlock.TryPreviewItem(mod, out var after) && after > player.StatBlock.GetStat(mod.Stat))
+                    .ToArray();
+                labels = new[] { "Take a boon", outside.Length > 0 ? "Gain a random card" : "No eligible outside-pool cards",
+                    size >= 9 ? "Destroy a card" : $"Destroy a card · requires 9 copies ({size}/9)" };
+                enabled = new[] { offer.Boons.Length > 0, outside.Length > 0, size >= 9 };
+                break;
+        }
+        RpcId(player.PlayerId, MethodName.RevealOffer, offer.Round, (int)offer.Stage, heading, labels,
+            (enabled ?? Enumerable.Repeat(true, labels.Length)).Select(flag => (byte)(flag ? 1 : 0)).ToArray());
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void RevealOffer(int round, string cardId, string[] equipped)
-    {
-        if (GlobalCardManager.Instance.GetCard(cardId, CardType.RoundReward) is { } card)
-            match.Hud.ShowRewardOffer(card, equipped, choice => RpcId(1, MethodName.ChooseReward, round, choice));
-    }
+    private void RevealOffer(int round, int stage, string heading, string[] labels, byte[] enabled) =>
+        match.Hud?.ShowRewardOffer(heading, labels, enabled.Select(flag => flag != 0).ToArray(), choice => RpcId(1, MethodName.ChooseReward, round, stage, choice));
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void ChooseReward(int round, int choice)
+    private void ChooseReward(int round, int stage, int choice)
     {
         var id = Multiplayer.GetRemoteSenderId();
-        if (!Multiplayer.IsServer() || match.Phase != MatchPhase.Rewards
-            || !offers.TryGetValue(id, out var offer) || offer.Round != round
-            || choice < -1 || choice >= Math.Max(1, offer.Equipped.Length)
-            || match.GetPlayerCharacter(id) is not { } player) return;
-
+        if (!SceneManager.Instance.Network.Permit(id, "reward", 15) || match.Phase != MatchPhase.Rewards ||
+            !offers.TryGetValue(id, out var offer) || offer.Round != round || stage != (int)offer.Stage ||
+            match.GetPlayerCharacter(id) is not { } player || choice < 0) return;
+        switch (offer.Stage)
+        {
+            case Stage.Reward:
+                if (choice == 0 && offer.Boons.Length > 0) offer.Stage = Stage.Boon;
+                else if (choice == 1 && Candidates(player).outside.Length > 0)
+                {
+                    RollCards(player, offer);
+                    offer.Stage = Stage.Cards;
+                }
+                else if (choice == 2 && player.Deck.Size >= 9)
+                {
+                    offer.Cards = player.Deck.Cards.Keys.ToArray();
+                    offer.Stage = Stage.Destroy;
+                }
+                else return;
+                Show(player, offer);
+                return;
+            case Stage.Boon:
+                if (choice >= offer.Boons.Length) return;
+                var mod = offer.Boons[choice];
+                player.StatBlock.AddModifiers(mod);
+                if (mod.Stat == StatType.Life) player.HealthComponent.ApplyMod(mod);
+                break;
+            case Stage.Cards:
+                if (choice >= offer.Cards.Length) return;
+                offer.Selected = offer.Cards[choice];
+                if (!offer.Selected.ApplyEffect(new PlayerContext { player = player })) return;
+                offer.Stage = Stage.Copy;
+                Show(player, offer);
+                return;
+            case Stage.Copy:
+                if (choice > 1) return;
+                if (choice == 1) match.CardSystem.ChangeCopy(player, offer.Selected, true);
+                break;
+            case Stage.Destroy:
+                if (choice >= offer.Cards.Length || player.Deck.Size < 9) return;
+                match.CardSystem.ChangeCopy(player, offer.Cards[choice], false);
+                break;
+        }
         offers.Remove(id);
-        if (choice >= 0)
-            Equip(player, offer.Card, offer.Equipped.ElementAtOrDefault(choice));
         RpcId(id, MethodName.CloseOffer);
         Rpc(MethodName.SyncPendingCount, offers.Count);
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void SyncPendingCount(int count) => match.Hud.ShowRewardPendingCount(count);
+    private void SyncPendingCount(int count) => match.Hud?.ShowRewardPendingCount(count);
 
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void CloseOffer() => match.Hud.CloseRewardOffer();
+    private void CloseOffer() => match.Hud?.CloseRewardOffer();
 
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void ShowNotice(string message) => match.Hud.ShowRewardNotice(message);
+    private void ShowNotice(string message) => match.Hud?.ShowRewardNotice(message);
 
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void ShowArenaRule(string cardId) =>
-        match.Hud.ShowArenaRule(GlobalCardManager.Instance.GetCard(cardId, CardType.RoundReward));
+        match.Hud?.ShowArenaRule(GlobalCardManager.Instance.GetCard(cardId, CardType.RoundReward));
 }

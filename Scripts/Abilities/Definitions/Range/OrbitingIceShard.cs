@@ -157,6 +157,7 @@ public class OrbitingIceShard : PassiveStackAbility
         var speed = ConfigParam("recastProjectileSpeed", 500f);
         var lifetime = ConfigParam("recastProjectileLifetime", 4f);
         ConsumeAllPassiveStacks();
+        var launched = false;
 
         foreach (var node in ring.RemoveAllNodes(false))
         {
@@ -174,6 +175,12 @@ public class OrbitingIceShard : PassiveStackAbility
             projectile.SpawnRequest.Movement.AngleOffset = 0;
             projectile.Rotation = direction.Angle();
             projectile.RestartLifetime(lifetime);
+            if (!launched && Caller is PlayerCharacter player)
+            {
+                launched = true;
+                player.ItemManagerComponent.OnProjectileCast(this, projectile.SpawnRequest,
+                    projectile.GlobalPosition, projectileDirection.Normalized(), lifetime);
+            }
         }
     }
 

@@ -48,7 +48,7 @@ shader_parameter/tolerance = 0.1
 shader_parameter/region_min = Vector2(0, 0)
 shader_parameter/region_max = Vector2(1, 1)
 
-[node name="PlayerCharacter" type="CharacterBody2D" node_paths=PackedStringArray("_inputSync", "_playerAnimation", "_playerNameLabel", "_lookAtIndicator", "_lookAtDirectionPoint", "_characterCenterPoint", "_camera") groups=["Player"]]
+[node name="PlayerCharacter" type="CharacterBody2D" node_paths=PackedStringArray("_inputSync", "_playerAnimation", "_playerNameLabel", "_lookAtIndicator", "_lookAtDirectionPoint", "_characterCenterPoint") groups=["Player"]]
 z_index = 5
 scale = Vector2(2, 2)
 collision_layer = 4
@@ -61,10 +61,10 @@ _playerNameLabel = NodePath("Label")
 _lookAtIndicator = NodePath("CenterNode/LookAtIndicator")
 _lookAtDirectionPoint = NodePath("CenterNode/LookAtDirectionPoint")
 _characterCenterPoint = NodePath("CenterNode")
-_camera = NodePath("Camera2D")
 metadata/_edit_horizontal_guides_ = [-43.0, -33.0]
 
 [node name="InputSynchronizer" type="MultiplayerSynchronizer" parent="." node_paths=PackedStringArray("LookAtRotation")]
+public_visibility = false
 replication_config = SubResource("SceneReplicationConfig_fv7tp")
 script = ExtResource("2_uj4u6")
 LookAtRotation = NodePath("../CenterNode")
@@ -100,9 +100,6 @@ text = "TEST"
 label_settings = SubResource("LabelSettings_cbrok")
 horizontal_alignment = 1
 vertical_alignment = 1
-
-[node name="Camera2D" type="Camera2D" parent="."]
-enabled = false
 
 [node name="CenterNode" type="Node2D" parent="."]
 

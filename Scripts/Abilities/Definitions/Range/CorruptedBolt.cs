@@ -29,7 +29,14 @@ public class CorruptedBolt : ProjectileAbility
     {
         if (ec.TryGetComponent<BuffManagerComponent>(out var buffManager))
         {
-            buffManager.ApplyBuff(new Corruption(Caller, ec) { OriginName = DisplayName });
+            var corruption = new Corruption(Caller, ec)
+            {
+                OriginName = DisplayName,
+                ImmediateTick = UpdateCounter >= 1,
+                SpreadRadius = UpdateCounter >= 2 ? ConfigParam("contagionRadius", 180f) : 0f,
+            };
+            buffManager.ApplyBuff(corruption);
+            corruption.DeliverInitialTick();
         }
     }
 

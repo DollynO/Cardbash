@@ -120,6 +120,9 @@ public partial class GameFlowController : Node
     private void ReceivePhase(int phase, int roundNumber, int[] winners)
     {
         Phase = (MatchPhase)phase;
+        // A client owns its input synchronizer. Start relaying only after all peers have its node.
+        var local = match.GetPlayerCharacter(Multiplayer.GetUniqueId());
+        if (local != null && !Multiplayer.IsServer()) local.PlayerInput.PublicVisibility = Phase != MatchPhase.Results;
         SetProcess(Multiplayer.IsServer() && (Phase is MatchPhase.Draft or MatchPhase.Rewards));
         round = roundNumber;
         var events = match.MatchEvents;
@@ -127,10 +130,11 @@ public partial class GameFlowController : Node
         if (Phase == MatchPhase.Draft) events.EmitRoundStart(args);
         if (Phase == MatchPhase.Combat) events.EmitGamePhaseStarted(args);
         if (Phase == MatchPhase.Results) events.EmitMatchEnd(args);
-        match.Hud.ShowMatchPhase(Phase, round, winners);
+        match.Hud?.ShowMatchPhase(Phase, round, winners);
         if (Phase == MatchPhase.Results)
         {
             match.ProcessMode = ProcessModeEnum.Disabled;
+            if (Multiplayer.IsServer()) SceneManager.Instance.Network.FinishMatch();
         }
     }
 }

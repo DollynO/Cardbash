@@ -110,6 +110,8 @@ public partial class BuffManagerComponent : Node2D, IComponent
         }
         else
         {
+            if (existing is BlessedGuard guard && buff is BlessedGuard application)
+                guard.RefreshFrom(application);
             if (existing is BaseDoTBuff activeDot && buff is BaseDoTBuff addedDot) activeDot.RecordReapplication(addedDot);
             existing.OnActivate();
         }

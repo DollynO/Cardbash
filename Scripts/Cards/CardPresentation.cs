@@ -68,6 +68,7 @@ internal sealed record CardPresentation(string Heading, string Face, string Prim
         var id = entry?.Behavior == "fireball" ? AbilityIds.FireballGuid : card.EffectGUID;
         var capacity = Math.Max(1, entry?.MaxStack ?? 1);
         var increment = id == AbilityIds.RicOSpamGuid ? Math.Max(1, Mathf.RoundToInt(entry.GetParam("stackIncrease", 1))) :
+            id == AbilityIds.MeteorGuid ? Math.Max(1, Mathf.RoundToInt(entry.GetParam("extraMeteorCharges", 2))) :
             id == AbilityIds.FireballGuid ? 1 : 0;
         var type = (DamageType)(entry?.DamageType ?? 0);
         var values = new Values(entry, stats, capacity, increment);
@@ -77,6 +78,8 @@ internal sealed record CardPresentation(string Heading, string Face, string Prim
         {
             var preview = card.CardType == CardType.Item && draft && stats?.Parent is PlayerCharacter player
                 ? ItemPreview(card, player) : "";
+            if (draft && card is RewardCard { IsChaos: false } && stats?.Parent is PlayerCharacter owner)
+                summary = PickEffect(owner, card);
             var category = card is RewardCard reward ? (reward.IsChaos ? "Chaos" : "Catch-up") : card.CardType.ToString();
             return new(category, summary, "", $"{title}\n\n{summary}{preview}");
         }
@@ -92,10 +95,11 @@ internal sealed record CardPresentation(string Heading, string Face, string Prim
         var damageLine = $"{hit} damage";
         if (id == AbilityIds.IceStormGuid || id == AbilityIds.ChargingBeamGuid) damageLine = $"{hit} / s";
         if (id == AbilityIds.DarkEdgeGuid) damageLine = $"{hit} per stack";
+        if (id == AbilityIds.MeteorGuid) damageLine = $"{hit} per impact";
         if (hit.Length > 0)
         {
             var label = id == AbilityIds.IceStormGuid || id == AbilityIds.ChargingBeamGuid ? "Per second" :
-                id == AbilityIds.DarkEdgeGuid ? "Per stack" : "Per hit";
+                id == AbilityIds.DarkEdgeGuid ? "Per stack" : id == AbilityIds.MeteorGuid ? "Per impact" : "Per hit";
             values.Parts.Insert(0, new CardDamagePart(label, (float)damage, type));
         }
         var cooldown = RechargeSeconds(owned?.Cooldowns.Y ?? (float)(entry.Cooldown ?? 1), stats);
@@ -107,7 +111,7 @@ internal sealed record CardPresentation(string Heading, string Face, string Prim
         if (hit.Length > 0)
         {
             double chance = entry.BaseAilmentChance ?? 0;
-            if (id == AbilityIds.MeteorGuid || id == AbilityIds.IceStormGuid) chance = Damage.DEFAULT_AILMENT_CHANGE;
+            if (id == AbilityIds.IceStormGuid) chance = Damage.DEFAULT_AILMENT_CHANGE;
             if (tier >= 1 && id == AbilityIds.FireSlashGuid) chance = FireSlash.UpgradedAilmentChance;
             if (tier >= 1 && id == AbilityIds.OrbitingIceShard) chance = OrbitingIceShard.UpgradedAilmentChance;
             if (tier >= 1 && id == AbilityIds.IceStormGuid) chance = entry.GetParam("ailmentChance", 0.5f);
@@ -147,12 +151,55 @@ internal sealed record CardPresentation(string Heading, string Face, string Prim
         };
     }
 
+    internal static string PickEffect(PlayerCharacter player, Card card)
+    {
+        var count = player.ItemManagerComponent.NetItems.Values.Count(item => item.ItemId == card.EffectGUID && !item.IsDisabled);
+        string Range(string name, float step, string unit) =>
+            $"{name} {count * step:0.##}{unit} → {(count + 1) * step:0.##}{unit}";
+        if (card is RewardCard reward)
+        {
+            var entry = GameplayConfigManager.GetEntry(GameplayConfigKind.Reward, card.EffectGUID);
+            var item = new RewardItem(reward, entry);
+            return reward.Effect switch
+            {
+                RewardEffect.Health => Range("Bonus health", item.PickModifier.Value, ""),
+                RewardEffect.Lifesteal => Range("Lifesteal", RewardItem.Balance.Lifesteal * 100, "%"),
+                RewardEffect.StationaryHealing => Range("After 1 s stationary", item.StationaryRate, " HP/s"),
+                RewardEffect.Damage => Range("Bonus damage", item.DamageBonus * 100, "%"),
+                RewardEffect.Speed => Range("Bonus speed", item.SpeedBonus * 100, "%"),
+                RewardEffect.DamageAndSpeed => Range("Bonus damage", item.DamageBonus * 100, "%") + " · " +
+                    Range("Bonus speed", item.SpeedBonus * 100, "%"),
+                RewardEffect.Recharge => $"One random ability: recharge ×{item.GetRechargeFactor():0.###}",
+                RewardEffect.DrawWeight => $"One random deck card: +{item.DrawWeight} draw weight",
+                _ => Range("Blasts per cast", 1, "") + $" · {entry.GetParam("blastDamage", 5):0.##} damage each",
+            };
+        }
+        if (card is ItemCard && ItemManager.Create(card.EffectGUID) is Item normal)
+        {
+            if (normal.PickModifier is { } mod && player.StatBlock.TryPreviewItem(mod, out var after))
+            {
+                var before = player.StatBlock.GetStat(mod.Stat);
+                if (StatblockComponent.DamageBonusStats.Values.Contains(mod.Stat))
+                    return $"{mod.Stat} {before * 100:0.##}% → {after * 100:0.##}%";
+                if (mod.Stat == StatType.GlobalAilmentChance)
+                    return $"Ailment chance {before * 100:0.##}% → {after * 100:0.##}%";
+                var unit = StatblockComponent.DamageConversionStats.ContainsKey(mod.Stat) || mod.Stat == StatType.CritChance ? "%" : "";
+                return $"{mod.Stat} {before:0.###}{unit} → {after:0.###}{unit}";
+            }
+            return Range(card.EffectGUID == ItemIds.StormSpool ? "Spark capacity" :
+                card.EffectGUID == ItemIds.CrookedQuiver ? "Side-shot pairs" : "Echoes per strike", 1, "");
+        }
+        var owned = player.AbilityComponent.GetNetAbilities().FirstOrDefault(a => a.GUID == card.EffectGUID);
+        var description = CardPresentation.Build(card, player.StatBlock, owned, true);
+        return description.Heading + " · " + Regex.Replace(description.Face, @"\[/?color[^\]]*\]", "");
+    }
+
     private static string ItemPreview(Card card, PlayerCharacter player)
     {
         var stats = player.StatBlock;
         if (ItemManager.Create(card.EffectGUID) is not Item item) return "";
         var mod = item.PickModifier;
-        if (!stats.TryPreviewItem(mod, out var after)) return "";
+        if (mod == null || !stats.TryPreviewItem(mod, out var after)) return "";
         var before = stats.GetStat(mod.Stat);
         bool elemental = StatblockComponent.DamageBonusStats.Values.Contains(mod.Stat) ||
                          StatblockComponent.DamageConversionStats.ContainsKey(mod.Stat);
@@ -238,7 +285,7 @@ internal sealed record CardPresentation(string Heading, string Face, string Prim
                 default:
                     if (Enum.TryParse<DamageType>(key, out var element))
                         return colored ? Ink(element.ToString(), ElementColor(element)) : element.ToString();
-                    if (entry?.Params == null || !entry.Params.TryGetValue(key, out number)) return token.Value;
+                    if (entry == null || !entry.TryGetParam(key, out number)) return token.Value;
                     break;
             }
             if (Enum.TryParse<DamageType>(unit, out var bonusType))

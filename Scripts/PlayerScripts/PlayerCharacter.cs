@@ -28,7 +28,6 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
     private Vector2 _lookAtDirectionCorrection = Vector2.FromAngle(Mathf.Tau / 4);
     [Export] private Node2D _characterCenterPoint;
 
-    [Export]
     private Camera2D _camera;
 
     private Rect2 _mapBounds;
@@ -56,6 +55,7 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
     private string _playerName;
 
     public Deck Deck { get; set; }
+    internal HashSet<string> StartingCardIds { get; } = new();
     public Array<Card> SelectedCards = new Array<Card>();
     public int TeamId { get; set; }
     public long PlayerId { get; set; }
@@ -76,6 +76,8 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
         _defaultCollisionMask = CollisionMask;
 
         _inputSync.SetMultiplayerAuthority(int.Parse(Name));
+        // On the listen host this synchronizer also controls visibility of the spawned avatar.
+        _inputSync.PublicVisibility = int.Parse(Name) == 1;
         _playerInput = (PlayerInput)_inputSync;
 
         if (int.Parse(Name) == Multiplayer.GetUniqueId())
@@ -87,6 +89,8 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
             var teamColorArrow = ColorPlate.GetColor(TeamId);
             spriteMaterial?.SetShaderParameter("team_color", teamColorArrow);
             spriteMaterial?.SetShaderParameter("tolerance", 0.4);
+            _camera = new Camera2D { Name = "Camera2D" };
+            AddChild(_camera);
             _camera.Enabled = true;
             _mapBounds = Match.GetMapBoundry();
             _camera.LimitTop = Mathf.FloorToInt(_mapBounds.Position.Y);
@@ -235,6 +239,7 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
 
     public void RoundReset(int roundIndex)
     {
+        ItemManagerComponent.ResetCombatItems();
         BuffManagerComponent.ClearAllBuffs();
         StatBlock.RemoveModifierSource(Damage.SOURCE_MODIFIER_ID);
         if (TryGetComponent(out HealthComponent healthComponent))

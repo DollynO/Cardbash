@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using CardBase.Scripts.Abilities.Buffs;
 using CardBase.Scripts.PlayerScripts;
 using Godot;
 
@@ -12,7 +13,9 @@ public class IceArrowAbility : ProjectileAbility
 
     protected override ProjectileRuntime GetProjectileRuntime()
     {
-        return CreateProjectileRuntime(OnHit);
+        var runtime = CreateProjectileRuntime(OnHit);
+        runtime.PierceEntities = true;
+        return runtime;
     }
 
     protected override ProjectileSpawnRequest GetProjectileSpawnRequest()
@@ -24,6 +27,7 @@ public class IceArrowAbility : ProjectileAbility
         request.Movement.BounceCount = ConfigParam("bounceCount", 3);
         request.Collision.PierceCount = ConfigParam("pierceCount", 1);
         ApplyProjectileConfig(request);
+        if (UpdateCounter >= 1) request.Collision.PierceCount += ConfigParam("extraPierce", 1);
         return request;
     }
 
@@ -47,7 +51,17 @@ public class IceArrowAbility : ProjectileAbility
                 Source = Caller,
                 Target = arg1,
             };
-            damageAbleComponent.ReceiveHit(new Hit(arg2, ctx));
+            if (!damageAbleComponent.ReceiveHit(new Hit(arg2, ctx)))
+            {
+                arg2.DestroyVolume();
+                return;
+            }
+            if (UpdateCounter >= 2)
+            {
+                if (arg2.HasMeta("ice_arrow_hit") && arg1.TryGetComponent(out BuffManagerComponent buffs))
+                    buffs.ApplyBuff(new Frost(Caller, arg1));
+                arg2.SetMeta("ice_arrow_hit", true);
+            }
         }
     }
 

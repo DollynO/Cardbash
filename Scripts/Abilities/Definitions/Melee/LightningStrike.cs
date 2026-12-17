@@ -32,7 +32,7 @@ public class LightningStrike : Ability
             Callbacks = new AbilityVolumeCallbacks { OnActivation = OnActivation },
         };
         ApplyVolumeConfig(stats);
-        GlobalAbilitySpawner.SpawnAbilityVolume(stats);
+        SpawnMeleeStrike(stats);
     }
 
     private void OnActivation(List<IEntityComponent> arg1, AbilityVolume arg2)

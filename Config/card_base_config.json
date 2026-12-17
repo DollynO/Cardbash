@@ -1,6 +1,57 @@
 {
   "version": 1,
   "abilities": {
+    "7298DE94-59EE-49DF-9F1A-5DC5794115C3": {
+      "displayName": "Flicker",
+      "description": "Blink behind the enemy nearest your cursor within {range:px} of you and slash toward them. You can turn during the {recoveryTime:s} root.",
+      "iconPath": "res://Sprites/SkillIcons/Holy/3_Teleport.png",
+      "cooldown": 5,
+      "baseDamage": 18,
+      "damageType": 0,
+      "maxStack": 1,
+      "baseAilmentChance": 0,
+      "params": {
+        "range": 360,
+        "targetRadius": 64,
+        "behindDistance": 52,
+        "radius": 105,
+        "angle": 95,
+        "activationTime": 0.14,
+        "recoveryTime": 0.55,
+        "recoverySlow": 0.5
+      },
+      "upgrades": [
+        "Landing the slash on an enemy resets Flicker's cooldown.",
+        "Move at {recoverySlow:%} reduced speed during recovery."
+      ]
+    },
+    "442C7320-4A2A-4E9D-924F-A099C94F1FB9": {
+      "displayName": "Soul Harvest",
+      "description": "Reap enemies with a Darkness sweep. Fragments scatter within {fragmentSpawnRadius:px} of each enemy hit. Collect them within {fragmentLifetime:s} to heal {fragmentHeal} life and gain a soul stack for this round.",
+      "iconPath": "res://Sprites/SkillIcons/Dark/14_Reaper's_Scythe.png",
+      "cooldown": 3,
+      "baseDamage": 16,
+      "damageType": 5,
+      "maxStack": 1,
+      "baseAilmentChance": 0,
+      "params": {
+        "radius": 145,
+        "angle": 120,
+        "activationTime": 0.2,
+        "fragmentLifetime": 8,
+        "pickupRadius": 26,
+        "fragmentSpawnRadius": 60,
+        "fragmentHeal": 4,
+        "damagePerSoul": 3,
+        "pulseEvery": 3,
+        "pulseRadius": 150,
+        "pulseDamage": 18
+      },
+      "upgrades": [
+        "Each collected soul adds {damagePerSoul} base Darkness damage to your sweep.",
+        "Every {pulseEvery} fragments collected, pulse for {pulseDamage} Darkness damage within {pulseRadius:px} of the pickup."
+      ]
+    },
     "EE277E3F-A8D2-4AE8-9DE4-01B8158DD000": {
       "behavior": "fireball",
       "displayName": "Fireball",
@@ -53,10 +104,15 @@
         "projectileScaleX": 1,
         "projectileScaleY": 1,
         "animationOffsetX": 0,
-        "animationOffsetY": 0
+        "animationOffsetY": 0,
+        "extraPierce": 1
       },
       "maxStack": 1,
-      "baseAilmentChance": 0.35
+      "baseAilmentChance": 0.35,
+      "upgrades": [
+        "Pierce {extraPierce} additional target.",
+        "Successful hits after the first apply an extra Frost stack."
+      ]
     },
     "534F2A0B-3807-41F0-A05A-9955D5EF713B": {
       "displayName": "Grappling Hook",
@@ -106,9 +162,14 @@
         "projectileScaleX": 1,
         "projectileScaleY": 1,
         "animationOffsetX": 0,
-        "animationOffsetY": 0
+        "animationOffsetY": 0,
+        "contagionRadius": 180
       },
-      "baseAilmentChance": 0
+      "baseAilmentChance": 0,
+      "upgrades": [
+        "Corruption deals its first tick on impact.",
+        "Corruption transfers its remaining duration to one enemy within {contagionRadius:px} when the target dies. Each application can jump once."
+      ]
     },
     "92BE9E82-B796-47D7-A33B-6B048DD49871": {
       "displayName": "Agony",
@@ -313,10 +374,18 @@
         "activationTime": 0.4,
         "duration": 0,
         "tickInterval": 0.5,
-        "shapeUpdateInterval": 0.016
+        "shapeUpdateInterval": 0.016,
+        "extraArcDegrees": 20,
+        "guardRadius": 180,
+        "guardAbsorption": 10,
+        "guardDuration": 3
       },
       "maxStack": 1,
-      "baseAilmentChance": 0
+      "baseAilmentChance": 0,
+      "upgrades": [
+        "Widen each arc by {extraArcDegrees} degrees.",
+        "Hitting an enemy grants you and nearby teammates a shield that absorbs {guardAbsorption} damage for {guardDuration:s}."
+      ]
     },
     "DC432A01-3394-4AF4-BE1B-9289A4E88268": {
       "displayName": "Poison Jab",
@@ -359,10 +428,20 @@
         "activationTime": 0.225,
         "duration": 0,
         "tickInterval": 0.5,
-        "shapeUpdateInterval": 0.016
+        "shapeUpdateInterval": 0.016,
+        "rechargeRefundPerStack": 0.25,
+        "maxRechargeRefund": 1.5,
+        "blackoutStacks": 4,
+        "blackoutRadius": 140,
+        "blackoutDelay": 0.15,
+        "blackoutDuration": 2
       },
       "maxStack": 1,
-      "baseAilmentChance": 0
+      "baseAilmentChance": 0,
+      "upgrades": [
+        "Refund {rechargeRefundPerStack:s} of recharge per stack consumed, up to {maxRechargeRefund:s} per cast.",
+        "Consuming at least {blackoutStacks} stacks spreads brief Darkness in a {blackoutRadius:px} radius."
+      ]
     },
     "61B5DDB4-A447-4942-87F9-BBF93C3E125A": {
       "displayName": "Shatter Strike",
@@ -380,9 +459,17 @@
         "activationTime": 0.25,
         "duration": 0,
         "tickInterval": 0.5,
-        "shapeUpdateInterval": 0.016
+        "shapeUpdateInterval": 0.016,
+        "splinterRadius": 130,
+        "splinterDelay": 0.12,
+        "deepFreezeStacks": 4,
+        "deepFreezeDuration": 0.75
       },
-      "maxStack": 1
+      "maxStack": 1,
+      "upgrades": [
+        "Shattering Frost applies a stack of Frost to other enemies within {splinterRadius:px}.",
+        "Consuming at least {deepFreezeStacks} stacks roots the target for {deepFreezeDuration:s}."
+      ]
     },
     "4355909D-53F8-42E5-8E03-3647FEC6E8B5": {
       "displayName": "Plagueburst",
@@ -490,12 +577,19 @@
         "ringScale": 0.5,
         "activationTime": 0.1,
         "duration": -1,
-        "shieldScale": 0.2
-      }
+        "shieldScale": 0.2,
+        "surgeDamageBonus": 0.1,
+        "surgeDuration": 3,
+        "sharedGuardRadius": 110
+      },
+      "upgrades": [
+        "Blocking a projectile grants {surgeDamageBonus:%} damage for {surgeDuration:s}.",
+        "Spend shield charges to block projectiles for teammates within {sharedGuardRadius:px}."
+      ]
     },
     "F760C46C-28B3-4F34-929B-7F140EB9C683": {
       "displayName": "Charging Beam",
-      "description": "Hold to channel a beam. Shock stacks amplify its damage.",
+      "description": "Hold to channel a beam. Shock stacks amplify its damage up to {shockStackCap} stacks at base tier.",
       "iconPath": "res://Sprites/SkillIcons/Snow/11_Ice_Ray.png",
       "cooldown": 8,
       "baseDamage": 4,
@@ -512,30 +606,46 @@
         "shockAoeActivationTime": 0.5,
         "shockAoeDuration": 0,
         "shockAoeDamage": 16,
-        "castMoveSlow": 0.5
+        "castMoveSlow": 0.5,
+        "shockStackCap": 5,
+        "shockStackCapTier3": 100,
+        "damagePerStackAboveCap": 0.1,
+        "shockDurationTier3": 12
       },
       "maxStack": 1,
-      "baseAilmentChance": 0
+      "baseAilmentChance": 0,
+      "upgrades": [
+        "A hit releases a burst at each new {shockAoeStackInterval}-stack Shock milestone.",
+        "Raise the Shock cap to {shockStackCapTier3} and retain your Shock for {shockDurationTier3:s}. Each stack above the base cap adds {damagePerStackAboveCap:%} base beam damage."
+      ]
     },
     "CAE877D4-799B-46E7-9BAA-79A7635299C9": {
       "displayName": "Meteor",
-      "description": "Call down a meteor at your aim point.",
+      "description": "Spend all stored charges to call down one small meteor per charge.",
       "iconPath": "res://Sprites/SkillIcons/Fire/1_Meteorite.png",
       "cooldown": 8,
-      "baseDamage": 65,
+      "baseDamage": 20,
       "damageType": 2,
       "params": {
-        "radius": 180,
+        "radius": 70,
         "angle": 360,
         "angleOffset": 0,
-        "activationTime": 2,
+        "activationTime": 1,
         "duration": 0,
         "tickInterval": 0.5,
         "shapeUpdateInterval": 0.016,
-        "range": 600
+        "range": 600,
+        "impactSpread": 115,
+        "extraMeteorCharges": 2,
+        "scorchDuration": 2.5,
+        "scorchDamagePerSecond": 8
       },
-      "maxStack": 1,
-      "baseAilmentChance": 0
+      "maxStack": 3,
+      "baseAilmentChance": 0.1,
+      "upgrades": [
+        "Store {extraMeteorCharges} additional meteor charges.",
+        "Impacts leave Scorched Ground for {scorchDuration:s}, dealing {scorchDamagePerSecond} damage per second. Overlapping patches share their damage ticks."
+      ]
     },
     "4E0183B5-C1E9-4A46-9970-8FDD7BEE7C26": {
       "displayName": "IceStorm",
@@ -566,12 +676,39 @@
     }
   },
   "items": {
+    "68750F61-F896-4979-B9CB-AD866B163392": {
+      "displayName": "Echo Hammer",
+      "description": "Melee strikes leave an imprint. Each copy repeats the strike once, {repeatInterval}s apart, for {damageFraction:%} base damage.",
+      "iconPath": "res://Sprites/SkillIcons/Metal/9_Hammer.png",
+      "params": {
+        "repeatInterval": 0.4,
+        "damageFractionPointsPerPercent": 1.6
+      }
+    },
+    "767EC900-7E42-41EB-B102-FCE26E4F91A1": {
+      "displayName": "Storm Spool",
+      "description": "Store a spark every {sparkDistance} px traveled, up to one per copy. Your next melee hit on an enemy spends all sparks for {sparkDamage} Lightning damage each.",
+      "iconPath": "res://Sprites/SkillIcons/Lightning/2_Ball_Lightning.png",
+      "params": {
+        "sparkDistance": 250,
+        "sparkDamagePointsPerUnit": 8.0
+      }
+    },
+    "721DD58C-0F63-40B5-A630-D8462ECE6F64": {
+      "displayName": "Crooked Quiver",
+      "description": "Every third projectile cast fires a pair of side shots per copy. Each pair spreads wider and deals {damageFraction:%} base damage on impact.",
+      "iconPath": "res://Sprites/SkillIcons/Earth/4_Stone_Arrows.png",
+      "params": {
+        "spreadDegrees": 12,
+        "damageFractionPointsPerPercent": 2.0
+      }
+    },
     "798BBD60-2903-41B1-927F-06A27007B282": {
       "displayName": "Chest Armor",
       "description": "Gain {statIncrease} armor.",
       "iconPath": "res://Sprites/Items/ArmorItem.png",
       "params": {
-        "statIncrease": 50
+        "statIncreasePointsPerUnit": 0.8
       }
     },
     "3DB74D75-0CDD-4B69-B38C-337ED4CD0A42": {
@@ -579,7 +716,7 @@
       "description": "Gain {statIncrease} energy shield.",
       "iconPath": "res://Sprites/Items/EnergyCore.png",
       "params": {
-        "statIncrease": 20
+        "statIncreasePointsPerUnit": 2.0
       }
     },
     "F1FCB766-E974-464D-9FA1-BB6506156E08": {
@@ -587,7 +724,7 @@
       "description": "Gain {statIncrease} maximum life.",
       "iconPath": "res://Sprites/Items/life_armour.png",
       "params": {
-        "statIncrease": 25
+        "statIncreasePointsPerUnit": 1.6
       }
     },
     "D9ED349D-1774-406D-9565-E419C70A1F53": {
@@ -595,7 +732,7 @@
       "description": "Gain {ailmentChance:%} global ailment chance.",
       "iconPath": "res://Sprites/Items/shaman_puppet.png",
       "params": {
-        "ailmentChance": 0.05
+        "ailmentChancePointsPerPercent": 8.0
       }
     },
     "166D1A7F-8322-420F-A0A8-EC8DBE9FFA54": {
@@ -603,7 +740,7 @@
       "description": "Gain {statIncrease:pct} critical chance.",
       "iconPath": "res://Sprites/Items/CritDagger.png",
       "params": {
-        "statIncrease": 2
+        "statIncreasePointsPerUnit": 20.0
       }
     },
     "E852D4A6-1630-4548-A23F-8570F21E41704": {
@@ -611,7 +748,7 @@
       "description": "Gain {statIncrease:pct} movement speed.",
       "iconPath": "res://Sprites/Items/SwiftBoots.png",
       "params": {
-        "statIncrease": 5
+        "statIncreasePointsPerUnit": 2.0
       }
     },
     "8B005B38-934B-455F-BC82-404D7A8E4B95": {
@@ -619,7 +756,7 @@
       "description": "Gain {damageModifier:Darkness} damage.",
       "iconPath": "res://Sprites/Items/darkness_orb.png",
       "params": {
-        "damageModifier": 0.2
+        "damageModifierPointsPerPercent": 2.0
       }
     },
     "7C413FE5-8AA4-4BAE-B7DE-134EB160DFCB": {
@@ -627,7 +764,7 @@
       "description": "Gain {damageModifier:Fire} damage.",
       "iconPath": "res://Sprites/Items/fire_orb.png",
       "params": {
-        "damageModifier": 0.2
+        "damageModifierPointsPerPercent": 2.0
       }
     },
     "24168D82-FCF4-4EBE-BB9E-CD6F377C2D95": {
@@ -635,7 +772,7 @@
       "description": "Gain {damageModifier:Holy} damage.",
       "iconPath": "res://Sprites/Items/holy_orb.png",
       "params": {
-        "damageModifier": 0.2
+        "damageModifierPointsPerPercent": 2.0
       }
     },
     "794C949A-0F0D-4DB4-8FB4-EED63B388E5F": {
@@ -643,7 +780,7 @@
       "description": "Gain {damageModifier:Ice} damage.",
       "iconPath": "res://Sprites/Items/ice_orb.png",
       "params": {
-        "damageModifier": 0.2
+        "damageModifierPointsPerPercent": 2.0
       }
     },
     "80EF0A7B-D41C-4E07-AFF9-97578ABB48B0": {
@@ -651,7 +788,7 @@
       "description": "Gain {damageModifier:Lightning} damage.",
       "iconPath": "res://Sprites/Items/lightning_orb.png",
       "params": {
-        "damageModifier": 0.2
+        "damageModifierPointsPerPercent": 2.0
       }
     },
     "1E6D23C1-02C5-4F0C-B73A-1BF56986C72F": {
@@ -659,7 +796,7 @@
       "description": "Gain {damageModifier:Physical} damage.",
       "iconPath": "res://Sprites/Items/physical_orb.png",
       "params": {
-        "damageModifier": 0.2
+        "damageModifierPointsPerPercent": 2.0
       }
     },
     "67868616-1BC8-4C53-A8DE-2C9BFA16E719": {
@@ -667,7 +804,7 @@
       "description": "Gain {damageModifier:Poison} damage.",
       "iconPath": "res://Sprites/Items/poison_orb.png",
       "params": {
-        "damageModifier": 0.2
+        "damageModifierPointsPerPercent": 2.0
       }
     },
     "DC0A184A-8936-497E-BE0D-9EB3922A51AE": {
@@ -675,7 +812,7 @@
       "description": "Converts {conversion:pct} of {Fire} damage into {Ice} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FireFrost.png",
       "params": {
-        "conversion": 50
+        "conversionPointsPerUnit": 0.8
       }
     },
     "A09EFD9E-42B1-4D38-A6A2-61D79604D1E1": {
@@ -683,7 +820,7 @@
       "description": "Converts {conversion:pct} of {Fire} damage into {Lightning} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FireLightning.png",
       "params": {
-        "conversion": 50
+        "conversionPointsPerUnit": 0.8
       }
     },
     "776192BB-6C76-4C32-B83A-7EF989F9DA23": {
@@ -691,7 +828,7 @@
       "description": "Converts {conversion:pct} of {Ice} damage into {Fire} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FrostFire.png",
       "params": {
-        "conversion": 50
+        "conversionPointsPerUnit": 0.8
       }
     },
     "80E87A43-974B-4898-BFE8-8E01406D7C63": {
@@ -699,7 +836,7 @@
       "description": "Converts {conversion:pct} of {Ice} damage into {Lightning} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FrostLightning.png",
       "params": {
-        "conversion": 50
+        "conversionPointsPerUnit": 0.8
       }
     },
     "0A47CB26-57EA-4FD5-8E55-18504072EA0B": {
@@ -707,7 +844,7 @@
       "description": "Converts {conversion:pct} of {Lightning} damage into {Ice} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_LightningFrost.png",
       "params": {
-        "conversion": 50
+        "conversionPointsPerUnit": 0.8
       }
     },
     "13A59827-B8D4-41AB-81F9-E9ECEFF76092": {
@@ -715,7 +852,7 @@
       "description": "Converts {conversion:pct} of {Lightning} damage into {Fire} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_LightningFire.png",
       "params": {
-        "conversion": 50
+        "conversionPointsPerUnit": 0.8
       }
     },
     "FCD60C75-10C3-403B-8908-B7F10C172EBD": {
@@ -723,7 +860,7 @@
       "description": "Converts {conversion:pct} of {Fire} damage into {Darkness} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FireDarkness.png",
       "params": {
-        "conversion": 50
+        "conversionPointsPerUnit": 0.8
       }
     },
     "0F1428E4-8C1B-414D-A15F-E5C01C60B97B": {
@@ -731,7 +868,7 @@
       "description": "Converts {conversion:pct} of {Fire} damage into {Holy} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FireHoly.png",
       "params": {
-        "conversion": 50
+        "conversionPointsPerUnit": 0.8
       }
     },
     "4689C803-2434-405F-8852-40C3F777D395": {
@@ -739,7 +876,7 @@
       "description": "Converts {conversion:pct} of {Ice} damage into {Darkness} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FrostDarkness.png",
       "params": {
-        "conversion": 50
+        "conversionPointsPerUnit": 0.8
       }
     },
     "6261C25A-232F-4E48-9BB6-38B4320B55C6": {
@@ -747,7 +884,7 @@
       "description": "Converts {conversion:pct} of {Ice} damage into {Holy} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FrostHoly.png",
       "params": {
-        "conversion": 50
+        "conversionPointsPerUnit": 0.8
       }
     },
     "38941EC6-DD59-40A3-9F4F-CE9CFA3ED0B2": {
@@ -755,7 +892,7 @@
       "description": "Converts {conversion:pct} of {Lightning} damage into {Darkness} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_LightningDarkness.png",
       "params": {
-        "conversion": 50
+        "conversionPointsPerUnit": 0.8
       }
     },
     "1E0FC7DC-FE75-4452-ABAA-58E99E45337A": {
@@ -763,7 +900,7 @@
       "description": "Converts {conversion:pct} of {Lightning} damage into {Holy} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_LightningHoly.png",
       "params": {
-        "conversion": 50
+        "conversionPointsPerUnit": 0.8
       }
     }
   },
@@ -775,19 +912,16 @@
       "description": "Gain {statIncrease} maximum health.",
       "iconPath": "res://Sprites/Items/life_armour.png",
       "params": {
-        "statIncrease": 8
+        "statIncreasePointsPerUnit": 5
       }
     },
     "A1F159F4-C267-40BF-A757-38FF1EEFB9E7": {
       "behavior": "Lifesteal",
       "enabled": true,
       "displayName": "Blood Price",
-      "description": "Heal for {lifesteal:%} of actual direct ability damage to enemy players, up to {healCap} health per cast.",
+      "description": "Heal for a percentage of actual damage dealt to enemies. Each application adds lifesteal.",
       "iconPath": "res://Sprites/SkillIcons/Poison/16_Bite.png",
-      "params": {
-        "lifesteal": 0.05,
-        "healCap": 3
-      }
+      "params": {}
     },
     "A99AFBAE-DAAC-4938-A5BF-BDE3F0935791": {
       "behavior": "Explosion",
@@ -796,9 +930,9 @@
       "description": "Your first direct hit per cast starts a {blastDamage} Fire blast with a {blastRadius:px} radius.",
       "iconPath": "res://Sprites/SkillIcons/Poison/7_Poison_Explosion.png",
       "params": {
-        "blastDamage": 5,
         "blastRadius": 75,
-        "blastDelay": 0.25
+        "blastDelay": 0.25,
+        "blastDamagePointsPerUnit": 8
       }
     },
     "D2ED44C6-ED55-4357-92C4-216648C63AB0": {
@@ -808,7 +942,7 @@
       "description": "One of your abilities has its recharge time reduced by {rechargeReduction:%}.",
       "iconPath": "res://Sprites/Items/spirit_book.png",
       "params": {
-        "rechargeReduction": 0.1
+        "rechargeReductionPointsPerPercent": 4
       }
     },
     "44BD2EB8-8ED4-492A-94D7-5464035834E2": {
@@ -818,7 +952,7 @@
       "description": "One card in your deck has {drawWeight} extra draw weight.",
       "iconPath": "res://Sprites/Cards/CardTypeIcon/AbilityTypeIcon.png",
       "params": {
-        "drawWeight": 2
+        "drawWeightPointsPerUnit": 20
       }
     },
     "CE648B84-2058-4ABD-A7E2-D51D5B35609B": {
@@ -857,6 +991,55 @@
         "unlockRound": 6,
         "rechargeReduction": 0.55
       }
+    },
+    "B4CA4E6F-1B90-4F99-B1A8-329B395E5572": {
+      "behavior": "StationaryHealing",
+      "enabled": true,
+      "displayName": "Stillwater",
+      "description": "Regenerate health after standing still for one second.",
+      "iconPath": "res://Sprites/Items/life_armour.png"
+    },
+    "1EAAAFA7-91B8-4CB1-83F0-BAC45EB16FDA": {
+      "behavior": "Damage",
+      "enabled": true,
+      "displayName": "War Emblem",
+      "description": "Increase damage of every element.",
+      "iconPath": "res://Sprites/Items/CritDagger.png"
+    },
+    "2E9B42DF-3CC0-4630-920F-1B3D7C133A10": {
+      "behavior": "Speed",
+      "enabled": true,
+      "displayName": "Wind Charm",
+      "description": "Increase base movement speed.",
+      "iconPath": "res://Sprites/Items/SwiftBoots.png"
+    },
+    "5691EB65-8488-4FFF-AA8A-88D335C6209F": {
+      "behavior": "DamageAndSpeed",
+      "enabled": true,
+      "displayName": "Skirmisher Charm",
+      "description": "Split item points equally between bonus damage and movement speed.",
+      "iconPath": "res://Sprites/Items/SwiftBoots.png"
+    }
+  },
+  "catchUp": {
+    "OutsideCountWeights": [
+      40,
+      35,
+      20,
+      4,
+      1
+    ],
+    "ItemPoints": 40,
+    "PointsPerDamagePercent": 4,
+    "PointsPerSpeedPercent": 2,
+    "PointsPerLifestealPercent": 4,
+    "PointsPerStationaryHpPerSecond": 20,
+    "FlatBoons": {
+      "Life": 8,
+      "Armor": 10,
+      "EnergyShield": 5,
+      "MovementSpeed": 10,
+      "CritChance": 1
     }
   }
 }

@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Nodes;
 using CardBase.Scripts.Abilities;
 using CardBase.Scripts.Items;
 using Godot;
@@ -20,6 +21,9 @@ public enum GameplayConfigKind
 
 public sealed class GameplayConfigDocument
 {
+    [JsonPropertyName("catchUp")]
+    public CatchupBalance CatchUp { get; set; }
+
     [JsonPropertyName("version")]
     public int Version { get; set; } = 1;
 
@@ -73,7 +77,24 @@ public sealed class GameplayConfigEntry
 
     public float GetParam(string name, float fallback)
     {
-        return Params != null && Params.TryGetValue(name, out var value) ? (float)value : fallback;
+        return TryGetParam(name, out var value) ? (float)value : fallback;
+    }
+
+    internal bool TryGetParam(string name, out double value)
+    {
+        value = 0;
+        if (Params == null) return false;
+        // An explicit effect value in a host override takes precedence over its budget price.
+        if (Params.TryGetValue(name, out value)) return true;
+        var budget = GameplayConfigManager.ActiveConfig?.CatchUp?.ItemPoints ?? 40;
+        if (Params.TryGetValue(name + "PointsPerPercent", out var cost) && cost > 0)
+        {
+            value = budget / cost / 100;
+            return true;
+        }
+        if (!Params.TryGetValue(name + "PointsPerUnit", out cost) || cost <= 0) return false;
+        value = budget / cost;
+        return true;
     }
 
     public bool IsEmpty()
@@ -115,7 +136,7 @@ public static class GameplayConfigManager
     public static void LoadHostConfig()
     {
         BaseConfig = LoadDocument(BaseConfigPath) ?? new GameplayConfigDocument();
-        CustomConfig = LoadDocument(CustomConfigPath) ?? new GameplayConfigDocument();
+        CustomConfig = LoadDocument(CustomConfigPath, BaseConfig.CatchUp) ?? new GameplayConfigDocument();
         ActiveConfig = Merge(BaseConfig, CustomConfig);
         ActiveHash = ComputeHash(Serialize(ActiveConfig));
         ConfigLoaded?.Invoke();
@@ -249,7 +270,7 @@ public static class GameplayConfigManager
         return JsonSerializer.Serialize(document ?? new GameplayConfigDocument(), JsonOptions);
     }
 
-    private static GameplayConfigDocument LoadDocument(string path)
+    private static GameplayConfigDocument LoadDocument(string path, CatchupBalance inheritedBalance = null)
     {
         using var file = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Read);
         if (file == null)
@@ -257,10 +278,10 @@ public static class GameplayConfigManager
             return null;
         }
 
-        return Deserialize(file.GetAsText());
+        return Deserialize(file.GetAsText(), inheritedBalance);
     }
 
-    private static GameplayConfigDocument Deserialize(string json)
+    private static GameplayConfigDocument Deserialize(string json, CatchupBalance inheritedBalance = null)
     {
         if (string.IsNullOrWhiteSpace(json))
         {
@@ -271,6 +292,22 @@ public static class GameplayConfigManager
         {
             var document = JsonSerializer.Deserialize<GameplayConfigDocument>(json, JsonOptions);
             if (document?.Abilities == null || document.Items == null || document.Rewards == null) return null;
+            if (document.CatchUp != null)
+            {
+                if (inheritedBalance != null)
+                {
+                    var merged = JsonSerializer.SerializeToNode(inheritedBalance, JsonOptions).AsObject();
+                    var root = JsonNode.Parse(json, new JsonNodeOptions { PropertyNameCaseInsensitive = true });
+                    foreach (var (key, value) in root["catchUp"].AsObject())
+                        merged[key] = value?.DeepClone();
+                    document.CatchUp = merged.Deserialize<CatchupBalance>(JsonOptions);
+                }
+                if (!document.CatchUp.IsValid)
+                {
+                    GD.PushWarning("Invalid catch-up costs, boon values or count weights. Using the base reward balance.");
+                    document.CatchUp = inheritedBalance ?? new CatchupBalance();
+                }
+            }
             MigratePassiveCapacity(document, AbilityIds.AegisGuid, "maxCharges");
             MigratePassiveCapacity(document, AbilityIds.OrbitingIceShard, "maxProjectiles");
             return document;
@@ -294,6 +331,7 @@ public static class GameplayConfigManager
     private static GameplayConfigDocument Merge(GameplayConfigDocument baseConfig, GameplayConfigDocument customConfig)
     {
         var merged = Clone(baseConfig ?? new GameplayConfigDocument());
+        merged.CatchUp = customConfig?.CatchUp ?? merged.CatchUp ?? new CatchupBalance();
         MergeEntries(merged.Abilities, customConfig?.Abilities);
         MergeEntries(merged.Items, customConfig?.Items);
         MergeEntries(merged.Rewards, customConfig?.Rewards);
@@ -347,6 +385,8 @@ public static class GameplayConfigManager
     private static GameplayConfigDocument Diff(GameplayConfigDocument baseConfig, GameplayConfigDocument activeConfig)
     {
         var diff = new GameplayConfigDocument { Version = activeConfig?.Version ?? 1 };
+        if (JsonSerializer.Serialize(activeConfig.CatchUp) != JsonSerializer.Serialize(baseConfig.CatchUp))
+            diff.CatchUp = activeConfig.CatchUp;
         DiffEntries(baseConfig?.Abilities, activeConfig?.Abilities, diff.Abilities);
         DiffEntries(baseConfig?.Items, activeConfig?.Items, diff.Items);
         DiffEntries(baseConfig?.Rewards, activeConfig?.Rewards, diff.Rewards);

@@ -1,0 +1,59 @@
+[gd_scene format=4]
+
+[ext_resource type="PackedScene" path="res://Scenes/Maps/ArenaTemplate.tscn" id="map_template"]
+[ext_resource type="Script" path="res://Scripts/Scenes/Game/GameManager.cs" id="1_awesl"]
+[ext_resource type="PackedScene" uid="uid://hpbx14ma8p0v" path="res://Scenes/PlayerCharacter.tscn" id="2_dr7ob"]
+[ext_resource type="Script" path="res://Scripts/Abilities/Runtime/Spawning/GlobalAbilitySpawner.cs" id="13_v4tnd"]
+
+[sub_resource type="WorldBoundaryShape2D" id="WorldBoundaryShape2D_i8eoc"]
+distance = -2149.73
+
+[sub_resource type="WorldBoundaryShape2D" id="WorldBoundaryShape2D_rnrb6"]
+
+[sub_resource type="WorldBoundaryShape2D" id="WorldBoundaryShape2D_mpfk8"]
+normal = Vector2(0, 1)
+
+[sub_resource type="WorldBoundaryShape2D" id="WorldBoundaryShape2D_aeqv0"]
+normal = Vector2(-1, 0)
+distance = -4127.0
+
+[node name="Game" type="Node2D" node_paths=PackedStringArray("AbilitySpawner", "_spawner", "_tileMapLayer")]
+script = ExtResource("1_awesl")
+_playerCharScene = ExtResource("2_dr7ob")
+AbilitySpawner = NodePath("GlobalAbilitySpawner")
+_spawner = NodePath("MultiplayerSpawner")
+_tileMapLayer = NodePath("MapContainer/GroundLayer")
+metadata/_edit_horizontal_guides_ = [3.0]
+metadata/_edit_vertical_guides_ = [2944.0]
+
+[node name="MapContainer" parent="." instance=ExtResource("map_template")]
+
+[node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="."]
+_spawnable_scenes = PackedStringArray("res://Scenes/PlayerCharacter.tscn")
+spawn_path = NodePath(".")
+
+[node name="GlobalAbilitySpawner" type="Node2D" parent="." node_paths=PackedStringArray("abilitySpawner", "GameManager")]
+script = ExtResource("13_v4tnd")
+abilitySpawner = NodePath("AbilitySpawner")
+GameManager = NodePath("..")
+
+[node name="AbilitySpawner" type="MultiplayerSpawner" parent="GlobalAbilitySpawner"]
+spawn_path = NodePath("../AbilitySpawns")
+
+[node name="AbilitySpawns" type="Node2D" parent="GlobalAbilitySpawner"]
+
+[node name="WorldBoundries" type="StaticBody2D" parent="."]
+
+[node name="Bottom" type="CollisionShape2D" parent="WorldBoundries"]
+position = Vector2(0, -4.73)
+shape = SubResource("WorldBoundaryShape2D_i8eoc")
+
+[node name="Left" type="CollisionShape2D" parent="WorldBoundries"]
+rotation = 1.5708
+shape = SubResource("WorldBoundaryShape2D_rnrb6")
+
+[node name="Top" type="CollisionShape2D" parent="WorldBoundries"]
+shape = SubResource("WorldBoundaryShape2D_mpfk8")
+
+[node name="Right" type="CollisionShape2D" parent="WorldBoundries"]
+shape = SubResource("WorldBoundaryShape2D_aeqv0")

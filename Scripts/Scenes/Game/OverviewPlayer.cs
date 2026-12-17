@@ -31,13 +31,8 @@ public partial class OverviewPlayer : Control
             child.QueueFree();
         }
 
-        foreach (var item in player.ItemManagerComponent.NetItems)
-        {
-            var tr = new TextureRect();
-            tr.Texture = item.Value.Icon;
-            tr.ExpandMode = TextureRect.ExpandModeEnum.FitWidth;
-            itemContainer.AddChild(tr);
-        }
+        foreach (var item in player.ItemManagerComponent.NetItems.Values)
+            itemContainer.AddChild(InventoryItemSlot.Create(item, player.ItemManagerComponent));
     }
 
     // Called when the node enters the scene tree for the first time.

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CardBase.Scripts.PlayerScripts;
+using CardBase.Scripts.Abilities.Buffs;
 using Godot;
 
 namespace CardBase.Scripts.Abilities;
@@ -17,73 +18,34 @@ public class ConsecratedSlash : Ability
 
     public override void InternalUse()
     {
-        Caller.TryGetComponent(out AimComponent aimComponent);
-        var angle = ConfigParam("angle", 45f);
-        var activationTime = ConfigParam("activationTime", 0.8f);
-        var radius = ConfigParam("radius", 60f);
-        var angleOffset = ConfigParam("angleOffset", 0f);
-
-        var stats = new AbilityVolumeStats()
+        var offset = ConfigParam("angleOffset", 0f);
+        for (var arc = 0; arc < 4; arc++)
         {
-            Angle = angle,
-            ActivationTime = activationTime,
-            Callbacks = new AbilityVolumeCallbacks { OnActivation = OnActivation },
-            Radius = radius,
-            AngleOffset = angleOffset,
-            Owner = Caller,
-            AbilityGUID = GUID,
-            CanAffectOwner = false,
-        };
-        ApplyVolumeConfig(stats, false);
-        GlobalAbilitySpawner.SpawnAbilityVolume(stats);
-
-        var stats1 = new AbilityVolumeStats()
-        {
-            Angle = angle,
-            ActivationTime = activationTime,
-            Callbacks = new AbilityVolumeCallbacks { OnActivation = OnActivation },
-            Radius = radius,
-            AngleOffset = angleOffset + 90,
-            Owner = Caller,
-            AbilityGUID = GUID,
-            CanAffectOwner = false,
-        };
-        ApplyVolumeConfig(stats1, false);
-        GlobalAbilitySpawner.SpawnAbilityVolume(stats1);
-
-        var stats2 = new AbilityVolumeStats()
-        {
-            Angle = angle,
-            ActivationTime = activationTime,
-            Callbacks = new AbilityVolumeCallbacks { OnActivation = OnActivation },
-            Radius = radius,
-            AngleOffset = angleOffset + 180,
-            Owner = Caller,
-            AbilityGUID = GUID,
-            CanAffectOwner = false,
-        };
-        ApplyVolumeConfig(stats2, false);
-        GlobalAbilitySpawner.SpawnAbilityVolume(stats2);
-
-        var stats3 = new AbilityVolumeStats()
-        {
-            Angle = angle,
-            ActivationTime = activationTime,
-            Callbacks = new AbilityVolumeCallbacks { OnActivation = OnActivation },
-            Radius = radius,
-            AngleOffset = angleOffset + 270,
-            Owner = Caller,
-            AbilityGUID = GUID,
-            CanAffectOwner = false,
-        };
-        ApplyVolumeConfig(stats3, false);
-        GlobalAbilitySpawner.SpawnAbilityVolume(stats3);
+            var stats = new AbilityVolumeStats
+            {
+                Angle = 45f,
+                ActivationTime = .8f,
+                Radius = 60f,
+                AngleOffset = offset + arc * 90f,
+                Owner = Caller,
+                AbilityGUID = GUID,
+                CanAffectOwner = false,
+                Callbacks = new AbilityVolumeCallbacks { OnActivation = OnActivation },
+            };
+            ApplyVolumeConfig(stats, applyAngleOffset: false);
+            if (UpdateCounter >= 1) stats.Angle = Mathf.Min(90f, stats.Angle + ConfigParam("extraArcDegrees", 20f));
+            SpawnMeleeStrike(stats);
+        }
     }
+
     private void OnActivation(List<IEntityComponent> arg1, AbilityVolume arg2)
     {
 
         foreach (var playerCharacter in arg1)
         {
+            var cast = arg2.CastEffects;
+            if (cast != null && playerCharacter is Node targetNode
+                && cast.Spend($"consecrated_{targetNode.GetInstanceId()}", 1, 1) == 0) continue;
             var damage = new Damage
             {
                 DamageNumber = (float)BaseDamage,
@@ -102,11 +64,22 @@ public class ConsecratedSlash : Ability
                 Source = Caller,
             };
             var hit = new Hit(arg2, ctx);
-            if (playerCharacter.TryGetComponent(out DamageAbleComponent dac))
-            {
-                dac.ReceiveHit(hit);
-            }
+            if (playerCharacter.TryGetComponent(out DamageAbleComponent dac) && dac.ReceiveHit(hit)
+                && UpdateCounter >= 2 && Caller is PlayerCharacter caster
+                && playerCharacter is ITeamAffiliation enemy && enemy.TeamId != caster.TeamId
+                && (cast == null || cast.Spend("blessed_guard", 1, 1) > 0))
+                GrantBlessedGuard();
         }
+    }
+
+    private void GrantBlessedGuard()
+    {
+        if (Caller is not PlayerCharacter player || !player.Match.TeamSystem.Teams.TryGetValue(player.TeamId, out var team))
+            return;
+        foreach (var ally in team.Players)
+            if (ally.IsTargetable && ally.GlobalPosition.DistanceTo(player.GlobalPosition) <= ConfigParam("guardRadius", 180f))
+                ally.BuffManagerComponent.ApplyBuff(new BlessedGuard(player, ally,
+                    ConfigParam("guardAbsorption", 10f), ConfigParam("guardDuration", 3f)));
     }
 
     protected override void ApplyUpdate1()

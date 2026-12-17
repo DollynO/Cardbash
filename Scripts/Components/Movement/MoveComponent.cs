@@ -28,7 +28,15 @@ public partial class MoveComponent : Node2D, IComponent
     public float MaxStunTime { get; private set; }
 
     private bool rooted;
-    private bool disableMove => Stun || hitstun || rooted;
+    private readonly HashSet<object> buffRoots = new();
+    private bool IsRooted => rooted || buffRoots.Count > 0;
+    private bool disableMove => Stun || hitstun || IsRooted;
+
+    internal void SetBuffRoot(object source, bool active)
+    {
+        if (active) buffRoots.Add(source);
+        else buffRoots.Remove(source);
+    }
 
     private Tween _impulsTween;
     private Vector2 _impulsVector;
@@ -103,7 +111,10 @@ public partial class MoveComponent : Node2D, IComponent
                 _repositionPosition = Vector2.Zero;
             }
 
-            ((PlayerCharacter)Parent).MoveAndSlide();
+            var character = (PlayerCharacter)Parent;
+            character.MoveAndSlide();
+            if (Multiplayer.IsServer() && character.Match.Phase == MatchPhase.Combat)
+                character.ItemManagerComponent.RecordTravel(character.GetPositionDelta().Length());
         }
         else
         {
@@ -123,7 +134,7 @@ public partial class MoveComponent : Node2D, IComponent
             StunTime,
             MaxStunTime,
             hitstun,
-            rooted,
+            IsRooted,
             IsMovementDisabled,
             _impulsVector,
             _forceVector,
@@ -177,6 +188,26 @@ public partial class MoveComponent : Node2D, IComponent
 
         return Parent is PlayerCharacter character
                && character.PlayerId == Multiplayer.GetUniqueId();
+    }
+
+    internal bool TryTeleport(Vector2 position)
+    {
+        if (!Multiplayer.IsServer() || repositionBlock || Parent is not PlayerCharacter player
+            || !player.Match.HasArenaFloor(position)) return false;
+        var body = player.GetNode<CollisionShape2D>("CollisionShape2D");
+        var transform = body.GlobalTransform;
+        transform.Origin += position - player.GlobalPosition;
+        using var query = new PhysicsShapeQueryParameters2D
+        {
+            Shape = body.Shape,
+            Transform = transform,
+            CollisionMask = CombatCollisionLayers.World | CombatCollisionLayers.Wall | CombatCollisionLayers.TargetableEntities,
+            Exclude = new() { player.GetRid() },
+        };
+        if (player.GetWorld2D().DirectSpaceState.IntersectShape(query, 1).Count != 0) return false;
+        _repositionPosition = Vector2.Zero;
+        player.GlobalPosition = position;
+        return true;
     }
 
     public async void RequestReposition(Vector2 globalPosition, float travelTime)

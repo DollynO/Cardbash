@@ -1,5 +1,5 @@
-﻿using System;
-using System.Diagnostics;
+using System;
+using System.Linq;
 using Godot;
 using Godot.Collections;
 using CollectionExtensions = System.Collections.Generic.CollectionExtensions;
@@ -39,6 +39,10 @@ public partial class Deck : Resource
     public Dictionary<Card, Counter> Cards = new();
     internal Dictionary<string, int> UnavailableCards { get; } = new();
 
+    public int Size => Cards.Values.Sum(counter => counter.Count);
+    internal bool ValidStart => Size >= 8 && UnavailableCards.Count == 0 &&
+        Cards.All(pair => pair.Value.Count > 0 && pair.Key is not RewardCard);
+
     public Dictionary ToDict()
     {
         var dict = new Dictionary();
@@ -75,6 +79,7 @@ public partial class Deck : Resource
             {
                 (int)CardType.Ability when catalog.AbilityCards.TryGetValue((string)key, out var ability) => ability,
                 (int)CardType.Item when catalog.ItemCards.TryGetValue((string)key, out var item) => item,
+                (int)CardType.RoundReward when catalog.RewardCards.TryGetValue((string)key, out var reward) && !reward.IsChaos => reward,
                 _ => null
             };
             if (card == null) return null;
@@ -100,13 +105,8 @@ public partial class Deck : Resource
 
     public bool RemoveCard(Card card)
     {
-        if (Cards.TryGetValue(card, out var card1) && card1.Count > 0)
-        {
-            card1.Count -= 1;
-            return false;
-        }
-
-        Cards.Remove(card);
+        if (!Cards.TryGetValue(card, out var counter)) return false;
+        if (--counter.Count == 0) Cards.Remove(card);
         return true;
     }
 

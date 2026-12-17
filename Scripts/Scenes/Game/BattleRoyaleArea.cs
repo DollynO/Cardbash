@@ -12,6 +12,15 @@ public partial class BattleRoyaleArea : Node2D, IEntityComponent
     private readonly RandomNumberGenerator _random = new();
 
     private GameManager _gameManager;
+    private ColorRect _hazardOverlay;
+    private ShaderMaterial _hazardMaterial;
+
+    [Export]
+    public int SecondsUntilShrink { get; private set; }
+
+    internal bool HasDamageZone => IsRunning && IsShrinking && TrueDamagePerSecond > 0f && CurrentRadius > 0f;
+    internal bool ShowsPreview => IsRunning && _gameManager.Settings.ShowArenaPreview
+        && FinalRadius > 0f && (!IsShrinking || CurrentRadius > FinalRadius);
     private double _roundElapsed;
     private double _damageElapsed;
     private bool _isRunning;
@@ -175,7 +184,19 @@ public partial class BattleRoyaleArea : Node2D, IEntityComponent
         ZIndex = 50;
         _random.Randomize();
         _gameManager = GetParent<GameManager>();
+        _hazardMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/ArenaHazard.gdshader") };
+        _hazardOverlay = new ColorRect
+        {
+            Name = "HazardOverlay",
+            Material = _hazardMaterial,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            ZAsRelative = false,
+            ZIndex = 1,
+            Visible = false,
+        };
+        AddChild(_hazardOverlay);
         ReplicationHelper.CreateSynchronizer(this,
+            new ReplicationProperties(new NodePath($":{nameof(SecondsUntilShrink)}"), SceneReplicationConfig.ReplicationMode.OnChange),
             new ReplicationProperties(new NodePath($":{nameof(IsRunning)}"), SceneReplicationConfig.ReplicationMode.OnChange),
             new ReplicationProperties(new NodePath($":{nameof(IsShrinking)}"), SceneReplicationConfig.ReplicationMode.OnChange),
             new ReplicationProperties(new NodePath($":{nameof(MapPosition)}"), SceneReplicationConfig.ReplicationMode.OnChange),
@@ -213,7 +234,8 @@ public partial class BattleRoyaleArea : Node2D, IEntityComponent
         ShrinkSpeed = Mathf.Max(1f, settings.BattleRoyaleShrinkSpeed);
         TrueDamagePerSecond = Mathf.Max(0f, settings.BattleRoyaleTrueDamagePerSecond);
         ShrinkDurationSeconds = Mathf.Max(0.1f, (InitialRadius - FinalRadius) / ShrinkSpeed);
-        IsShrinking = false;
+        SecondsUntilShrink = WholeSecondsRemaining(StartDelaySeconds);
+        IsShrinking = StartDelaySeconds <= 0f;
         IsRunning = true;
     }
 
@@ -226,50 +248,58 @@ public partial class BattleRoyaleArea : Node2D, IEntityComponent
 
         IsRunning = false;
         IsShrinking = false;
+        SecondsUntilShrink = 0;
+        _hazardOverlay.Hide();
         _roundElapsed = 0;
         _damageElapsed = 0;
     }
 
     public override void _Process(double delta)
     {
-        if (!Multiplayer.IsServer() || !IsRunning)
+        if (Multiplayer.IsServer() && IsRunning)
         {
-            return;
+            _roundElapsed += delta;
+            var remaining = StartDelaySeconds - _roundElapsed;
+            SecondsUntilShrink = WholeSecondsRemaining(remaining);
+            if (remaining <= 0)
+            {
+                if (!IsShrinking) IsShrinking = true;
+                var progress = Mathf.Clamp((float)(-remaining) / ShrinkDurationSeconds, 0f, 1f);
+                var center = InitialCenter.Lerp(TargetCenter, progress);
+                var radius = Mathf.Lerp(InitialRadius, FinalRadius, progress);
+                if (CurrentCenter != center) CurrentCenter = center;
+                if (CurrentRadius != radius) CurrentRadius = radius;
+                ApplyOutsideDamage(Math.Min(delta, -remaining));
+            }
         }
+        RefreshHazardOverlay();
+    }
 
-        _roundElapsed += delta;
-        if (_roundElapsed < StartDelaySeconds)
-        {
-            IsShrinking = false;
-            CurrentCenter = InitialCenter;
-            CurrentRadius = InitialRadius;
-            return;
-        }
+    private static int WholeSecondsRemaining(double remaining) =>
+        (int)Math.Clamp(Math.Ceiling(remaining), 0, int.MaxValue);
 
-        IsShrinking = true;
-        var shrinkElapsed = (float)(_roundElapsed - StartDelaySeconds);
-        var progress = Mathf.Clamp(shrinkElapsed / ShrinkDurationSeconds, 0f, 1f);
-        CurrentCenter = InitialCenter.Lerp(TargetCenter, progress);
-        CurrentRadius = Mathf.Lerp(InitialRadius, FinalRadius, progress);
-        ApplyOutsideDamage(delta);
+    private void RefreshHazardOverlay()
+    {
+        _hazardOverlay.Visible = HasDamageZone;
+        if (!HasDamageZone) return;
+        _hazardOverlay.Position = ToLocal(MapPosition);
+        _hazardOverlay.Size = MapSize;
+        _hazardMaterial.SetShaderParameter("safe_center", CurrentCenter);
+        _hazardMaterial.SetShaderParameter("safe_radius", CurrentRadius);
     }
 
     public override void _Draw()
     {
-        if (!IsRunning || CurrentRadius <= 0f)
+        if (!IsRunning) return;
+        if (HasDamageZone)
+            DrawCircleOutline(ToLocal(CurrentCenter), CurrentRadius, new Color("ff7754"), 5f);
+
+        if (ShowsPreview)
         {
-            return;
+            var color = new Color(1f, 0.76f, 0.36f, 0.78f);
+            DrawCircleOutline(ToLocal(TargetCenter), FinalRadius, color, 3f);
+            DrawCircle(ToLocal(TargetCenter), 6f, color);
         }
-
-        var mapRect = new Rect2(ToLocal(MapPosition), MapSize);
-        DrawRect(mapRect, new Color(1f, 0.08f, 0.05f, 0.2f), false, 3f);
-
-        var currentColor = IsShrinking
-            ? new Color(1f, 0.08f, 0.05f, 0.92f)
-            : new Color(1f, 0.65f, 0.05f, 0.75f);
-        DrawCircleOutline(ToLocal(CurrentCenter), CurrentRadius, currentColor, 5f);
-        DrawCircleOutline(ToLocal(TargetCenter), FinalRadius, new Color(1f, 0.08f, 0.05f, 0.45f), 2f);
-        DrawCircle(ToLocal(TargetCenter), 6f, new Color(1f, 0.08f, 0.05f, 0.85f));
     }
 
     public bool TryGetComponent<T>(out T component) where T : IComponent

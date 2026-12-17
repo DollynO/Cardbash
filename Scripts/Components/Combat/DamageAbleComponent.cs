@@ -27,10 +27,16 @@ public partial class DamageAbleComponent : Component
                 return false;
             }
         }
+        if (Aegis.TrySharedGuard(hit)) return false;
+
         // Measure health actually lost, including mitigation and the overkill cap.
         var context = hit.Context;
         context.Target.TryGetComponent(out HealthComponent health);
         var before = health?.CurrentHealth ?? 0;
+        if (health is { IsDead: false } && hit.Source is AbilityVolume { IsMeleeStrike: true }
+            && context.Source is PlayerCharacter striker && context.Target is ITeamAffiliation opponent
+            && opponent.TeamId != striker.TeamId)
+            striker.ItemManagerComponent.DischargeStormSpool(context);
         HitResolver.ApplyDamage(context);
         var damage = before - (health?.CurrentHealth ?? 0);
         if (damage > 0 && !string.IsNullOrEmpty(context.AbilityGuid)

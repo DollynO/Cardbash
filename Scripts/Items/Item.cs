@@ -79,6 +79,7 @@ public sealed class NetItem
 {
     public string DisplayName { get; init; }
     public string IconPath { get; init; }
+    internal string ItemId { get; init; } = "";
     internal string RewardCardId { get; init; } = "";
 
     public bool IsDisabled { get; set; }
@@ -96,6 +97,7 @@ public sealed class NetItem
     public NetItem(Item item)
         : this(item.DisplayName, item.IconPath, item.IsDisabled)
     {
+        ItemId = item.GUID;
         if (item is RewardItem reward) RewardCardId = reward.Card.EffectGUID;
     }
 
@@ -106,6 +108,7 @@ public sealed class NetItem
             { nameof(DisplayName), DisplayName },
             { nameof(IconPath), IconPath },
             { nameof(IsDisabled), IsDisabled },
+            { nameof(ItemId), ItemId },
             { nameof(RewardCardId), RewardCardId },
         };
     }
@@ -116,6 +119,7 @@ public sealed class NetItem
             (string)dict[nameof(IconPath)],
             (bool)dict[nameof(IsDisabled)])
         {
+            ItemId = dict.TryGetValue(nameof(ItemId), out var itemId) ? (string)itemId : "",
             RewardCardId = dict.TryGetValue(nameof(RewardCardId), out var rewardId) ? (string)rewardId : "",
         };
     }

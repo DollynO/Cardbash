@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Godot;
+using System.Linq;
 
 public partial class SceneManager : Node
 {
@@ -10,6 +11,8 @@ public partial class SceneManager : Node
     [Export] private PackedScene LobbyScene;
     [Export] private PackedScene GameScene;
 
+    [Export] private PackedScene WorldScene;
+
     private Node Menu;
     private Node DeckBuilder;
     private Node Lobby;
@@ -19,6 +22,16 @@ public partial class SceneManager : Node
     public override void _Ready()
     {
         Instance = this;
+        if (OS.HasFeature("dedicated_server") || OS.GetCmdlineUserArgs().Contains("--server"))
+        {
+            SetProcessInput(false);
+            if (!Network.StartDedicated())
+            {
+                GD.PushError(Network.Notice);
+                GetTree().Quit(1);
+            }
+            return;
+        }
         Menu = MenuScene.Instantiate();
         LoadMenuScene();
 #if TOOLS
@@ -45,10 +58,11 @@ public partial class SceneManager : Node
         UnloadLobby();
         UnloadGame();
 
-        if (Menu.GetParent() == null)
+        if (Menu != null && Menu.GetParent() == null)
         {
             AddChild(Menu);
         }
+        if (Menu != null && Network.Notice.Length > 0) ((MainScreen)Menu).ShowSessionNotice();
     }
 
     [Rpc(CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
@@ -64,8 +78,15 @@ public partial class SceneManager : Node
     {
         Remove(Menu);
 
-        Lobby ??= LobbyScene.Instantiate();
-        AddChild(Lobby);
+        UnloadGame();
+        if (Lobby == null)
+        {
+            Lobby = LobbyScene.Instantiate();
+            AddChild(Lobby);
+        }
+        ((Control)Lobby).Show();
+        Lobby.ProcessMode = ProcessModeEnum.Inherit;
+        Lobby.GetNode<CanvasLayer>("CanvasLayer").Visible = !Network.Dedicated;
     }
 
     public void LoadGameScene(GameModeSettings gameSettings)
@@ -73,18 +94,34 @@ public partial class SceneManager : Node
         Rpc(MethodName.OpenMatch, JsonSerializer.Serialize(gameSettings));
     }
 
+    internal NetworkManager Network => GetNode<NetworkManager>("NetworkManager");
+    internal void RefreshLobby() { if (Lobby is LobbyManager lobby && lobby.IsVisibleInTree()) lobby.RefreshSettings(); }
+    internal bool CanStart() => Lobby is LobbyManager lobby && lobby.CanStart();
+    internal void ClearSessionScenes() { UnloadGame(); UnloadLobby(); }
+
+    public void OpenMapBuilder()
+    {
+        Remove(Menu);
+        var editor = new ArenaEditor();
+        editor.Closed += () => { Remove(editor); editor.QueueFree(); AddChild(Menu); };
+        AddChild(editor);
+    }
+
     public void LeaveGame()
     {
-        UnloadGame();
-        AddChild(Menu);
+        LoadMenuScene();
     }
 
     [Rpc(CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void OpenMatch(string settings)
     {
-        UnloadLobby();
+        var arena = (Lobby as LobbyManager)?.SelectedMap;
+        ((Control)Lobby).Hide();
+        Lobby.GetNode<CanvasLayer>("CanvasLayer").Hide();
+        Lobby.ProcessMode = ProcessModeEnum.Disabled;
 
-        var match = GameScene.Instantiate<GameManager>();
+        var match = (Network.Dedicated ? WorldScene : GameScene).Instantiate<GameManager>();
+        match.CustomArena = arena;
         match.Settings = JsonSerializer.Deserialize<GameModeSettings>(settings);
         Game = match;
         AddChild(match);

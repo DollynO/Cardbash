@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" uid="uid://7dp11nbgmeoo" path="res://Prefabs/Buttons/green_button_big.tscn" id="12_vbn57"]
 [ext_resource type="PackedScene" uid="uid://oj676k2vorbg" path="res://Prefabs/Buttons/red_button_big.tscn" id="13_crb0r"]
 
-[node name="MainScreen" type="Control" node_paths=PackedStringArray("_mpScreen", "_username", "_ip_address", "_port", "_localIpAddress", "_keybindingScreen", "_keybindingButtons", "_keybindingMessage")]
+[node name="MainScreen" type="Control" node_paths=PackedStringArray("_mpScreen", "_username", "_ip_address", "_port", "_keybindingScreen", "_keybindingButtons", "_keybindingMessage")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -16,7 +16,6 @@ _mpScreen = NodePath("Panel")
 _username = NodePath("Panel/VBoxContainer/GridContainer/UsernameEdit")
 _ip_address = NodePath("Panel/VBoxContainer/GridContainer/IpEdit")
 _port = NodePath("Panel/VBoxContainer/GridContainer/PortEdit")
-_localIpAddress = NodePath("Panel/VBoxContainer/GridContainer/LocalIpValue")
 _keybindingScreen = NodePath("KeybindingsPanel")
 _keybindingButtons = [NodePath("KeybindingsPanel/VBoxContainer/GridContainer/Ability1Key"), NodePath("KeybindingsPanel/VBoxContainer/GridContainer/Ability2Key"), NodePath("KeybindingsPanel/VBoxContainer/GridContainer/Ability3Key"), NodePath("KeybindingsPanel/VBoxContainer/GridContainer/Ability4Key")]
 _keybindingMessage = NodePath("KeybindingsPanel/VBoxContainer/Message")
@@ -40,6 +39,11 @@ theme_override_constants/separation = 20
 layout_mode = 2
 size_flags_horizontal = 4
 Text = "Deck Builder"
+
+[node name="MapBuilder" parent="VBoxContainer" instance=ExtResource("12_vbn57")]
+layout_mode = 2
+size_flags_horizontal = 4
+Text = "Map Builder"
 
 [node name="Multiplayer" parent="VBoxContainer" instance=ExtResource("12_vbn57")]
 layout_mode = 2
@@ -73,10 +77,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -292.5
-offset_top = -170.0
-offset_right = 292.5
-offset_bottom = 170.0
+offset_left = -460.0
+offset_top = -235.0
+offset_right = 460.0
+offset_bottom = 235.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 25
@@ -85,7 +89,7 @@ theme_override_constants/separation = 25
 z_index = 2
 layout_mode = 2
 theme_override_constants/h_separation = 25
-theme_override_constants/v_separation = 20
+theme_override_constants/v_separation = 7
 columns = 2
 
 [node name="Username" type="Label" parent="Panel/VBoxContainer/GridContainer"]
@@ -100,13 +104,12 @@ placeholder_text = "Username"
 
 [node name="Ip" type="Label" parent="Panel/VBoxContainer/GridContainer"]
 layout_mode = 2
-text = "Ip Address
-"
+text = "Server address"
 horizontal_alignment = 2
 
 [node name="IpEdit" type="LineEdit" parent="Panel/VBoxContainer/GridContainer"]
 layout_mode = 2
-text = "localhost"
+text = "127.0.0.1"
 placeholder_text = "IP Address"
 
 [node name="Port" type="Label" parent="Panel/VBoxContainer/GridContainer"]
@@ -116,28 +119,17 @@ horizontal_alignment = 2
 
 [node name="PortEdit" type="LineEdit" parent="Panel/VBoxContainer/GridContainer"]
 layout_mode = 2
-placeholder_text = "8080"
-
-[node name="LocalIp" type="Label" parent="Panel/VBoxContainer/GridContainer"]
-layout_mode = 2
-text = "Your IP"
-horizontal_alignment = 2
-
-[node name="LocalIpValue" type="Label" parent="Panel/VBoxContainer/GridContainer"]
-layout_mode = 2
-size_flags_horizontal = 3
-text = "Not available"
-autowrap_mode = 3
+placeholder_text = "7777"
 
 [node name="Host" parent="Panel/VBoxContainer/GridContainer" instance=ExtResource("12_vbn57")]
 layout_mode = 2
 size_flags_horizontal = 4
-Text = "Host"
+Text = "Host Local Game"
 
 [node name="Join" parent="Panel/VBoxContainer/GridContainer" instance=ExtResource("12_vbn57")]
 layout_mode = 2
 size_flags_horizontal = 4
-Text = "Join"
+Text = "Join Local Game"
 
 [node name="CancelMP" parent="Panel/VBoxContainer" instance=ExtResource("13_crb0r")]
 layout_mode = 2

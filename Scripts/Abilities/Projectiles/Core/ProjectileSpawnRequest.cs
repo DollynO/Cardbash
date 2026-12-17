@@ -105,6 +105,7 @@ public class ProjectileSpawnRequest
 
 public class ProjectileRuntime
 {
+    internal bool PierceEntities { get; set; }
     public Action<IEntityComponent, Projectile> OnHit;
     public List<IProjectileBehavior> Behaviors = new();
 

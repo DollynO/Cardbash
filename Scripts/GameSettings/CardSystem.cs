@@ -57,6 +57,7 @@ public partial class CardSystem : Node
         foreach (var player in gameManager.GetPlayers())
         {
             var hand = DrawCardsPlayer(amount, player);
+            SpendMaxedDraws(player, hand);
             if (hand.Count > 0) serverHandCards.Add((int)player.PlayerId, hand);
             UpdateCardsServer((int)player.PlayerId, hand);
             SyncDeckExhaustion(player);
@@ -103,7 +104,7 @@ public partial class CardSystem : Node
         var rng = new Random();
         var cards = new List<Card>();
         foreach (var deckCard in player.Deck.Cards.Where(c =>
-                     IsEligible(player, c.Key) && GetServerExhaustionCount(playerId, c.Key.EffectGUID) == 0
+                     (IsEligible(player, c.Key) || IsMaxed(player, c.Key)) && GetServerExhaustionCount(playerId, c.Key.EffectGUID) == 0
                      && (excludedCardGuids == null || !excludedCardGuids.Contains(c.Key.EffectGUID))))
         {
             var weight = deckCard.Value.Count + player.ItemManagerComponent.GetRewardDrawWeight(deckCard.Key.EffectGUID);
@@ -183,8 +184,10 @@ public partial class CardSystem : Node
 
         RpcId(playerId, MethodName.SyncFreeReroll, false);
         lockedCards.Remove(player);
-        serverHandCards[playerId] = rerolledHand;
-        UpdateCardsServer(playerId, serverHandCards[playerId]);
+        SpendMaxedDraws(player, rerolledHand);
+        if (rerolledHand.Count == 0) serverHandCards.Remove(playerId);
+        else serverHandCards[playerId] = rerolledHand;
+        UpdateCardsServer(playerId, rerolledHand);
     }
 
     private Dictionary<string, int> GetServerExhaustionCounts(int playerId)
@@ -303,13 +306,49 @@ public partial class CardSystem : Node
 
     private PlayerCharacter DraftPlayer(int id, int draft)
     {
-        return Multiplayer.IsServer() && draft == draftNumber && serverHandCards.ContainsKey(id)
+        return SceneManager.Instance.Network.Permit(id, "draft", 20) && gameManager.Phase == MatchPhase.Draft && draft == draftNumber && serverHandCards.ContainsKey(id)
             ? gameManager.GetPlayerCharacter(id) : null;
     }
 
     private static bool IsEligible(PlayerCharacter player, Card card)
     {
         return card.CardType != CardType.Ability || player.AbilityComponent.CanReceiveAbility(card.EffectGUID);
+    }
+
+    private static bool IsMaxed(PlayerCharacter player, Card card) => card is AbilityCard &&
+        player.AbilityComponent.Abilities.Values.Any(a => a.GUID == card.EffectGUID && !a.CanUpgrade);
+
+    private void SpendMaxedDraws(PlayerCharacter player, List<CardState> hand)
+    {
+        foreach (var draw in hand.ToArray())
+        {
+            var card = player.Deck.Cards.Keys.First(c => c.EffectGUID == draw.guid);
+            if (!IsMaxed(player, card)) continue;
+            ChangeCopy(player, card, false);
+            hand.Remove(draw);
+        }
+    }
+
+    internal void ChangeCopy(PlayerCharacter player, Card card, bool add)
+    {
+        if (add) player.Deck.AddCard(card);
+        else if (!player.Deck.RemoveCard(card)) return;
+        var count = player.Deck.Cards.TryGetValue(card, out var copies) ? copies.Count : 0;
+        if (count == 0)
+        {
+            SetServerExhaustionCount((int)player.PlayerId, card.EffectGUID, 0);
+            if (lockedCards.GetValueOrDefault(player) == card.EffectGUID) lockedCards.Remove(player);
+        }
+        Rpc(MethodName.SyncCopyCount, player.PlayerId, (int)card.CardType, card.EffectGUID, count);
+    }
+
+    [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void SyncCopyCount(long id, int type, string guid, int count)
+    {
+        var deck = gameManager.GetPlayerCharacter(id).Deck;
+        var card = GlobalCardManager.Instance.GetCard(guid, (CardType)type);
+        if (count == 0) deck.Cards.Remove(card);
+        else deck.Cards[card] = new Counter(count);
     }
 
     public void SubmitPick(string guid)
@@ -371,7 +410,7 @@ public partial class CardSystem : Node
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void PickFailed(string cardName)
     {
-        gameManager.Hud.ShowDraftFailure(cardName);
+        gameManager.Hud?.ShowDraftFailure(cardName);
     }
 
     public void RemovePlayer(PlayerCharacter player)

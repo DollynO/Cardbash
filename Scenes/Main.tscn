@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3 uid="uid://bnji2lxin2fao"]
+[gd_scene format=3 uid="uid://bnji2lxin2fao"]
 
 [ext_resource type="Script" path="res://Scripts/Scenes/MainMenu/SceneManager.cs" id="1_bu0ox"]
 [ext_resource type="PackedScene" uid="uid://ccfyc0ji023uj" path="res://Scenes/MainScreen.tscn" id="2_hhhgs"]
@@ -8,12 +8,15 @@
 [ext_resource type="Script" path="res://Scripts/Scenes/Lobby/NetworkManager.cs" id="5_jea26"]
 [ext_resource type="PackedScene" uid="uid://dka24bmvrxth4" path="res://Scenes/Player.tscn" id="7_1qjbx"]
 
+[ext_resource type="PackedScene" path="res://Scenes/MatchWorld.tscn" id="match_world"]
+
 [node name="Main" type="Node"]
 script = ExtResource("1_bu0ox")
 MenuScene = ExtResource("2_hhhgs")
 DeckBuilderScene = ExtResource("3_3b14q")
 LobbyScene = ExtResource("4_o56g4")
 GameScene = ExtResource("5_bvwy4")
+WorldScene = ExtResource("match_world")
 
 [node name="NetworkManager" type="Node" parent="."]
 script = ExtResource("5_jea26")

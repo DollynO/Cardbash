@@ -52,8 +52,12 @@ def aim(match, peer, point, actions=(), frames=3):
 
 def cast(match, peer, ability, point, frames=3):
     identifier = match.command(peer, "state")["peer_id"]
-    slot = wait_for(lambda: next((a["slot"] for a in match.player(peer, identifier)["abilities"]
-                                 if a["guid"] == ability and a["stacks"] > 0), None))
+    try:
+        slot = wait_for(lambda: next((a["slot"] for a in match.player(peer, identifier)["abilities"]
+                                     if a["guid"] == ability and a["stacks"] > 0), None))
+    except AssertionError as error:
+        state = match.command(peer, "state")
+        raise AssertionError((ability, state["phase"], state["players"])) from error
     # A ready charge can coexist with the shared delay following a different cast.
     match.command(peer, "wait", {"frames": 26})
     aim(match, peer, point, [f"Ability{slot}"], frames)
@@ -136,7 +140,7 @@ def check_darkness(match):
 
 
 def check_poison_and_shock(match):
-    client_id = draft(match, (POISON_JAB, CHARGING_BEAM, POISON_JAB))
+    client_id = draft(match, (POISON_JAB, CHARGING_BEAM, POISON_JAB, CHARGING_BEAM))
     attacker = match.host
     point = {"x": 2150, "y": 1000}
     cast(match, attacker, POISON_JAB, point)
@@ -149,9 +153,9 @@ def check_poison_and_shock(match):
         wait_for(lambda: any(node["text"] == "+25%" and "buffRow" in node["path"]
                              for node in match.command(peer, "tree", {"depth": 9})))
 
-    cast(match, attacker, CHARGING_BEAM, point, frames=125)
+    cast(match, attacker, CHARGING_BEAM, point, frames=100)
     expect_cue(match, attacker, "ShockBurst", 2)
-    expect_hint(match, attacker, "Charging Beam · ×")
+    expect_hint(match, attacker, "Charging Beam · ×5 damage")
     finish(match)
     print("PASS: Toxic Wound requires existing Poison and Charging Beam confirms a burst on its aim axis", flush=True)
 
@@ -190,9 +194,10 @@ def main():
         config.write_text(json.dumps({"abilities": {
             ICE_ARROW: {"baseDamage": 1, "baseAilmentChance": 1, "cooldown": 0.1, "params": {"bounceCount": 0}},
             SHATTER: {"baseAilmentChance": 0, "cooldown": 0.1, "params": {"frostBonusPerStack": 0.15}},
+            AGONY: {"cooldown": 0.1},
             PLAGUEBURST: {"cooldown": 0.1},
             POISON_JAB: {"baseDamage": 1, "baseAilmentChance": 1, "cooldown": 0.1},
-            CHARGING_BEAM: {"cooldown": 0.1, "params": {"shockAoeStackInterval": 2, "shockAoeActivationTime": 0.05}},
+            CHARGING_BEAM: {"cooldown": 0.1, "params": {"damageTickInterval": 0.15, "shockAoeActivationTime": 0.05}},
             ICE_STORM: {"baseDamage": 1, "cooldown": 0.1, "params": {"freezeStacks": 1, "ailmentChance": 0}},
             ORBITING_ICE_SHARD: {"baseDamage": 1, "baseAilmentChance": 0, "cooldown": 0.1,
                                  "params": {"freezeStacks": 1, "ringRadius": 40}},

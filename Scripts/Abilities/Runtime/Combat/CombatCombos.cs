@@ -57,7 +57,7 @@ internal static class CombatCombos
     internal static readonly ComboBuff AgonyStacks = new(AgonyDebuff.BuffId);
     internal static readonly ComboBuff CorruptionStacks = new(CorruptionDebuff.BuffId);
     private static readonly ComboBuff DarknessStacks = new(Type: DamageType.Darkness);
-    private static readonly ComboBuff ShockStacks = new(ShockDebuff.BuffId);
+    internal static readonly ComboBuff ShockStacks = new(ShockDebuff.BuffId);
     private static readonly ComboBuff PoisonStacks = new(PoisonDebuff.BuffId);
 
     // Register the read-only rule here so the HUD and the host use the same eligibility and tuning.
@@ -104,14 +104,16 @@ internal static class CombatCombos
             cast.SetMeta(key, true);
         }
 
-        player.Match.Hud.ShowComboConfirmation(player.PlayerId, cue);
+        player.Match.ShowComboConfirmation(player.PlayerId, cue);
     }
 
     private static ComboResult Shatter(ComboTarget target)
     {
         var stacks = target.Count(FrostStacks);
         var bonus = stacks * target.Param("frostBonusPerStack", 0.1f);
-        return stacks > 0 ? new($"Shatter · +{bonus * 100f:0.#}% Ice damage", 1f + bonus) : default;
+        var root = target.Tier >= 2 && stacks >= Mathf.RoundToInt(target.Param("deepFreezeStacks", 4f))
+            ? " · Root ready" : "";
+        return stacks > 0 ? new($"Shatter · +{bonus * 100f:0.#}% Ice damage{root}", 1f + bonus) : default;
     }
 
     private static ComboResult Plagueburst(ComboTarget target)
@@ -148,12 +150,22 @@ internal static class CombatCombos
             ? new("Freeze · Stun ready") : default;
     }
 
+    internal static int BeamShockCap(int tier, GameplayConfigEntry config)
+    {
+        var normal = Math.Max(1, Mathf.RoundToInt(config?.GetParam("shockStackCap", 5f) ?? 5f));
+        var upgraded = Mathf.RoundToInt(config?.GetParam("shockStackCapTier3", 100f) ?? 100f);
+        return tier >= 2 ? Math.Max(normal, upgraded) : normal;
+    }
+
     private static ComboResult ShockBeam(ComboTarget target)
     {
-        var count = Math.Max(1, target.Count(ShockStacks));
+        var count = Math.Clamp(target.Count(ShockStacks), 1, BeamShockCap(target.Tier, target.Config));
+        var normalCap = BeamShockCap(0, target.Config);
+        var extraPerStack = Math.Max(0, target.Param("damagePerStackAboveCap", .1f));
+        var multiplier = Math.Min(normalCap, count) + Math.Max(0, count - normalCap) * extraPerStack;
         var interval = Math.Max(1, Mathf.RoundToInt(target.Param("shockAoeStackInterval", 5f)));
-        return new(count > 1 ? $"Charging Beam · ×{count} damage" : null,
-            count, TriggersBurst: count % interval == 0);
+        return new(multiplier > 1 ? $"Charging Beam · ×{multiplier:0.##} damage" : null,
+            multiplier, TriggersBurst: target.Tier >= 1 && count % interval == 0);
     }
 
     private static ComboResult ToxicWound(ComboTarget target)

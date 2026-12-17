@@ -4,3 +4,7 @@
 .idea/
 .venv-playtest/
 __pycache__/
+
+tools/session-tests/bin/
+tools/session-tests/obj/
+players.json

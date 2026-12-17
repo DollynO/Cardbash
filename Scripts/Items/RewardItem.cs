@@ -15,6 +15,10 @@ internal partial class RewardItem : Item
     private ExplodeOnHitModifier explosion;
     private string targetGuid;
     private StatModifier statModifier;
+    internal static CatchupBalance Balance => GameplayConfigManager.ActiveConfig.CatchUp;
+    internal float DamageBonus => Balance.Damage(Card.Effect == RewardEffect.DamageAndSpeed ? .5f : 1);
+    internal float SpeedBonus => Balance.Speed(Card.Effect == RewardEffect.DamageAndSpeed ? .5f : 1);
+    internal float StationaryRate => Card.Effect == RewardEffect.StationaryHealing && !IsDisabled ? Balance.StationaryRate : 0;
     internal RewardCard Card { get; }
 
     internal RewardItem(RewardCard card, GameplayConfigEntry config) : base(card.EffectGUID)
@@ -30,13 +34,16 @@ internal partial class RewardItem : Item
         DisplayName = $"{DisplayName} · {name}";
     }
 
+    internal int DrawWeight => Mathf.RoundToInt(Math.Clamp(config.GetParam("drawWeight", 2), 0, 100));
+    internal double GetRechargeFactor() => 1 - Math.Clamp(config.GetParam("rechargeReduction", .1f), 0, .95f);
+
     internal int GetDrawWeight(string guid) =>
         Card.Effect == RewardEffect.DrawWeight && targetGuid == guid && !IsDisabled
-            ? Mathf.RoundToInt(Math.Clamp(config.GetParam("drawWeight", 2), 0, 100)) : 0;
+            ? DrawWeight : 0;
 
     internal double GetRechargeMultiplier(string guid) =>
         Card.Effect == RewardEffect.Recharge && targetGuid == guid && !IsDisabled
-            ? 1 - Math.Clamp(config.GetParam("rechargeReduction", .1f), 0, .95f) : 1;
+            ? GetRechargeFactor() : 1;
 
     internal override StatModifier PickModifier => Card.Effect switch
     {
@@ -52,6 +59,15 @@ internal partial class RewardItem : Item
         if (PickModifier is { } modifier)
         {
             ApplyStatItemModifier(target, modifier);
+        }
+        else if (Card.Effect is RewardEffect.Damage or RewardEffect.Speed or RewardEffect.DamageAndSpeed &&
+                 target.TryGetComponent(out StatblockComponent stats))
+        {
+            if (Card.Effect != RewardEffect.Speed)
+                stats.AddModifiers(StatblockComponent.DamageBonusStats.Values.Select(stat =>
+                    new StatModifier(InstanceGuid, stat, StatOp.FlatAdd, DamageBonus)));
+            if (Card.Effect != RewardEffect.Damage)
+                stats.AddModifiers(new StatModifier(InstanceGuid, StatType.MovementSpeed, StatOp.PercentAdd, SpeedBonus));
         }
         else if (Card.IsArenaRule && target.TryGetComponent(out StatblockComponent arenaStats))
         {
@@ -70,12 +86,16 @@ internal partial class RewardItem : Item
             }));
         }
         RefreshRecharge(target);
+        if (Card.Effect is RewardEffect.Lifesteal or RewardEffect.StationaryHealing &&
+            target.TryGetComponent(out ItemManagerComponent inventory)) inventory.RefreshHealingItems();
     }
 
     public override void RemoveItem(IEntityComponent target)
     {
-        if (Card.IsArenaRule || statModifier != null) RemoveStatItemModifier(target, statModifier);
+        if (Card.IsArenaRule || statModifier != null || Card.Effect is RewardEffect.Damage or RewardEffect.Speed or RewardEffect.DamageAndSpeed) RemoveStatItemModifier(target, statModifier);
         RefreshRecharge(target);
+        if (Card.Effect is RewardEffect.Lifesteal or RewardEffect.StationaryHealing &&
+            target.TryGetComponent(out ItemManagerComponent inventory)) inventory.RefreshHealingItems();
         explosion?.CancelActiveAoes();
     }
 
@@ -89,15 +109,7 @@ internal partial class RewardItem : Item
     internal void OnAbilityHit(PlayerCharacter attacker, AbilityCastEffects cast, HitContext hit, float damage)
     {
         if (IsDisabled) return;
-        if (Card.Effect == RewardEffect.Lifesteal && hit.Target is PlayerCharacter)
-        {
-            var health = attacker.HealthComponent;
-            var requested = Math.Min(health.MaxHealth - health.CurrentHealth,
-                damage * Math.Clamp(config.GetParam("lifesteal", .05f), 0, 1));
-            var heal = cast.Spend(InstanceGuid, requested, Math.Max(0, config.GetParam("healCap", 3)));
-            if (heal > 0) health.ApplyHeal(heal);
-        }
-        else if (Card.Effect is RewardEffect.Explosion or RewardEffect.Wildfire && cast.Spend(InstanceGuid, 1, 1) > 0)
+        if (Card.Effect is RewardEffect.Explosion or RewardEffect.Wildfire && cast.Spend(InstanceGuid, 1, 1) > 0)
         {
             var wildfire = Card.Effect == RewardEffect.Wildfire;
             explosion ??= new ExplodeOnHitModifier(attacker, attacker.Match.AbilitySpawner)

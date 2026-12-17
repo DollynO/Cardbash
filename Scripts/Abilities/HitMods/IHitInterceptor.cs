@@ -11,6 +11,7 @@ public readonly struct Hit
     {
         this.Source = source;
         this.Context = context;
+        context.CastEffects = (source as AbilityVolume)?.CastEffects;
     }
 }
 

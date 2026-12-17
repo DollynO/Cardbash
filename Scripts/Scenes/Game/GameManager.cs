@@ -30,6 +30,7 @@ public partial class GameManager : Node2D
     [Export] private MultiplayerSpawner _spawner;
     [Export] public Hud Hud;
     [Export] private TileMapLayer _tileMapLayer;
+    internal ArenaMap CustomArena { get; set; }
     private GameFlowController _flowController;
     private BattleRoyaleArea _battleRoyaleArea;
 
@@ -66,6 +67,17 @@ public partial class GameManager : Node2D
     // Called when the node enters the scene tree for the first time.
     public override void _Ready()
     {
+        if (CustomArena != null)
+        {
+            var container = _tileMapLayer.GetParent<Node2D>();
+            foreach (var child in container.GetChildren()) { container.RemoveChild(child); child.QueueFree(); }
+            for (int i = 0; i < CustomArena.Layers.Count; i++)
+            {
+                var layer = ArenaTiles.Build(container, CustomArena, i);
+                if (i == 0) _tileMapLayer = layer;
+            }
+            ArenaTiles.Bounds(container, CustomArena);
+        }
         _network = GetNode<NetworkManager>(NetworkManager.GetNetworkManagerPath());
 
         _flowController = new GameFlowController(this, new LastTeamStandingMode());
@@ -73,16 +85,16 @@ public partial class GameManager : Node2D
         AddChild(_flowController);
 
         _network.PlayerLeft += OnPlayerLeft;
-        _network.OnServerDisconnected += SceneManager.Instance.LoadMenuScene;
         SetPhysicsProcess(Multiplayer.IsServer());
-        RpcId(1, MethodName.SceneLoaded);
+        SetProcess(!_network.Dedicated);
+        if (_network.Role == SessionRole.ListenServer) _loadedPeers.Add(1);
+        else if (!_network.Dedicated) _network.ReportLoaded(false);
     }
 
     public override void _ExitTree()
     {
         if (_network == null) return;
         _network.PlayerLeft -= OnPlayerLeft;
-        _network.OnServerDisconnected -= SceneManager.Instance.LoadMenuScene;
     }
 
     public void NotifyPlayerDeath(PlayerCharacter victim, PlayerCharacter killer, string damagePreview = "")
@@ -96,12 +108,23 @@ public partial class GameManager : Node2D
         }
 
         EmitSignal(SignalName.OnPlayerKilled, victim, killer);
-        Hud.ShowKillFeedEntry(GetPlayerDisplayName(killer), GetPlayerDisplayName(victim));
-        Hud.ShowDamageHistoryForPlayer(victim.PlayerId, damagePreview);
+        Rpc(MethodName.KillFeed, GetPlayerDisplayName(killer), GetPlayerDisplayName(victim));
+        if (!string.IsNullOrWhiteSpace(damagePreview)) RpcId(victim.PlayerId, MethodName.DamageHistory, damagePreview);
         victim.Cleanup();
         _flowController.RequestRoundCheck();
 
     }
+
+    [Rpc(CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void KillFeed(string killer, string victim) => Hud?.ShowKillFeedEntry(killer, victim);
+
+    [Rpc(CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void DamageHistory(string preview) => Hud?.ShowLocalDamageHistory(preview);
+
+    internal void ShowComboConfirmation(long player, ComboCue cue) => RpcId(player, MethodName.ComboConfirmation, (int)cue);
+
+    [Rpc(CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ComboConfirmation(int cue) => Hud?.PlayComboConfirmation(cue);
 
     private static string GetPlayerDisplayName(PlayerCharacter player)
     {
@@ -118,6 +141,9 @@ public partial class GameManager : Node2D
         };
     }
 
+    internal bool HasArenaFloor(Vector2 point) =>
+        _tileMapLayer.GetCellSourceId(_tileMapLayer.LocalToMap(_tileMapLayer.ToLocal(point))) >= 0;
+
     public Rect2 GetMapBoundry()
     {
         var rect = _tileMapLayer.GetUsedRect();
@@ -126,6 +152,8 @@ public partial class GameManager : Node2D
         var topLeft = _tileMapLayer.MapToLocal(rect.Position) - (Vector2)tileSize * 0.5f;
         return _tileMapLayer.GlobalTransform * new Rect2(topLeft, rect.Size * tileSize);
     }
+
+    internal BattleRoyaleArea Arena => _battleRoyaleArea;
 
     public void StartBattleRoyaleArea()
     {
@@ -154,32 +182,22 @@ public partial class GameManager : Node2D
         Hud.UpdatePlayerHud(player?.GetCameraTarget() ?? player);
     }
 
-    [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void SceneLoaded()
+    internal void RecordReady(long peer, bool avatars)
     {
-        var peer = Multiplayer.GetRemoteSenderId();
-        if (!Multiplayer.IsServer() || !_network.CurrentPlayers.ContainsKey(peer)) return;
-        _loadedPeers.Add(peer);
-    }
-
-    [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void ClientReady()
-    {
-        var peer = Multiplayer.GetRemoteSenderId();
-        if (!Multiplayer.IsServer() || !_spawned || !_network.CurrentPlayers.ContainsKey(peer)) return;
-        _readyPeers.Add(peer);
-        TryStartMatch();
+        if (!avatars) _loadedPeers.Add(peer);
+        else if (_spawned && _readyPeers.Add(peer)) TryStartMatch();
     }
 
     public override void _PhysicsProcess(double delta)
     {
-        if (!_network.CurrentPlayers.Keys.All(_loadedPeers.Contains)) return;
+        if (_network.CurrentPlayers.Count == 0 || !_network.CurrentPlayers.Keys.All(_loadedPeers.Contains)) return;
         SetPhysicsProcess(false);
-        _spawnPositions = FindSpawnPositions(_network.CurrentPlayers.Count);
+        _spawnPositions = CustomArena == null ? FindSpawnPositions(_network.CurrentPlayers.Count)
+            : ArenaTiles.Spawns(CustomArena, _network.CurrentPlayers.Count);
         if (_spawnPositions.Length < _network.CurrentPlayers.Count)
         {
             GD.PushError("The arena has too few unobstructed spawn positions for this match.");
-            LeaveGame(Multiplayer.GetUniqueId());
+            _network.ReturnToLobby();
             return;
         }
 
@@ -190,23 +208,31 @@ public partial class GameManager : Node2D
 
     private void TryStartMatch()
     {
-        if (!_spawned || _playersInitialized || !_network.CurrentPlayers.Keys.All(_readyPeers.Contains)) return;
+        if (_network.CurrentPlayers.Count == 0 || !_spawned || _playersInitialized || !_network.CurrentPlayers.Keys.All(_readyPeers.Contains)) return;
         _playersInitialized = true;
         foreach (var player in _currentCharacters.Values) player.InitializeServerStats();
+        _network.Running();
         _flowController.Start();
     }
 
     private void ReportReady()
     {
-        if (_localReady || !IsInsideTree() || Multiplayer.MultiplayerPeer == null) return;
+        if (_network == null || _network.Dedicated || _localReady || !IsInsideTree() || Multiplayer.MultiplayerPeer == null) return;
         if (!_network.CurrentPlayers.Keys.All(_currentCharacters.ContainsKey)) return;
         _localReady = true;
-        RpcId(1, MethodName.ClientReady);
+        if (_network.Role == SessionRole.ListenServer)
+        {
+            _readyPeers.Add(1);
+            TryStartMatch();
+        }
+        else _network.ReportLoaded(true);
     }
 
     private void OnPlayerLeft(long id)
     {
         if (_leaving) return;
+        _loadedPeers.Remove(id);
+        _readyPeers.Remove(id);
         if (_currentCharacters.Remove(id, out var player))
         {
             TeamSystem.Remove(player);
@@ -263,8 +289,19 @@ public partial class GameManager : Node2D
         var spawnParent = _spawner.GetNode(_spawner.SpawnPath) as Node2D;
         node.Position = spawnParent?.ToLocal(spawnPosition) ?? spawnPosition;
         node.Deck = deck;
+        node.StartingCardIds.UnionWith(deck.Cards.Keys.Select(card => card.EffectGUID));
         _currentCharacters.Add(node.PlayerId, node);
         TeamSystem.Add(node);
+        if (!_network.Authority)
+        {
+            // Despawns can precede the lobby snapshot or disconnect signal under loss.
+            var local = node.PlayerId == Multiplayer.GetUniqueId();
+            node.TreeExiting += () =>
+            {
+                if (_currentCharacters.Remove(node.PlayerId)) TeamSystem.Remove(node);
+                if (local) ProcessMode = ProcessModeEnum.Disabled;
+            };
+        }
         node.Ready += () => Callable.From(ReportReady).CallDeferred();
         return node;
     }
@@ -284,8 +321,7 @@ public partial class GameManager : Node2D
         bool IsClear(Vector2 point)
         {
             if (!bounds.HasPoint(point)) return false;
-            var cell = _tileMapLayer.LocalToMap(_tileMapLayer.ToLocal(point));
-            if (_tileMapLayer.GetCellSourceId(cell) < 0) return false;
+            if (!HasArenaFloor(point)) return false;
             query.Transform = new Transform2D(0, point);
             return space.IntersectShape(query, 1).Count == 0;
         }

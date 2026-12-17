@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CardBase.Scripts.Abilities;
+using CardBase.Scripts.Abilities.Buffs.DoTs;
 using CardBase.Scripts.PlayerScripts;
 using Godot;
 
@@ -67,6 +68,10 @@ public partial class HealthComponent : Node2D, IComponent
         damageValue = Mathf.Abs(damageValue);
         var previousHealth = CurrentHealth;
         CurrentHealth = Mathf.Clamp(CurrentHealth - damageValue, 0, MaxHealth);
+        if (previousHealth > CurrentHealth && component is PlayerCharacter { IsTargetable: true } attacker &&
+            Parent is ITeamAffiliation enemy && attacker.TeamId != enemy.TeamId &&
+            attacker.ItemManagerComponent.Lifesteal > 0)
+            attacker.HealthComponent.ApplyHeal((previousHealth - CurrentHealth) * attacker.ItemManagerComponent.Lifesteal);
         if (Parent is PlayerCharacter && previousHealth > CurrentHealth)
         {
             var now = Godot.Time.GetTicksMsec() / 1000.0;
@@ -81,6 +86,8 @@ public partial class HealthComponent : Node2D, IComponent
         {
             if (Parent is PlayerCharacter victimPlayer)
             {
+                foreach (var corruption in victimPlayer.BuffManagerComponent.GetActiveBuffs<Corruption>())
+                    corruption.SpreadOnDeath(victimPlayer);
                 var killerPlayer = component as PlayerCharacter;
                 victimPlayer.Match.NotifyPlayerDeath(victimPlayer, killerPlayer, BuildDamagePreview(hit));
             }

@@ -1,0 +1,22 @@
+[Unit]
+Description=Cardbash dedicated multiplayer server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=cardbash
+Group=cardbash
+WorkingDirectory=/opt/cardbash
+ExecStart=/opt/cardbash/CardBash.x86_64 --headless -- --server
+StateDirectory=cardbash
+Environment=HOME=/var/lib/cardbash
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

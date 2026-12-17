@@ -21,6 +21,8 @@ public static class AbilityManager
         { AbilityIds.SnowballGuid, creator => new Snowball(creator) },
 
         // melee
+        { AbilityIds.Flicker, creator => new Flicker(creator) },
+        { AbilityIds.SoulHarvest, creator => new SoulHarvest(creator) },
         { AbilityIds.FireSlashGuid, creator => new FireSlash(creator) },
         { AbilityIds.LightningStrikeGuid, creator => new LightningStrike(creator) },
         { AbilityIds.ConsecratedSlashGuid, creator => new ConsecratedSlash(creator) },
@@ -61,6 +63,8 @@ public static class AbilityIds
 {
     public static string FireballGuid = "EE277E3F-A8D2-4AE8-9DE4-01B8158DD000";
     public static string IceArrowGuid = "8E481FBF-DE0A-4673-BDF1-50EE9CC041D4";
+    public const string Flicker = "7298DE94-59EE-49DF-9F1A-5DC5794115C3";
+    public const string SoulHarvest = "442C7320-4A2A-4E9D-924F-A099C94F1FB9";
     public static string FireSlashGuid = "1DD05202-6BE7-489E-9411-CC968BF5BCB5";
     public static string LightningStrikeGuid = "2970A4C5-0C86-4EB2-8CB3-067750622083";
     public static string ConsecratedSlashGuid = "C9BA2A80-C3D3-4EB7-B6E9-92D6020B62CE";

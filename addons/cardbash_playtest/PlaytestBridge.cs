@@ -30,6 +30,14 @@ public partial class PlaytestBridge : Node
     private static PlaytestBridge _active;
     private Vector2? _aimPosition;
     private bool _aimInWorldSpace;
+    private static bool holdNextLoadAck;
+    private static bool holdNextAuthAck;
+    internal static bool ConsumeAuthHold()
+    {
+        bool held = holdNextAuthAck;
+        holdNextAuthAck = false;
+        return held;
+    }
 
     // Synthetic viewport events do not update the OS pointer used by GetGlobalMousePosition.
     // Keep a virtual pointer for bridge instances, including headless and unfocused clients.
@@ -39,6 +47,13 @@ public partial class PlaytestBridge : Node
         if (_active?._aimPosition is not Vector2 aim) return false;
         position = _active._aimInWorldSpace ? aim : _active.GetViewport().GetCanvasTransform().AffineInverse() * aim;
         return true;
+    }
+
+    internal static bool ConsumeLoadHold()
+    {
+        bool held = holdNextLoadAck;
+        holdNextLoadAck = false;
+        return held;
     }
 
     private sealed class Connection
@@ -163,16 +178,32 @@ public partial class PlaytestBridge : Node
                 await Frames(Integer(args, "frames", 1, 1, 600));
                 return Snapshot();
             case "host":
+            case "online":
             case "join":
                 Require(Game == null && Lobby == null, "Leave the current session before hosting or joining.");
                 Network.LocalUsername = Text(args, "username", command == "host" ? "Playtest host" : "Playtest client");
                 var port = Integer(args, "port", 18080, 1024, 65535);
-                if (command == "host") Network.StartHost(port);
-                else Network.StartClient("127.0.0.1", port);
-                _main.LoadLobbyScene();
-                await Until(() => Network.Multiplayer.MultiplayerPeer?.GetConnectionStatus()
+                if (command == "host") Require(Network.StartHost(port), Network.Notice);
+                else Require(Network.StartClient("127.0.0.1", port, Text(args, "invite"), command == "online"), Network.Notice);
+                await Until(() => Network.Role == SessionRole.None || Network.Multiplayer.MultiplayerPeer?.GetConnectionStatus()
                     == MultiplayerPeer.ConnectionStatus.Connected && Network.CurrentPlayers.ContainsKey(Multiplayer.GetUniqueId())
-                    && !(Lobby.Get("notReadyButton").AsGodotObject() as BaseButton).Disabled);
+                    && !(Lobby.Get("notReadyButton").AsGodotObject() as BaseButton).Disabled, 14000);
+                Require(Network.Role != SessionRole.None, "Connection refused.");
+                return command == "host" ? new { invite = Network.LocalInvite, state = Snapshot() } : Snapshot();
+            case "hold_auth_ack":
+                Require(Network.Role == SessionRole.None, "Requires a disconnected instance.");
+                holdNextAuthAck = true;
+                return Snapshot();
+            case "hold_load_ack":
+                Require(Network.Role is SessionRole.LanClient or SessionRole.OnlineClient, "Requires a connected guest.");
+                holdNextLoadAck = true;
+                return Snapshot();
+            case "request_settings":
+                Require(Lobby != null, "Requires a lobby.");
+                var proposed = JsonSerializer.Deserialize<GameModeSettings>(JsonSerializer.Serialize(Network.Settings));
+                proposed.PointsToWin = args.GetProperty("points").GetInt32();
+                Network.Edit(JsonSerializer.Serialize(proposed), args.TryGetProperty("start", out var start) && start.GetBoolean());
+                await Frames(3);
                 return Snapshot();
             case "prepare_player":
                 Require(Lobby != null, "Player preparation requires a lobby.");
@@ -197,7 +228,7 @@ public partial class PlaytestBridge : Node
                 await Frames(3);
                 return Snapshot();
             case "start_match":
-                Require(Lobby != null && Multiplayer.IsServer(), "Only the lobby host can start a match.");
+                Require(Lobby != null && Network.IsOwner, "Only the lobby owner can start a match.");
                 Require(Network.CurrentPlayers.Count > 0 && Network.CurrentPlayers.Values.All(p => p.IsReady && p.SelectedDeck != null),
                     "Every player must prepare a deck and be ready.");
                 var fields = Lobby.Get("gameSettingFields").AsGodotArray<LineEdit>();
@@ -208,6 +239,12 @@ public partial class PlaytestBridge : Node
                     ((CheckBox)Lobby.Get("friendlyFireToggle").AsGodotObject()).ButtonPressed = friendlyFire.GetBoolean();
                 if (args.TryGetProperty("chaos_draft", out var chaosDraft))
                     Lobby.Get("chaosModeToggle").As<CheckBox>().ButtonPressed = chaosDraft.GetBoolean();
+                if (args.TryGetProperty("arena_preview", out var arenaPreview))
+                    Lobby.Get("arenaPreviewToggle").As<CheckBox>().ButtonPressed = arenaPreview.GetBoolean();
+                if (args.TryGetProperty("arena_delay", out _))
+                    fields[4].Text = Integer(args, "arena_delay", 120, 0, 3600).ToString();
+                if (args.TryGetProperty("arena_speed", out _))
+                    fields[5].Text = Integer(args, "arena_speed", 35, 1, 5000).ToString();
                 Lobby.Call("_on_start_pressed");
                 await Until(() => Game?.GetPlayerCharacter(Multiplayer.GetUniqueId())?.HealthComponent?.MaxHealth > 0);
                 return Snapshot();
@@ -266,18 +303,23 @@ public partial class PlaytestBridge : Node
                 return new
                 {
                     target = Game.GetPlayerCharacter(Multiplayer.GetUniqueId()).GetCameraTarget().PlayerId,
+                    cameras = Walk(Game, 5).OfType<Camera2D>().Count(),
+                    hud_count = Walk(Game, 2).OfType<Hud>().Count(),
                     reroll_text = reroll.GetNode<Label>("Label").Text,
                     reroll_enabled = !reroll.Disabled,
                     death_recap = Game.Hud.VisibleDeathRecap,
                     free_reroll = Game.CardSystem.HasFreeReroll,
                     arena_rule = Game.Hud.GetNodeOrNull<Label>("ArenaRule") is { Visible: true } rule ? rule.Text : null,
                     reward_pending = Game.Hud.GetNode<Label>("RewardPendingCount") is { Visible: true } pending ? pending.Text : null,
-                    reward_offer = Walk(Game.Hud.GetNodeOrNull("RoundRewardOffer"), 5)
-                        .OfType<CardTemplate>().FirstOrDefault()?.Card.EffectGUID,
+                    reward_title = Walk(Game.Hud.GetNodeOrNull("RoundRewardOffer"), 4).OfType<Label>().FirstOrDefault()?.Text,
+                    reward_offer = Walk(Game.Hud.GetNodeOrNull("RoundRewardOffer"), 8)
+                        .OfType<Button>().Select(button => new { text = button.Text, enabled = !button.Disabled }).ToArray(),
                     rewards = Walk(Game.Hud.FindChild("RoundRewards", true, false), 3).OfType<RewardSlot>()
                         .Select(n => new { name = n.TooltipText, details = n.EffectDetails }).ToArray(),
                     combo_hints = Walk(Game.Hud.GetNode("ComboPreview"), 5).OfType<Label>()
                         .Where(label => label.IsVisibleInTree()).Select(label => label.Text).ToArray(),
+                    teammate_indicators = Game.Hud.GetNode<TeammateIndicators>("TeammateIndicators").Markers
+                        .Select(marker => new { id = marker.PlayerId, position = Vec(marker.Position), direction = Vec(marker.Direction) }).ToArray(),
                     combo_confirmations = Game.Hud.ComboConfirmationCount,
                     last_combo = Game.Hud.LastComboConfirmation,
                     slot_cooldowns = slotFrames.Select(frame =>
@@ -286,7 +328,9 @@ public partial class PlaytestBridge : Node
                         return number.IsVisibleInTree() ? number.Text : null;
                     }).ToArray(),
                     items = icons.GetChildren().OfType<TextureRect>().Where(n => !n.IsQueuedForDeletion())
-                        .Select(n => new { icon = n.Texture?.ResourcePath, name = n.TooltipText, disabled = n.Modulate == Colors.Gray }).ToArray(),
+                        .Select(n => new { icon = n.Texture?.ResourcePath, name = n.TooltipText, disabled = n.Modulate == Colors.Gray,
+                            details = (n as InventoryItemSlot)?.EffectDetails, charge = (n as InventoryItemSlot)?.ChargeText,
+                            center = Vec(n.GetGlobalRect().GetCenter()), hovered = n == GetViewport().GuiGetHoveredControl() }).ToArray(),
                     slot_details = slotFrames.Select(f => f.Details(inspect)).ToArray(),
                     offers = Walk(Game.Hud.Get("_cardBox").AsGodotObject() as Control, 8).OfType<CardTemplate>()
                         .Where(c => !c.IsQueuedForDeletion() && c.Card != null)
@@ -295,12 +339,21 @@ public partial class PlaytestBridge : Node
                     armor = ui.Get("statOverviewContainer").AsGodotObject() is Container stats
                         ? (stats.GetChild<StatOverviewElement>(0).Get("_value").AsGodotObject() as Label)?.Text : null,
                 };
+            case "redisplay_rewards":
+                Require(Multiplayer.IsServer() && Game?.Phase == MatchPhase.Rewards, "Requires the host reward phase.");
+                Game.RoundRewards.RevealOffers();
+                await Frames(3);
+                return Snapshot();
             case "choose_reward":
                 var offer = Game?.Hud.GetNodeOrNull("RoundRewardOffer");
                 Require(offer != null, "No pending round reward.");
-                var rewardButtons = Walk(offer, 5).OfType<Button>().ToArray();
-                var rewardChoice = Integer(args, "choice", -1, -1, rewardButtons.Length - 2);
-                rewardButtons[rewardChoice < 0 ? ^1 : rewardChoice].EmitSignal(BaseButton.SignalName.Pressed);
+                var rewardButtons = Walk(offer, 8).OfType<Button>().ToArray();
+                var rewardChoice = Integer(args, "choice", 0, 0, rewardButtons.Length - 1);
+                Require(!rewardButtons[rewardChoice].Disabled, "Reward choice is disabled.");
+                var chosenButton = rewardButtons[rewardChoice];
+                chosenButton.EmitSignal(BaseButton.SignalName.Pressed);
+                if (args.TryGetProperty("repeat_submission", out var repeat) && repeat.GetBoolean())
+                    chosenButton.EmitSignal(BaseButton.SignalName.Pressed);
                 await Frames(3);
                 return Snapshot();
             case "swap_ability":
@@ -342,6 +395,12 @@ public partial class PlaytestBridge : Node
                     camera = new[] { camera.LimitLeft, camera.LimitTop, camera.LimitRight, camera.LimitBottom },
                     area = new[] { area.MapPosition.X, area.MapPosition.Y, area.MapPosition.X + area.MapSize.X,
                         area.MapPosition.Y + area.MapSize.Y },
+                    delay = area.StartDelaySeconds,
+                    shrinking = area.IsShrinking,
+                    preview = area.ShowsPreview,
+                    countdown = Game.Hud.GetNode<Label>("ArenaCountdown") is { Visible: true } countdown ? countdown.Text : null,
+                    hazard = area.GetNode<ColorRect>("HazardOverlay").Visible,
+                    center = Vec(area.CurrentCenter), radius = area.CurrentRadius, final_radius = area.FinalRadius,
                     obstructed = Game.GetPlayers().Where(p => p.TestMove(p.GlobalTransform, Vector2.Zero,
                         recoveryAsCollision: true)).Select(p => p.PlayerId).ToArray()
                 };
@@ -417,6 +476,8 @@ public partial class PlaytestBridge : Node
         var cardBox = game?.Hud.Get("_cardBox").AsGodotObject() as Control;
         return new
         {
+            owner = Network.OwnerPeerId, generation = Network.Generation,
+            settings = Network.Settings, session_phase = Network.Phase.ToString(), notice = Network.Notice,
             stage = game != null ? "game" : Lobby != null ? "lobby" : "menu",
             peer_id = connected ? Multiplayer.GetUniqueId() : 0,
             is_server = connected && Multiplayer.IsServer(),
@@ -430,10 +491,15 @@ public partial class PlaytestBridge : Node
             {
                 id = p.PlayerId, name = p.PlayerName, team = p.TeamId, position = Vec(p.GlobalPosition),
                 velocity = Vec(p.Velocity), health = p.HealthComponent?.CurrentHealth, max_health = p.HealthComponent?.MaxHealth,
+                movement_speed = p.StatBlock?.GetStat(StatType.MovementSpeed),
+                fire_bonus = p.StatBlock?.GetStat(StatType.DmgFireBonus),
+                deck = p.Deck?.Cards.ToDictionary(pair => pair.Key.EffectGUID, pair => pair.Value.Count),
                 reconciliations = p.TryGetComponent(out MovementPredictionComponent prediction) ? prediction.ReconciliationCount : 0,
                 observer_sends = prediction?.ObserverSends ?? 0,
                 ring_limits = p.AbilityComponent?.RingContainer?.GetChildren().OfType<Ring>().Select(r => r.MaxStacks).ToArray(),
                 targetable = p.IsTargetable, kills = p.Kills, deaths = p.Deaths,
+                buffs = Walk(p.BuffManagerComponent, 3).OfType<BuffIconTemplate>().Where(icon => !icon.IsQueuedForDeletion())
+                    .Select(icon => new { id = icon.BuffId, stacks = icon.CurrentStack }).ToArray(),
                 aim = p.PlayerInput == null ? null : Vec(p.PlayerInput.ClientGlobalMousePosition),
                 abilities = p.AbilityComponent == null ? Array.Empty<object>() : (Multiplayer.IsServer()
                     ? p.AbilityComponent.Abilities.Select(a => NetAbility.CreateFromAbility(a.Value, a.Key))
@@ -460,7 +526,8 @@ public partial class PlaytestBridge : Node
         path = node.GetPath().ToString(), type = node.GetClass().ToString(),
         visible = node is CanvasItem item ? (bool?)item.IsVisibleInTree() : null,
         text = node switch { Label label => label.Text, Button button => button.Text,
-            LineEdit edit => edit.Text, _ => null },
+            LineEdit edit when !edit.Secret => edit.Text, _ => null },
+        world_position = node is AbilityVolume volume ? Vec(volume.GlobalPosition) : null,
         rect = node is Control control ? new { position = Vec(control.GetGlobalRect().Position), size = Vec(control.Size) } : null,
     };
 
@@ -512,9 +579,9 @@ public partial class PlaytestBridge : Node
         }
     }
 
-    private async Task Until(Func<bool> condition)
+    private async Task Until(Func<bool> condition, ulong timeoutMs = 8000)
     {
-        var deadline = Time.GetTicksMsec() + 8000;
+        var deadline = Time.GetTicksMsec() + timeoutMs;
         while (!condition())
         {
             Require(Time.GetTicksMsec() < deadline, "Timed out waiting for game state; inspect state and logs.");

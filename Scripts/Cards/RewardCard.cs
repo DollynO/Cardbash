@@ -8,6 +8,7 @@ namespace CardBase.Scripts.Cards;
 
 internal enum RewardEffect
 {
+    StationaryHealing, Damage, Speed, DamageAndSpeed,
     Health,
     Lifesteal,
     Explosion,

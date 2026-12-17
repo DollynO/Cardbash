@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using CardBase.Scripts.Abilities.Buffs;
 using CardBase.Scripts.PlayerScripts;
 using Godot;
 
@@ -8,7 +10,7 @@ public class DarkEdge : Ability
 {
     public DarkEdge(PlayerCharacter creator) : base(AbilityIds.DarkEdgeGuid, creator)
     {
-        _hitModifiers.Add(new StackComboHitModifier(this));
+        _hitModifiers.Add(new StackComboHitModifier(this, OnDarknessSpent));
     }
 
     public override void RoundReset()
@@ -29,7 +31,7 @@ public class DarkEdge : Ability
             Callbacks = new AbilityVolumeCallbacks { OnActivation = OnActivation },
         };
         ApplyVolumeConfig(stats);
-        GlobalAbilitySpawner.SpawnAbilityVolume(stats);
+        SpawnMeleeStrike(stats);
 
     }
     private void OnActivation(List<IEntityComponent> arg1, AbilityVolume arg2)
@@ -60,6 +62,39 @@ public class DarkEdge : Ability
                 dac.ReceiveHit(hit);
             }
         }
+    }
+
+    private void OnDarknessSpent(ComboBuff buff, int count, HitContext hit)
+    {
+        if (UpdateCounter >= 1)
+        {
+            var cap = Math.Max(0f, ConfigParam("maxRechargeRefund", 1.5f));
+            var requested = count * Math.Max(0f, ConfigParam("rechargeRefundPerStack", .25f));
+            var refund = hit.CastEffects?.Spend("dark_edge_refund", requested, cap) ?? Math.Min(requested, cap);
+            if (refund > 0f && CurrentCooldown > 0.05) CurrentCooldown = Math.Max(.05, CurrentCooldown - refund);
+        }
+
+        if (UpdateCounter < 2 || count < ConfigParam("blackoutStacks", 4) || hit.Target is not Node2D origin) return;
+        var pulse = new AbilityVolumeStats
+        {
+            Radius = ConfigParam("blackoutRadius", 140f),
+            ActivationTime = ConfigParam("blackoutDelay", .15f),
+            IsStationary = true,
+            StationaryPosition = origin.GlobalPosition,
+            Owner = Caller,
+            CanAffectOwner = false,
+            Callbacks = new AbilityVolumeCallbacks
+            {
+                OnActivation = (targets, _) =>
+                {
+                    foreach (var target in targets)
+                        if (target.TryGetComponent(out BuffManagerComponent buffs))
+                            buffs.ApplyBuff(new Darkness(Caller, target) { Duration = ConfigParam("blackoutDuration", 2f) });
+                },
+            },
+        };
+        ApplyVolumeDamagePreview(pulse);
+        GlobalAbilitySpawner.SpawnAbilityVolume(pulse);
     }
 
     protected override void ApplyUpdate1()

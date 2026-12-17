@@ -39,7 +39,6 @@ public class Aegis : PassiveStackAbility, IHitInterceptor
                 dac._HitInterceptors.Add(this);
             }
 
-            buff = new AegisDamageIncreaseBuff(creator, creator);
         }
     }
 
@@ -150,6 +149,11 @@ public class Aegis : PassiveStackAbility, IHitInterceptor
 
     protected override void ApplyUpdate1()
     {
+        buff = new AegisDamageIncreaseBuff(Caller, Caller)
+        {
+            DamageBonus = ConfigParam("surgeDamageBonus", .1f),
+            Duration = ConfigParam("surgeDuration", 3f),
+        };
     }
 
     protected override void ApplyUpdate2()
@@ -158,7 +162,7 @@ public class Aegis : PassiveStackAbility, IHitInterceptor
 
     public bool TryBlock(in Hit hit)
     {
-        if (hit.Source is Projectile projectile && CurrentStack > 0)
+        if (hit.Source is Projectile && CurrentStack > 0)
         {
             var slotIndex = (ring?.GetStackCount() ?? 0) - 1;
             if (slotIndex >= 0)
@@ -175,6 +179,23 @@ public class Aegis : PassiveStackAbility, IHitInterceptor
             return true;
         }
 
+        return false;
+    }
+
+    internal static bool TrySharedGuard(in Hit hit)
+    {
+        if (hit.Source is not Projectile || hit.Context.Target is not PlayerCharacter ally
+            || !ally.Match.TeamSystem.Teams.TryGetValue(ally.TeamId, out var team)) return false;
+
+        foreach (var teammate in team.Players)
+        {
+            if (teammate == ally || !teammate.IsTargetable) continue;
+            foreach (var ability in teammate.AbilityComponent.Abilities.Values)
+                if (ability is Aegis { UpdateCounter: >= 2 } aegis
+                    && teammate.GlobalPosition.DistanceTo(ally.GlobalPosition) <= aegis.ConfigParam("sharedGuardRadius", 110f)
+                    && aegis.TryBlock(hit))
+                    return true;
+        }
         return false;
     }
 
