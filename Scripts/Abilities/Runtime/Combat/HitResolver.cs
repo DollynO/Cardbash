@@ -75,7 +75,7 @@ public class HitResolver
             return;
         }
 
-        var rnd = new Random();
+        var rnd = GameplayRandom.Create();
         var chance = rnd.NextDouble();
         if (chance > ailmentChance)
         {

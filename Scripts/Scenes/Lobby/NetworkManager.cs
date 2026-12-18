@@ -1,3 +1,4 @@
+using CardBase.InputSync;
 using Godot;
 using CardBase.Scripts;
 using CardBase.Scripts.Cards;
@@ -38,7 +39,12 @@ public partial class NetworkManager : Node
     private PosixSignalRegistration terminationSignal;
     private int stopRequested;
     private SceneMultiplayer Scene => (SceneMultiplayer)Multiplayer;
-    private ENetMultiplayerPeer transport;
+    [Export] public Profile Delivery { get; set; }
+    [Export(PropertyHint.Range, "1,16")] public int CommandsPerPacket { get; set; } = 4;
+    [Export(PropertyHint.Range, "0,12")] public int BufferTicks { get; set; } = 2;
+    [Export(PropertyHint.Range, "1,60")] public int SnapshotTicks { get; set; } = 3;
+    public Profile ActiveProfile { get; private set; }
+    private MultiplayerPeer transport;
     private byte[] key;
     private string identity;
     private LobbySeats seats;
@@ -125,17 +131,16 @@ public partial class NetworkManager : Node
         Settings.PlayerLimit = capacity;
         HostIP = bind;
         Port = port;
-        transport = new();
-        transport.SetBindIP(bind);
-        if (port is < 1 or > 65535 || transport.CreateServer(port, slots) != Error.Ok)
+        ActiveProfile = Delivery;
+        if (Transport.Open(Delivery, bind, port, slots, out transport) != Error.Ok)
         {
-            Notice = "Could not listen. Choose a local interface and an available UDP port.";
+            Notice = "Could not listen. Choose a local interface and an available port.";
             Reset();
             return false;
         }
         Subscribe();
         Multiplayer.MultiplayerPeer = transport;
-        if (Dedicated) GD.Print($"Listening on {HostIP} UDP {Port}.");
+        if (Dedicated) GD.Print($"Listening on {HostIP} {ActiveProfile} {Port}.");
         Notice = "";
         return true;
     }
@@ -156,8 +161,8 @@ public partial class NetworkManager : Node
         Role = online ? SessionRole.OnlineClient : SessionRole.LanClient;
         HostIP = ip.Trim();
         Port = port;
-        transport = new();
-        if (transport.CreateClient(HostIP, port) != Error.Ok)
+        ActiveProfile = Delivery;
+        if (Transport.Open(Delivery, HostIP, port, 0, out transport) != Error.Ok)
         {
             Lost();
             return false;
@@ -174,7 +179,8 @@ public partial class NetworkManager : Node
     private void BeginAuthentication(long peer)
     {
         if (!Authority) return;
-        var ip = transport.GetPeer((int)peer)?.GetRemoteAddress() ?? "";
+        var ip = transport is WebSocketMultiplayerPeer socket ? socket.GetPeerAddress((int)peer)
+            : ((ENetMultiplayerPeer)transport).GetPeer((int)peer)?.GetRemoteAddress() ?? "";
         var now = Time.GetTicksMsec();
         while (attempts.TryPeek(out var old) && now - old.time >= 10000) attempts.Dequeue();
         if (!Accepting || attempts.Count >= 128 || attempts.Count(a => a.ip == ip) >= 24 ||
@@ -319,14 +325,16 @@ public partial class NetworkManager : Node
                 ["ready"] = player.IsReady, ["deck"] = player.SelectedDeck?.ToDict() ?? new GDict() });
         var json = JsonSerializer.Serialize(Settings);
         foreach (var peer in CurrentPlayers.Keys.Where(p => p != 1))
-            RpcId(peer, MethodName.Snapshot, revision, Generation, (int)Phase, OwnerPeerId, roster, json);
+            RpcId(peer, MethodName.Snapshot, revision, Generation, (int)Phase, OwnerPeerId, roster, json, (int)ActiveProfile);
         SceneManager.Instance.RefreshLobby();
     }
 
     [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void Snapshot(long rev, long generation, int phase, long owner, Godot.Collections.Array<GDict> roster, string json)
+    private void Snapshot(long rev, long generation, int phase, long owner, Godot.Collections.Array<GDict> roster, string json, int profile)
     {
         if (Authority || Role == SessionRole.None || rev <= revision) return;
+        if (profile is < 0 or > 2 || (profile == 2) != (transport is WebSocketMultiplayerPeer)) return;
+        ActiveProfile = (Profile)profile;
         var first = revision == 0;
         var returning = !Accepting && phase == (int)SessionPhase.Lobby;
         revision = rev;

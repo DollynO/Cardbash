@@ -60,7 +60,7 @@ public static class DamageCalculator
             var critChance = sourceStatblock.GetStat(StatType.CritChance);
             if (critChance > 0)
             {
-                var rnd = new Random();
+                var rnd = GameplayRandom.Create();
                 var chance = rnd.NextDouble();
                 if (chance <= (critChance/100))
                 {

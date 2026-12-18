@@ -12,7 +12,7 @@ using Godot.Collections;
 public partial class GameManager : Node2D
 {
     [Export] public GlobalAbilitySpawner AbilitySpawner { get; private set; }
-    public MatchPhase Phase => _flowController?.Phase ?? MatchPhase.Loading;
+    public virtual MatchPhase Phase => _flowController?.Phase ?? MatchPhase.Loading;
     private readonly HashSet<long> _loadedPeers = new();
     private bool _spawned;
     private bool _localReady;
@@ -144,7 +144,7 @@ public partial class GameManager : Node2D
     internal bool HasArenaFloor(Vector2 point) =>
         _tileMapLayer.GetCellSourceId(_tileMapLayer.LocalToMap(_tileMapLayer.ToLocal(point))) >= 0;
 
-    public Rect2 GetMapBoundry()
+    public virtual Rect2 GetMapBoundry()
     {
         var rect = _tileMapLayer.GetUsedRect();
         var tileSize = _tileMapLayer.TileSet.TileSize;
@@ -350,8 +350,8 @@ public partial class GameManager : Node2D
     {
         var teams = roster.GroupBy(teamId).Select(group => group.ToArray()).ToArray();
         if (teams.Length == 0) yield break;
-        Random.Shared.Shuffle(teams);
-        Random.Shared.Shuffle(_spawnPositions);
+        GameplayRandom.Shared.Shuffle(teams);
+        GameplayRandom.Shared.Shuffle(_spawnPositions);
         var centers = FindTeamCenters(teams.Length);
         var available = _spawnPositions.ToList();
         for (var i = 0; i < teams.Length; i++)
@@ -414,8 +414,8 @@ public partial class GameManager : Node2D
         var minOffset = bounds.Position - formation.Position;
         var maxOffset = bounds.End - formation.End;
         var offset = new Vector2(
-            Mathf.Lerp(minOffset.X, maxOffset.X, Random.Shared.NextSingle()),
-            Mathf.Lerp(minOffset.Y, maxOffset.Y, Random.Shared.NextSingle())) * 0.5f;
+            Mathf.Lerp(minOffset.X, maxOffset.X, GameplayRandom.Shared.NextSingle()),
+            Mathf.Lerp(minOffset.Y, maxOffset.Y, GameplayRandom.Shared.NextSingle())) * 0.5f;
         for (var team = 0; team < count; team++) centers[team] += offset;
         return centers;
     }
@@ -431,11 +431,11 @@ public partial class GameManager : Node2D
         var heightRatio = Mathf.Sqrt(3f) / 2f;
         var side = Mathf.Min(baseLength, height / heightRatio);
 
-        var centerOffset = (Random.Shared.NextSingle() - 0.5f) * (baseLength - side) / 2f;
+        var centerOffset = (GameplayRandom.Shared.NextSingle() - 0.5f) * (baseLength - side) / 2f;
         var center = bounds.GetCenter() + baseAxis * centerOffset;
         var halfBase = baseAxis * (side / 2f);
         var halfHeight = heightAxis * (side * heightRatio / 2f);
-        if (Random.Shared.Next(2) == 0) halfHeight = -halfHeight;
+        if (GameplayRandom.Shared.Next(2) == 0) halfHeight = -halfHeight;
         return [center - halfHeight - halfBase, center - halfHeight + halfBase, center + halfHeight];
     }
 

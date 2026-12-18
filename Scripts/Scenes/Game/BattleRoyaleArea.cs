@@ -182,7 +182,11 @@ public partial class BattleRoyaleArea : Node2D, IEntityComponent
     {
         Name = nameof(BattleRoyaleArea);
         ZIndex = 50;
-        _random.Randomize();
+#if TOOLS
+        if (CardBase.Scripts.GameplayRandom.Episode is { } rng) _random.Seed = (ulong)rng.NextInt64();
+        else
+#endif
+            _random.Randomize();
         _gameManager = GetParent<GameManager>();
         _hazardMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/ArenaHazard.gdshader") };
         _hazardOverlay = new ColorRect

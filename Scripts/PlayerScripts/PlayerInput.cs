@@ -39,6 +39,9 @@ public partial class PlayerInput : MultiplayerSynchronizer
     };
     private readonly bool[] heldAbilities = new bool[AbilityComponent.SlotCount];
     private bool gameplayInputBlockedLastFrame;
+#if TOOLS
+    internal int AcceptedPresses { get; private set; }
+#endif
 
     [Export]
     public Node2D LookAtRotation;
@@ -199,6 +202,9 @@ public partial class PlayerInput : MultiplayerSynchronizer
             return;
         }
 
+#if TOOLS
+        AcceptedPresses++;
+#endif
         pendingAbilityStates[slot].Enqueue(AbilityKeyState.ABILITY_PRESSED);
         heldAbilities[slot] = true;
     }

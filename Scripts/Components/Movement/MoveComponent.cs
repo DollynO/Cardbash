@@ -62,7 +62,7 @@ public partial class MoveComponent : Node2D, IComponent
         ProcessMovement(delta, input.Direction);
     }
 
-    public void ProcessMovement(double delta, Vector2 direction)
+    public void ProcessMovement(double delta, Vector2 direction, bool replay = false)
     {
         if (!CanSimulateMovement())
         {
@@ -112,6 +112,14 @@ public partial class MoveComponent : Node2D, IComponent
             }
 
             var character = (PlayerCharacter)Parent;
+            if (replay)
+            {
+                // Approximate static collisions without moving other bodies or firing slide effects.
+                var motion = character.Velocity * (float)delta;
+                var collision = character.MoveAndCollide(motion, testOnly: true);
+                character.GlobalPosition += collision?.GetTravel() ?? motion;
+                return;
+            }
             character.MoveAndSlide();
             if (Multiplayer.IsServer() && character.Match.Phase == MatchPhase.Combat)
                 character.ItemManagerComponent.RecordTravel(character.GetPositionDelta().Length());
@@ -143,24 +151,7 @@ public partial class MoveComponent : Node2D, IComponent
             repositionBlock);
     }
 
-    public List<MovementSnapshot> ReconcileFromSnapshot(
-        MovementSnapshot snapshot,
-        IReadOnlyList<PlayerMoveInput> replayInputs,
-        double delta)
-    {
-        ApplySnapshot(snapshot);
-
-        var replayedSnapshots = new List<MovementSnapshot>();
-        foreach (var input in replayInputs)
-        {
-            ProcessMovement(delta, input);
-            replayedSnapshots.Add(CreateSnapshot(input.Tick));
-        }
-
-        return replayedSnapshots;
-    }
-
-    private void ApplySnapshot(MovementSnapshot snapshot)
+    internal void ApplySnapshot(MovementSnapshot snapshot)
     {
         var character = (PlayerCharacter)Parent;
 

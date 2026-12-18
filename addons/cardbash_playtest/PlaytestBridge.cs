@@ -91,6 +91,13 @@ public partial class PlaytestBridge : Node
             bridge.Free();
             return;
         }
+        bridge._controlled = OS.GetCmdlineUserArgs().Contains("--controlled");
+        if (bridge._controlled) bridge.ProcessPriority = 10000;
+        if (int.TryParse(OS.GetEnvironment("CARDBASH_EPISODE_SEED"), out var seed))
+        {
+            GameplayRandom.Episode = new Random(seed);
+            GD.Seed((ulong)seed);
+        }
         main.AddChild(bridge);
         _active = bridge;
         EventBus.Instance.EventTraceEventHandler += bridge.RecordEvent;
@@ -99,6 +106,7 @@ public partial class PlaytestBridge : Node
 
     public override void _Process(double delta)
     {
+        if (_controlled) FinishFrame();
         if (_server.IsConnectionAvailable())
         {
             var peer = _server.TakeConnection();
@@ -148,7 +156,9 @@ public partial class PlaytestBridge : Node
             Require(!_commandRunning, "Another playtest command is running; retry after it completes.");
             _commandRunning = ownsCommand = true;
             var args = root.TryGetProperty("arguments", out var value) ? value : default;
-            response = new { ok = true, result = await Execute(Text(root, "command"), args) };
+            var command = Text(root, "command");
+            var result = _controlled && command != "ping" ? await Control(command, args) : await Execute(command, args);
+            response = new { ok = true, result };
         }
         catch (Exception error)
         {
@@ -165,7 +175,7 @@ public partial class PlaytestBridge : Node
     {
         switch (command)
         {
-            case "ping": return new { version = 1, pid = OS.GetProcessId(), user_data = OS.GetUserDataDir() };
+            case "ping": return new { version = 1, hz = Engine.PhysicsTicksPerSecond, build = GetType().Module.ModuleVersionId, features = _controlled ? "wall-v1" : "live", pid = OS.GetProcessId(), user_data = OS.GetUserDataDir() };
             case "state": return Snapshot();
             case "catalog":
                 return GlobalCardManager.Instance.AbilityCards.Values.Cast<Card>()

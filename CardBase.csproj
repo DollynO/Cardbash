@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="tools/session-tests/**/*.cs" />
+    <Compile Remove="tools/input-tests/**/*.cs" />
     <Folder Include="Scenes\" />
   </ItemGroup>
 </Project>

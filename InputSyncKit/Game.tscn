@@ -1,0 +1,46 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://InputSyncKit/SyncGame.cs" id="1"]
+[ext_resource type="Script" path="res://Scripts/Net/InputService.cs" id="2"]
+[ext_resource type="PackedScene" path="res://InputSyncKit/Player.tscn" id="3"]
+
+[node name="Game" type="Node2D"]
+script = ExtResource("1")
+PlayerView = ExtResource("3")
+
+[node name="InputService" type="Node" parent="."]
+script = ExtResource("2")
+
+[node name="Players" type="Node2D" parent="."]
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Panel" type="VBoxContainer" parent="HUD"]
+offset_left = 18.0
+offset_top = 10.0
+
+[node name="Bar" type="HBoxContainer" parent="HUD/Panel"]
+
+[node name="Address" type="LineEdit" parent="HUD/Panel/Bar"]
+custom_minimum_size = Vector2(155, 0)
+text = "127.0.0.1"
+
+[node name="Transport" type="OptionButton" parent="HUD/Panel/Bar"]
+
+[node name="Host" type="Button" parent="HUD/Panel/Bar"]
+text = "Host"
+
+[node name="Join" type="Button" parent="HUD/Panel/Bar"]
+text = "Join"
+
+[node name="Leave" type="Button" parent="HUD/Panel/Bar"]
+text = "Leave"
+
+[node name="Move" type="Button" parent="HUD/Panel/Bar"]
+text = "Move guests"
+
+[node name="Stats" type="Label" parent="HUD/Panel"]
+
+[node name="Help" type="Label" parent="HUD/Panel"]
+modulate = Color(0.7, 0.8, 0.9, 1)
+text = "WASD / arrows    Shift to sprint     •     Green = you     Blue = peers     Amber = host position"

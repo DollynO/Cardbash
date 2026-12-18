@@ -18,6 +18,21 @@ def wait_for(check):
     raise RuntimeError("Timed out preparing the match; inspect .godot/playtest/*/output.log.")
 
 
+def prepare_match(manager, host, client):
+    command = manager.request
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as reservation:
+        reservation.bind(("127.0.0.1", 0))
+        port = reservation.getsockname()[1]
+    command(host, "host", {"port": port, "username": "Laya host"})
+    command(client, "join", {"port": port, "username": "Laya client"})
+    wait_for(lambda: len(command(host, "state")["lobby_players"]) == 2)
+    for team, instance in enumerate((host, client)):
+        command(instance, "prepare_player", {"team": team})
+    wait_for(lambda: all(p["ready"] for p in command(host, "state")["lobby_players"]))
+    command(host, "start_match", {"cards_per_round": 1})
+    wait_for(lambda: command(client, "state")["stage"] == "game")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", help="Path to Godot 4.7 .NET.")
@@ -41,18 +56,8 @@ def main():
         host = manager.launch(headless=args.headless)["instance_id"]
         client = manager.launch(headless=args.headless)["instance_id"]
         print("Instances:", json.dumps([i.info() for i in manager.instances.values()]), flush=True)
+        prepare_match(manager, host, client)
         command = manager.request
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as reservation:
-            reservation.bind(("127.0.0.1", 0))
-            port = reservation.getsockname()[1]
-        command(host, "host", {"port": port, "username": "Laya host"})
-        command(client, "join", {"port": port, "username": "Laya client"})
-        wait_for(lambda: len(command(host, "state")["lobby_players"]) == 2)
-        for team, instance in enumerate((host, client)):
-            command(instance, "prepare_player", {"team": team})
-        wait_for(lambda: all(p["ready"] for p in command(host, "state")["lobby_players"]))
-        command(host, "start_match", {"cards_per_round": 1})
-        wait_for(lambda: command(client, "state")["stage"] == "game")
         deadline = time.monotonic() + args.seconds
         while time.monotonic() < deadline:
             for instance in (host, client):

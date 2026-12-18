@@ -1,5 +1,4 @@
-using System.Collections.Generic;
-using System.Linq;
+using CardBase.InputSync;
 using CardBase.Scripts.PlayerScripts;
 using Godot;
 
@@ -8,21 +7,6 @@ namespace CardBase.Scripts;
 public partial class MovementPredictionComponent : Node2D, IComponent
 {
     private const int ServerPeerId = 1;
-
-    [Export]
-    private float positionCorrectionThreshold = 2.0f;
-
-    [Export]
-    private float velocityCorrectionThreshold = 2.0f;
-
-    [Export]
-    private float stunTimeCorrectionThreshold = 0.05f;
-
-    [Export]
-    private int snapshotIntervalTicks = 1;
-
-    [Export]
-    private int maxStoredClientTicks = 256;
 
     private const double ObserverInterval = 0.05;
     private const double ObserverHeartbeat = 0.5;
@@ -34,23 +18,24 @@ public partial class MovementPredictionComponent : Node2D, IComponent
     private Vector2 interpolationTarget;
     private double interpolationRemaining;
 
-    private PlayerMoveInput latestInput;
-    private readonly Dictionary<int, PlayerMoveInput> clientInputHistory = new();
-    private readonly Dictionary<int, MovementSnapshot> clientPredictedHistory = new();
+    private readonly Prediction<MovementSnapshot, Controls> prediction = new();
+    private HostTimeline<Controls> stream;
+    private NetworkManager Network => SceneManager.Instance.Network;
+    public int Ack => Multiplayer.IsServer() ? stream.Ack : prediction.Ack;
+    public int Pending => prediction.Pending;
+    public MovementSnapshot Authority => prediction.Authority;
 
     private PlayerCharacter character;
     private PlayerInput playerInput;
     private MoveComponent moveComponent;
 
-    private int localTick;
-    private const double InputTimeoutSeconds = 0.15;
-    private double inputAge;
     private int serverTick;
 
 #if TOOLS
+    internal int ServerTicks => serverTick;
     public int ObserverSends { get; private set; }
 #endif
-    public int ReconciliationCount { get; private set; }
+    public int ReconciliationCount => prediction.Corrections;
 
     public IEntityComponent Parent { get; set; }
 
@@ -64,6 +49,7 @@ public partial class MovementPredictionComponent : Node2D, IComponent
         Parent = component;
         character = (PlayerCharacter)component;
         playerInput = character.PlayerInput;
+        stream = new(Mathf.Clamp(Network.BufferTicks, 0, 12));
 
         if (!character.TryGetComponent(out moveComponent))
         {
@@ -98,26 +84,35 @@ public partial class MovementPredictionComponent : Node2D, IComponent
 
     private void ProcessClientPrediction(double delta)
     {
-        var input = CreateLocalInput(++localTick);
+        if (prediction.Tick == 0) return;
+        bool udp = Network.ActiveProfile == Profile.Udp;
+        if (!prediction.Full)
+            prediction.Predict(Sample(), (_, input) => Simulate(input, false, prediction.Latest));
+        else if (!udp) return;
 
-        clientInputHistory[input.Tick] = input;
-        moveComponent.ProcessMovement(delta, input);
-        clientPredictedHistory[input.Tick] = moveComponent.CreateSnapshot(input.Tick);
+        var packet = Wire.Input(prediction.Latest, prediction.Batch(udp ? Mathf.Clamp(Network.CommandsPerPacket, 1, 16) : 1));
+        var error = RpcId(ServerPeerId, udp ? MethodName.SubmitMoveInput : MethodName.SubmitReliable, packet);
+        if (error != Error.Ok) GD.PushWarning($"Movement send failed {error}");
+    }
 
-        PruneClientHistory();
-        RpcId(ServerPeerId, MethodName.SubmitMoveInput, input.Tick, input.Direction);
+    private Controls Sample() => GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit
+        ? default : Controls.Sample(playerInput.XDirection, playerInput.YDirection);
+
+    private static Vector2 Direction(Controls input) => new(input.X / 127f, input.Y / 127f);
+
+    private MovementSnapshot Simulate(Controls input, bool replay, int sequence)
+    {
+        moveComponent.ProcessMovement(GetPhysicsProcessDeltaTime(), Direction(input), replay);
+        return moveComponent.CreateSnapshot(sequence);
     }
 
     private void ProcessServerMovement(double delta)
     {
         serverTick++;
-        inputAge += delta;
-        var direction = IsLocalOwner() ? CreateLocalInput(serverTick).Direction
-            : inputAge <= InputTimeoutSeconds ? latestInput.Direction : Vector2.Zero;
-        moveComponent.ProcessMovement(delta, direction);
+        moveComponent.ProcessMovement(delta, Direction(IsLocalOwner() ? Sample() : stream.Advance()));
 
-        if (!IsLocalOwner() && !character.IsQueuedForDeletion() && serverTick % Mathf.Max(1, snapshotIntervalTicks) == 0)
-            SendServerSnapshot(moveComponent.CreateSnapshot(latestInput.Tick));
+        if (!IsLocalOwner() && !character.IsQueuedForDeletion() && serverTick % Mathf.Clamp(Network.SnapshotTicks, 1, 60) == 0)
+            SendServerSnapshot(moveComponent.CreateSnapshot(stream.Ack));
 
         observerElapsed += delta;
         if (observerElapsed + 1e-6 < ObserverInterval) return;
@@ -156,17 +151,12 @@ public partial class MovementPredictionComponent : Node2D, IComponent
         interpolationRemaining = ObserverInterval;
     }
 
-    private PlayerMoveInput CreateLocalInput(int tick)
-    {
-        var direction = new Vector2(playerInput.XDirection, playerInput.YDirection);
-        return new PlayerMoveInput(tick, direction.LimitLength());
-    }
-
     private void SendServerSnapshot(MovementSnapshot snapshot)
     {
         RpcId(
             character.PlayerId,
             MethodName.ReceiveServerSnapshot,
+            serverTick,
             snapshot.Tick,
             snapshot.Position,
             snapshot.Velocity,
@@ -183,31 +173,23 @@ public partial class MovementPredictionComponent : Node2D, IComponent
             snapshot.RepositionBlock);
     }
 
-    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered)]
-    private void SubmitMoveInput(int tick, Vector2 direction)
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Unreliable)]
+    private void SubmitMoveInput(byte[] packet) => Receive(packet, true);
+
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void SubmitReliable(byte[] packet) => Receive(packet, false);
+
+    private void Receive(byte[] packet, bool udp)
     {
-        if (!Multiplayer.IsServer())
-        {
-            return;
-        }
-
-        var senderId = Multiplayer.GetRemoteSenderId();
-        if (senderId != 0 && (senderId != character.PlayerId || !SceneManager.Instance.Network.Permit(senderId, "move", 180)))
-        {
-            return;
-        }
-
-        if (tick <= latestInput.Tick || !direction.IsFinite())
-        {
-            return;
-        }
-
-        inputAge = 0;
-        latestInput = new PlayerMoveInput(tick, direction.LimitLength());
+        int sender = Multiplayer.GetRemoteSenderId();
+        if (Multiplayer.IsServer() && sender == character.PlayerId && udp == (Network.ActiveProfile == Profile.Udp)
+            && Network.Permit(sender, "move", 180))
+            Wire.Receive(sender, (int)character.PlayerId, packet, stream, udp ? 16 : 1);
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered)]
     private void ReceiveServerSnapshot(
+        int hostTick,
         int tick,
         Vector2 position,
         Vector2 velocity,
@@ -244,81 +226,9 @@ public partial class MovementPredictionComponent : Node2D, IComponent
             repositionPosition,
             repositionBlock);
 
-        HandleServerSnapshot(snapshot);
-    }
-
-    private void HandleServerSnapshot(MovementSnapshot snapshot)
-    {
-        if (!clientPredictedHistory.TryGetValue(snapshot.Tick, out var predictedSnapshot)
-            || NeedsReconciliation(snapshot, predictedSnapshot))
-        {
-            ReconciliationCount++;
-            var replayedSnapshots = moveComponent.ReconcileFromSnapshot(
-                snapshot, GetReplayInputsAfter(snapshot.Tick), GetPhysicsProcessDeltaTime());
-
-            clientPredictedHistory[snapshot.Tick] = snapshot;
-            foreach (var replayedSnapshot in replayedSnapshots)
-            {
-                clientPredictedHistory[replayedSnapshot.Tick] = replayedSnapshot;
-            }
-        }
-
-        PruneAcknowledgedClientTicks(snapshot.Tick);
-    }
-
-    private List<PlayerMoveInput> GetReplayInputsAfter(int tick)
-    {
-        return clientInputHistory
-            .Where(kvp => kvp.Key > tick)
-            .OrderBy(kvp => kvp.Key)
-            .Select(kvp => kvp.Value)
-            .ToList();
-    }
-
-    private bool NeedsReconciliation(MovementSnapshot serverSnapshot, MovementSnapshot predictedSnapshot)
-    {
-        if (serverSnapshot.Position.DistanceTo(predictedSnapshot.Position) > positionCorrectionThreshold)
-        {
-            return true;
-        }
-
-        if (serverSnapshot.Velocity.DistanceTo(predictedSnapshot.Velocity) > velocityCorrectionThreshold)
-        {
-            return true;
-        }
-
-        return serverSnapshot.Stun != predictedSnapshot.Stun
-               || Mathf.Abs(serverSnapshot.StunTime - predictedSnapshot.StunTime) > stunTimeCorrectionThreshold
-               || serverSnapshot.Hitstun != predictedSnapshot.Hitstun
-               || serverSnapshot.Rooted != predictedSnapshot.Rooted
-               || serverSnapshot.MovementDisabled != predictedSnapshot.MovementDisabled
-               || serverSnapshot.RepositionBlock != predictedSnapshot.RepositionBlock;
-    }
-
-    private void PruneAcknowledgedClientTicks(int acknowledgedTick)
-    {
-        foreach (var tick in clientInputHistory.Keys.Where(t => t <= acknowledgedTick).ToList())
-        {
-            clientInputHistory.Remove(tick);
-        }
-
-        foreach (var tick in clientPredictedHistory.Keys.Where(t => t < acknowledgedTick).ToList())
-        {
-            clientPredictedHistory.Remove(tick);
-        }
-    }
-
-    private void PruneClientHistory()
-    {
-        while (clientInputHistory.Count > maxStoredClientTicks)
-        {
-            clientInputHistory.Remove(clientInputHistory.Keys.Min());
-        }
-
-        while (clientPredictedHistory.Count > maxStoredClientTicks)
-        {
-            clientPredictedHistory.Remove(clientPredictedHistory.Keys.Min());
-        }
+        if (!prediction.Accepts(hostTick, tick)) return;
+        moveComponent.ApplySnapshot(snapshot);
+        prediction.Restore(hostTick, tick, snapshot, (previous, input) => Simulate(input, true, previous.Tick + 1));
     }
 
     private bool IsLocalOwner()

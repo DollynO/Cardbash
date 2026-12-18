@@ -101,7 +101,7 @@ public partial class CardSystem : Node
             AdvanceServerExhaustion(playerId, player);
         }
 
-        var rng = new Random();
+        var rng = GameplayRandom.Create();
         var cards = new List<Card>();
         foreach (var deckCard in player.Deck.Cards.Where(c =>
                      (IsEligible(player, c.Key) || IsMaxed(player, c.Key)) && GetServerExhaustionCount(playerId, c.Key.EffectGUID) == 0

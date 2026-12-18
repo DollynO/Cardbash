@@ -115,7 +115,7 @@ class PlaytestManager:
         self.godot = candidate
         return candidate
 
-    def launch(self, headless=False, build=True):
+    def launch(self, headless=False, build=True, *, controlled=False, seed=None, output_root=None):
         if not isinstance(headless, bool) or not isinstance(build, bool):
             raise ValueError("headless and build must be booleans.")
         if not sys.platform.startswith("linux"):
@@ -132,13 +132,15 @@ class PlaytestManager:
         elif not (self.project / ".godot/mono/temp/bin/Debug/CardBase.dll").is_file():
             raise ValueError("Build the Debug project before launching with build=false.")
         identifier = uuid.uuid4().hex[:12]
-        directory = self.project / ".godot" / "playtest" / identifier
+        directory = (output_root or self.project / ".godot" / "playtest") / identifier
         directory.mkdir(parents=True, mode=0o700)
         with socket.socket() as reservation:
             reservation.bind(("127.0.0.1", 0))
             port = reservation.getsockname()[1]
         token = secrets.token_hex(32)
         env = os.environ.copy()
+        if seed is not None:
+            env["CARDBASH_EPISODE_SEED"] = str(seed)
         env.update(CARDBASH_PLAYTEST_TOKEN=token, CARDBASH_PLAYTEST_ARTIFACTS=str(directory / "screenshots"),
                    XDG_DATA_HOME=str(directory / "data"), XDG_CONFIG_HOME=str(directory / "config"),
                    XDG_CACHE_HOME=str(directory / "cache"))
@@ -148,7 +150,11 @@ class PlaytestManager:
             args += ["--headless"]
         else:
             args += ["--resolution", "960x540", "--position", f"{80 + len(running) * 100},{80 + len(running) * 80}"]
+        if controlled:
+            args += ["--fixed-fps", "60"]
         args += ["--", f"--playtest-port={port}"]
+        if controlled:
+            args.append("--controlled")
         with (directory / "output.log").open("w") as output:
             process = subprocess.Popen(args, cwd=self.project, env=env, stdout=output, stderr=subprocess.STDOUT)
         instance = Instance(identifier, process, port, token, directory, headless)
@@ -160,8 +166,9 @@ class PlaytestManager:
                 return instance.info()
             except (OSError, ValueError, RuntimeError):
                 time.sleep(0.1)
+        exited = process.poll() is not None
         self.stop(identifier)
-        raise RuntimeError("Bridge did not become ready. Confirm a Debug build and the SceneManager attachment.\n"
+        raise (ChildProcessError if exited else TimeoutError)("Bridge did not become ready. Confirm a Debug build and the SceneManager attachment.\n"
                            + self.logs(identifier)["text"])
 
     def get(self, identifier):
@@ -173,7 +180,7 @@ class PlaytestManager:
         instance = self.get(identifier)
         if instance.process.poll() is not None:
             raise ValueError(f"Instance exited ({instance.process.returncode}); inspect playtest_logs.")
-        if command not in COMMANDS:
+        if command not in COMMANDS and command not in ("reset", "step", "observe", "shutdown"):
             raise ValueError(f"Unknown command: {command}")
         if arguments is not None and not isinstance(arguments, dict):
             raise ValueError("arguments must be an object.")
@@ -266,7 +273,7 @@ class PlaytestManager:
     def call(self, name, arguments):
         images = []
         if name == "playtest_launch":
-            result = self.launch(**arguments)
+            result = self.launch(headless=arguments.get("headless", False), build=arguments.get("build", True))
         elif name == "playtest_instances":
             if arguments:
                 raise ValueError("playtest_instances takes no arguments.")

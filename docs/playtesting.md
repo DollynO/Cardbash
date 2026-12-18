@@ -1,0 +1,42 @@
+# Cardbash harness
+
+Run from the project root on Linux. Set `GODOT_BIN` if Godot 4.7 .NET is outside PATH and ~/Godot. The CLI uses the project Debug build and runs a headless import when .godot/imported is absent. See [Laya setup](../tools/playtest/README.md) for the optional model environment.
+
+```sh
+python3 tools/playtest/runner.py doctor
+python3 tools/playtest/runner.py suite smoke --seed 42
+python3 tools/playtest/runner.py run early
+python3 tools/playtest/runner.py run benchmark
+python3 tools/playtest/harness_test.py
+.venv-playtest/bin/python tools/playtest/runner.py run original --agent local --seed 42 --seconds 6
+python3 tools/playtest/runner.py run negative
+python3 tools/playtest/runner.py replay .godot/playtest/RUN_ID
+python3 tools/playtest/runner.py replay .godot/playtest/RUN_ID --visual
+```
+
+Replace RUN_ID with the printed directory name. For controlled visual replay attach Rider's .NET debugger to the printed Godot PID within ten seconds. Set a breakpoint in Controlled.cs before reset. Keep the same root and arguments. Reply deadlines still apply. The live match starts immediately. The legacy run_laya.py entry point and the MCP server still work.
+
+Each run writes a private ignored directory with scenario.json, build.log, per-process isolated XDG data and logs, actions.jsonl and result.json. The latter includes the revision, dirty flag, module ID, engine and timing. Keep the working tree and engine identical for replay. Treat logs and profiles as local data. The trace contains gameplay choices and checkpoints and omits connection credentials. Exit codes are 0 for pass, 1 for assertion or divergence, 2 for setup/model/protocol errors, 3 for timeout and 4 for engine exit. Negative intentionally fails on tick 68 and replay must fail there too. A missing or empty trace cannot be replayed.
+
+## What was kept
+
+- Scenes/Main.tscn and SceneManager._Ready load the main menu. NetworkManager persists between menu and game. Only TOOLS builds with the playtest port, token and artifact path activate PlaytestBridge.Attach. PlaytestManager.launch in tools/playtest/server.py spawns the engine directly. The old runner displays two Godot windows by default. Python, Laya and the bridge need no editor, terminal wrapper, desktop input or model UI.
+- run_laya.prepare_match starts two peers, prepares separate teams and requests one card per round. LayaPolicy.decide in laya_policy.py consumes PlaytestBridge.Snapshot. During draft it offers unique visible hand entries. During combat it uses the nearest targetable opposing player and charged slots. A sanitized example is `{"health":100,"max_health":100,"enemy_health":100,"distance":2080,"ready_abilities":["Fireball"]}`. Typed questions ask about survival, damage, movement and ability choice. No image or explicit history enters the prompt. The policy normalizes relative movement, thresholds each axis at 0.35 and aims at world coordinates. The bridge also supports viewport coordinates via the inverse canvas transform.
+- PlaytestBridge.SetAction feeds InputEventAction to PlayerInput._Input and _PhysicsProcess. Ability requests validate authority and queue press/release edges. PlayerCharacter._Process consumes them in AbilityComponent.ProcessAbilities with normal cooldowns. MovementPredictionComponent limits direction length and calls MoveComponent.ProcessMovement and MoveAndSlide. No gameplay action writes position or health.
+- The original runner alternated peers until leaving game or a wall deadline with no win assertion. The new live check requires both peers to choose cards and send combat inputs in Combat. Leaving the match unexpectedly fails. The default is 120 seconds and 12 frames per input plus two release frames. The clock continues during inference. The adapter runs once per match in a child with 120 s startup and 30 s decision deadlines. No fallback policy runs. Live trace frame ranges cover observation through response, including inference. Events are checkpoint phase and health changes. Replay uses recorded delays and commands without loading Laya. Teams identify players across random peer IDs. Live positions allow 5 px per axis, two release frames at 150 px/s. Other floats allow 0.1 and discrete fields must match. Network interpolation, input delivery, decision latency and frame pacing can still diverge.
+
+## Controlled boundary
+
+The separate --controlled flag selects WallArena in addons/cardbash_playtest/Controlled.cs. It hides the menu and supplies combat phase and bounds to the real PlayerCharacter scene. The fixture has one static wall and no navigation, enemies or loadout. Health and spawn are initialized once. Two warm-up ticks synchronize physics. The wall starts at x=100. The scaled avatar reaches 2 × (0.75 + 11.5 / 2) = 13 px right of its origin. Six ticks at 150 px/s must move 15 px, then contact must occur at x=87 ±0.1. The press probe counts accepted requests, not casts. The existing multiplayer smoke test checks actual damage.
+
+The authenticated loopback bridge processes one request at a time on the main thread. Ping advertises protocol, module, Hz and mode. Reset once per process, then send the episode ID, next sequence and current tick with observe or step. A step takes 1–600 ticks and a held action set. It emits only changed edges after unpausing and flushes before physics. Fixed FPS 60 pairs one physics pass with one idle pass. Late idle priority 10000 pauses after avatar movement and ability consumption. The response includes completed movement ticks and slide contacts. Deferred signals after this point can appear later. The independent movement server counter must agree. Early stops at tick three, while wall truncates at its tick budget. Shutdown acknowledges before quitting. The manager bounds cleanup of its own children.
+
+SceneTree pause is scoped to the fixture. The always-processing bridge sleeps briefly between idle polls. NetworkManager deadlines and AbilityComponent shared cooldown display use wall clocks. Pausing cannot guarantee suspension of arbitrary timers, async continuations, tweens or network callbacks. The live match keeps their original semantics. Fresh processes discard SceneManager.Instance, event subscriptions, queued inputs, pooled effects and model state. There is no project autoload section. User decks, bindings, lobby settings, arenas and gameplay config stay in instance profiles. GameplayRandom seeds match placement, draft, damage and rewards only for seeded bridge launches. Connection credentials retain their original randomness.
+
+## Local verification, 2026-12-17
+
+Fedora, Ryzen 7 5800X, Godot 4.7.stable.mono.official.5b4e0cb0f, .NET SDK 10.0.115, system Python 3.14.10 and Laya Python 3.12.14. The legacy baseline used `.venv-playtest/bin/python tools/playtest/run_laya.py --headless --seconds 6`. No scenario seed was available. It took 31.71 s including model and build, with 11 decisions, median 300.7 ms. The seeded command above took 28.08 s and produced 12 decisions, median 303.0 ms. Both reached draft and combat without windows or desktop input. These single runs include cache and scheduling differences. They do not establish an inference speedup.
+
+Three Debug headless trials per version used seed 42, 54 scripted requests and 3,068 gameplay ticks. The bridge now checks for pending connections before sleeping and uses a 1 ms idle delay instead of 2 ms. Median step time went from 0.664 s to 0.592 s, or 77.0× to 86.3× real time at 60 Hz. This sums step round trips only, including serialization, with no startup, warm-up, artificial wait or inference. Median per-run median round trip went from 12.38 to 10.92 ms. The final compact reply averaged 272 bytes versus 237 before adding inventory, player and stun checks. Final median incremental build/preparation was 1.09 s, fresh process startup 0.783 s and warm-up 0.125 s. A separate fresh local clone with the changes applied passed smoke after 8.98 s of build and first import (one trial). Long-run RSS and idle CPU were not measured.
+
+The scripted trace matched headlessly and with --visual. The live recording 68338fcb1b49 diverged during replay 937629c9a7bb at frame 216 on team 1 x position (1224.5 expected, 1212 observed). The first two drafts and host movement matched. Frame numbers are local to each process. For stricter network reproduction, record authoritative movement inputs by host tick and replay those deliveries in a separate transport fixture. Keep the live latency check independent.

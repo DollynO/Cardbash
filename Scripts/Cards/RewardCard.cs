@@ -48,13 +48,13 @@ public partial class RewardCard : Card
         if (Effect == RewardEffect.Recharge)
         {
             var abilities = player.AbilityComponent.Abilities.Values.ToArray();
-            var ability = abilities[Random.Shared.Next(abilities.Length)];
+            var ability = abilities[GameplayRandom.Shared.Next(abilities.Length)];
             item.BindTarget(ability.GUID, ability.DisplayName);
         }
         else if (Effect == RewardEffect.DrawWeight)
         {
             var candidates = player.Deck.Cards.Keys.ToArray();
-            var card = candidates[Random.Shared.Next(candidates.Length)];
+            var card = candidates[GameplayRandom.Shared.Next(candidates.Length)];
             item.BindTarget(card.EffectGUID, card.DisplayName);
         }
 

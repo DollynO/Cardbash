@@ -1,0 +1,4 @@
+[gd_scene format=3]
+
+[node name="Player" type="Polygon2D"]
+polygon = PackedVector2Array(-14, -8, -8, -14, 8, -14, 14, -8, 14, 8, 8, 14, -8, 14, -14, 8)

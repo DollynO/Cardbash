@@ -1,5 +1,7 @@
 # Cardbash playtest bridge
 
+For controlled headless smoke, replay, benchmarks and seeded live matches, see the [harness guide](../../docs/playtesting.md).
+
 The local MCP server lets Codex launch Godot instances, operate menus and gameplay,
 inspect replicated state, read logs, and capture screenshots. It requires Python
 3.10+, the .NET SDK, and **Godot 4.7 .NET on Linux**. Manual commands need no Python

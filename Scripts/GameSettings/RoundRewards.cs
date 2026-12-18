@@ -50,7 +50,7 @@ internal partial class RoundRewards(GameManager match) : Node
 
         var alternatives = chaosCards.Where(card => card.EffectGUID != lastChaosId).ToArray();
         if (alternatives.Length > 0) chaosCards = alternatives;
-        var chaos = chaosCards[Random.Shared.Next(chaosCards.Length)];
+        var chaos = chaosCards[GameplayRandom.Shared.Next(chaosCards.Length)];
         lastChaosId = chaos.EffectGUID;
         if (chaos.IsArenaRule)
         {
@@ -114,7 +114,7 @@ internal partial class RoundRewards(GameManager match) : Node
     private static void RollCards(PlayerCharacter player, Offer offer)
     {
         var (outside, normal) = Candidates(player);
-        var rng = Random.Shared;
+        var rng = GameplayRandom.Shared;
         var rolled = RewardItem.Balance.RollCount(rng);
         rng.Shuffle(outside);
         rng.Shuffle(normal);
