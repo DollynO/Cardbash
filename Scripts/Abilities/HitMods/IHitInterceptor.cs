@@ -11,7 +11,10 @@ public readonly struct Hit
     {
         this.Source = source;
         this.Context = context;
-        context.CastEffects = (source as AbilityVolume)?.CastEffects;
+        context.Volume = source as AbilityVolume;
+        context.CastEffects ??= context.Volume?.CastEffects;
+        context.Path ??= context.CastEffects?.Path ?? new Branch();
+        context.Explosion |= context.Family is Items.Chaos.Combustion or Items.Chaos.Aftershock;
     }
 }
 

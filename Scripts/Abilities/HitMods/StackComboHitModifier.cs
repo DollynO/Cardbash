@@ -18,6 +18,7 @@ internal sealed class StackComboHitModifier(
         foreach (var buff in rule.Spends)
         {
             var count = buffs.ConsumeComboStacks(buff);
+            if (hit.Source is PlayerScripts.PlayerCharacter p) p.ItemManagerComponent.Advance(0, count);
             if (count > 0) onSpend?.Invoke(buff, count, hit);
         }
 

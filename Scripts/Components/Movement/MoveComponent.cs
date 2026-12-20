@@ -112,15 +112,26 @@ public partial class MoveComponent : Node2D, IComponent
             }
 
             var character = (PlayerCharacter)Parent;
-            if (replay)
+            // Keep the navigation footprint independent from the combat hurtbox.
+            var body = character.GetNode<CollisionShape2D>("CollisionShape2D");
+            var size = body.Scale;
+            if (size != Vector2.One) body.Scale = Vector2.One;
+            try
             {
-                // Approximate static collisions without moving other bodies or firing slide effects.
-                var motion = character.Velocity * (float)delta;
-                var collision = character.MoveAndCollide(motion, testOnly: true);
-                character.GlobalPosition += collision?.GetTravel() ?? motion;
-                return;
+                if (replay)
+                {
+                    // Approximate static collisions without moving other bodies or firing slide effects.
+                    var motion = character.Velocity * (float)delta;
+                    var collision = character.MoveAndCollide(motion, testOnly: true);
+                    character.GlobalPosition += collision?.GetTravel() ?? motion;
+                    return;
+                }
+                character.MoveAndSlide();
             }
-            character.MoveAndSlide();
+            finally
+            {
+                if (size != Vector2.One) body.Scale = size;
+            }
             if (Multiplayer.IsServer() && character.Match.Phase == MatchPhase.Combat)
                 character.ItemManagerComponent.RecordTravel(character.GetPositionDelta().Length());
         }
@@ -186,7 +197,7 @@ public partial class MoveComponent : Node2D, IComponent
         if (!Multiplayer.IsServer() || repositionBlock || Parent is not PlayerCharacter player
             || !player.Match.HasArenaFloor(position)) return false;
         var body = player.GetNode<CollisionShape2D>("CollisionShape2D");
-        var transform = body.GlobalTransform;
+        var transform = player.GlobalTransform * new Transform2D(body.Rotation, body.Position);
         transform.Origin += position - player.GlobalPosition;
         using var query = new PhysicsShapeQueryParameters2D
         {
@@ -197,17 +208,19 @@ public partial class MoveComponent : Node2D, IComponent
         };
         if (player.GetWorld2D().DirectSpaceState.IntersectShape(query, 1).Count != 0) return false;
         _repositionPosition = Vector2.Zero;
+        if (player.GlobalPosition != position) player.ItemManagerComponent.Moved(player.GlobalPosition);
         player.GlobalPosition = position;
         return true;
     }
 
-    public async void RequestReposition(Vector2 globalPosition, float travelTime)
+    public async void RequestReposition(Vector2 globalPosition, float travelTime, bool voluntary = false)
     {
         if (!Multiplayer.IsServer() || repositionBlock)
         {
             return;
         }
 
+        if (voluntary && Parent is PlayerCharacter p && p.GlobalPosition != globalPosition) p.ItemManagerComponent.Moved(p.GlobalPosition);
         if (travelTime == 0)
         {
             _repositionPosition = globalPosition;

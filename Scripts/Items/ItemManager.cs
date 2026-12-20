@@ -8,6 +8,11 @@ namespace CardBase.Scripts.Items;
 
 public class ItemManager
 {
+    static ItemManager()
+    {
+        foreach (var id in ChaosCatalog.Ids) Items.Add(id, () => new CombatItem(id));
+    }
+
     public readonly static Dictionary<string, Func<BaseCardableObject>> Items = new Dictionary<string, Func<BaseCardableObject>>()
     {
         {ItemIds.EchoHammer, () => new CombatItem(ItemIds.EchoHammer)},

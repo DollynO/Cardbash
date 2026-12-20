@@ -17,6 +17,9 @@ class LoopbackRelay:
         self.socket.bind(("127.0.0.1", 0))
         self.port = self.socket.getsockname()[1]
         self.downstream_bytes = 0
+        self.ip_bytes = [0, 0]
+        self.packets = [0, 0]
+        self.input_packets = 0
         self.dropped = 0
         self.worker = None
 
@@ -45,6 +48,10 @@ class LoopbackRelay:
             if client is None or (upstream and source != client):
                 continue
             received[upstream] += 1
+            self.ip_bytes[upstream] += len(packet) + 28  # IPv4 and UDP headers
+            self.packets[upstream] += 1
+            if upstream and b"CBIS" in packet:
+                self.input_packets += 1
             if not upstream:
                 self.downstream_bytes += len(packet)
             paused = self.upstream_paused if upstream else self.downstream_paused

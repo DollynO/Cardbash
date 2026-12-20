@@ -453,6 +453,7 @@ def main():
         aim = {"x": 2200, "y": 1000}
         command(host, "input", {"aim": aim, "aim_space": "world", "frames": 30})
         assert match.player(host, 1)["aim"] == aim, "Virtual aim did not reach PlayerInput"
+        wait_for(lambda: match.player(host, 1)["abilities"][0]["stacks"] > 0)
         command(host, "input", {"actions": ["Ability1"], "aim": aim, "aim_space": "world", "frames": 3})
         after = wait_for(lambda: (p if (p := match.player(host, client_id))["health"] < before else None))
         wait_for(lambda: abs(match.player(client, client_id)["health"] - after["health"]) < 0.01)

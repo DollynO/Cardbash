@@ -26,7 +26,7 @@ internal sealed record CardPresentation(string Heading, string Face, string Prim
     private static readonly Regex Tokens = new(@"\{(\w+)(?::([\w%]+))?\}");
 
     internal static float RechargeSeconds(float baseSeconds, StatblockComponent stats) =>
-        baseSeconds * (stats?.GetStat(StatType.CooldownReduction) ?? 1);
+        baseSeconds * (stats?.GetStat(StatType.CooldownReduction) ?? 1) * ((stats?.Parent as PlayerCharacter)?.ItemManagerComponent.Recharge ?? 1);
 
     internal static string Escape(string value) => (value ?? "").Replace("[", "[lb]");
     private static string Ink(string value, string color) => $"[color={color}]{value}[/color]";
@@ -91,6 +91,12 @@ internal sealed record CardPresentation(string Heading, string Face, string Prim
             values.Format(upgrades?.ElementAtOrDefault(level - 1) ?? "No additional effect.", colored, level <= tier);
 
         var damage = entry.BaseDamage.GetValueOrDefault();
+        var inventory = (stats?.Parent as PlayerCharacter)?.ItemManagerComponent;
+        if (damage > 0 && inventory != null)
+        {
+            if (entry.GetParam("meleeStrike", 0) > 0) damage += inventory.MeleeBonus;
+            damage *= inventory.OffensiveFactor(id != AbilityIds.IceStormGuid && id != AbilityIds.ChargingBeamGuid);
+        }
         var hit = damage > 0 && id != AbilityIds.SnowballGuid ? values.Amount(damage, type, true) : "";
         var damageLine = $"{hit} damage";
         if (id == AbilityIds.IceStormGuid || id == AbilityIds.ChargingBeamGuid) damageLine = $"{hit} / s";
@@ -124,7 +130,9 @@ internal sealed record CardPresentation(string Heading, string Face, string Prim
                      ("rayRange", "range", "px"), ("duration", "duration", "s"), ("maxDuration", "channel", "s"),
                      ("activationTime", "wind-up", "s") })
         {
-            if (entry.Params?.GetValueOrDefault(key) > 0)
+            if (key == "radius" && entry.Params?.GetValueOrDefault(key) > 0 && inventory?.Reach > 1)
+                facts.Add($"{entry.Params[key] * inventory.Reach:0.##} px radius");
+            else if (entry.Params?.GetValueOrDefault(key) > 0)
                 facts.Add(values.Format("{" + key + ":" + unit + "}") + " " + label);
         }
         var lines = new List<string> { title, Ink(owned != null && !draft ? $"Equipped · {heading}" : heading, Gold),
@@ -176,6 +184,7 @@ internal sealed record CardPresentation(string Heading, string Face, string Prim
         }
         if (card is ItemCard && ItemManager.Create(card.EffectGUID) is Item normal)
         {
+            if (Array.IndexOf(ChaosCatalog.Ids, card.EffectGUID) >= 0) return StackPreview(card.EffectGUID, count + 1, player);
             if (normal.PickModifier is { } mod && player.StatBlock.TryPreviewItem(mod, out var after))
             {
                 var before = player.StatBlock.GetStat(mod.Stat);
@@ -194,10 +203,42 @@ internal sealed record CardPresentation(string Heading, string Face, string Prim
         return description.Heading + " · " + Regex.Replace(description.Face, @"\[/?color[^\]]*\]", "");
     }
 
+    private static string StackPreview(string id, int n, PlayerCharacter player)
+    {
+        var card = (Chaos)Array.IndexOf(ChaosCatalog.Ids, id);
+        var amount = n * card.Power();
+        var value = card switch
+        {
+            Chaos.GlassCannon => $"damage ×{Math.Pow(card.Power(), n):G4}, life ×{Math.Pow(.5, n):G4}",
+            Chaos.OnePunch => $"direct ×{Math.Pow(card.Power(), n):G4}, recharge ×{Math.Pow(2.5, n):G4}",
+            Chaos.MachineGun => $"direct ×{Math.Pow(card.Power(), n):G4}, recharge ×{Math.Pow(.25, n):G4}",
+            Chaos.LivingTitan => $"life ×{1 + amount}, size ×{1 + .75 * n}, speed ×{Math.Pow(.7, n):G4}",
+            Chaos.PetrifiedBlood => $"{Math.Pow(card.Power(), n):P2} now",
+            Chaos.Flamespit => $"{1 - Math.Pow(card.Power(), n):P1} chance",
+            Chaos.RecursiveAmmunition => $"{card.Power() + n} generations",
+            Chaos.InfernalCore => $"Burn ×{1 + (n - 1) * card.Power()}",
+            Chaos.Conductor => $"{n} jumps",
+            Chaos.TitanicStrength => $"+{n * Math.Floor(player.HealthComponent.MaxHealth / Math.Max(1, card.Power()))} melee damage",
+            Chaos.GiantsReach => $"radius ×{1 + amount * .75 * player.ItemManagerComponent.Count(Chaos.LivingTitan):0.##}",
+            Chaos.ImmortalFlesh => $"{amount * player.HealthComponent.MaxHealth:0.##} HP/s, no lifesteal",
+            Chaos.Multishot => $"+{amount} shots",
+            Chaos.SpellOverload => ChaosCatalog.Repeats(n) == 1 ? "1 repeat" : $"{ChaosCatalog.Repeats(n)} repeats",
+            Chaos.Aftershock => $"{amount} Fire damage",
+            Chaos.HardenedSkin => $"−{amount} damage per contact",
+            Chaos.PainToPower => $"{amount:0.##} s per 10 HP",
+            Chaos.BloodNova or Chaos.Overflow => $"×{amount:0.##}",
+            Chaos.ThornKing or Chaos.GiantSlayer or Chaos.Combustion or Chaos.Frenzy or Chaos.Bloodlust or Chaos.ResidualEnergy => $"{amount:P0}",
+            _ => $"{amount:0.##}"
+        };
+        return $"n = {n} · {value}";
+    }
+
     private static string ItemPreview(Card card, PlayerCharacter player)
     {
         var stats = player.StatBlock;
         if (ItemManager.Create(card.EffectGUID) is not Item item) return "";
+        if (Array.IndexOf(ChaosCatalog.Ids, card.EffectGUID) >= 0)
+            return "\n\n" + StackPreview(card.EffectGUID, player.ItemManagerComponent.Count((Chaos)Array.IndexOf(ChaosCatalog.Ids, card.EffectGUID)) + 1, player);
         var mod = item.PickModifier;
         if (mod == null || !stats.TryPreviewItem(mod, out var after)) return "";
         var before = stats.GetStat(mod.Stat);

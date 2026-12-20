@@ -7,11 +7,11 @@ namespace CardBase.Scripts.GameSettings;
 public sealed class CatchupBalance
 {
     public int[] OutsideCountWeights { get; set; } = { 40, 35, 20, 4, 1 };
-    public float ItemPoints { get; set; } = 40;
-    public float PointsPerDamagePercent { get; set; } = 4;
-    public float PointsPerSpeedPercent { get; set; } = 2;
-    public float PointsPerLifestealPercent { get; set; } = 4;
-    public float PointsPerStationaryHpPerSecond { get; set; } = 20;
+    public float ItemPoints { get; set; } = 10;
+    public float PointsPerDamagePercent { get; set; } = 1;
+    public float PointsPerSpeedPercent { get; set; } = .5f;
+    public float PointsPerLifestealPercent { get; set; } = 1;
+    public float PointsPerStationaryHpPerSecond { get; set; } = 5;
     public Dictionary<string, float> FlatBoons { get; set; } = new()
     {
         ["Life"] = 8, ["Armor"] = 10, ["EnergyShield"] = 5, ["MovementSpeed"] = 10, ["CritChance"] = 1

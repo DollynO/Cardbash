@@ -24,6 +24,7 @@ public class PoisonJab : Ability
             && Caller.TryGetComponent(out MoveComponent moveComponent)
             && Caller.TryGetComponent(out AimComponent aimComponent))
         {
+            if (Caller is PlayerCharacter caster) caster.ItemManagerComponent.Moved(caster.GlobalPosition);
             moveComponent.ForcePull(
                 aimComponent.GetProjectileStartPosition(),
                 ConfigParam("venomDashStrength", 650f),

@@ -10,10 +10,13 @@ public class BaseDoTBuff : Buff
     protected DamageType BaseDamageType;
     protected DamageAbleComponent dac;
     private float tickAccumulator;
+    internal Branch Path;
+    internal float Potency = 1;
     internal string OriginName { get; set; }
 
     internal void RecordReapplication(BaseDoTBuff added)
     {
+        if (IsStackable || IsRefreshable) { Path = added.Path; Potency = added.Potency; }
         if ((IsStackable || IsRefreshable) && OriginName != added.OriginName) OriginName = null;
     }
 
@@ -54,9 +57,11 @@ public class BaseDoTBuff : Buff
             return;
         }
 
-        var damage = new Damage { DamageNumber = damagePoint, AilmentChance = 0, Type = BaseDamageType };
+        var damage = new Damage { DamageNumber = damagePoint * Potency, AilmentChance = 0, Type = BaseDamageType };
         var ctx = new HitContext
         {
+            Path = Path,
+            Burning = this is BurnDebuff,
             Source = Caller,
             OriginName = OriginName,
             EffectName = DisplayName,

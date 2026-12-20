@@ -17,11 +17,11 @@ public class Plagueburst : Ability
         {
             if (contagionBurstEnabled)
                 SpawnContagionBurst(hit.Target, buff == CombatCombos.CorruptionStacks
-                    ? typeof(CorruptionDebuff) : typeof(AgonyDebuff), count);
+                    ? typeof(CorruptionDebuff) : typeof(AgonyDebuff), count, hit.Path);
         }));
     }
 
-    private void SpawnContagionBurst(IEntityComponent origin, Type consumedType, int consumedCount)
+    private void SpawnContagionBurst(IEntityComponent origin, Type consumedType, int consumedCount, Branch path)
     {
         if (origin is not Node2D originNode)
         {
@@ -35,7 +35,7 @@ public class Plagueburst : Ability
             Duration = 0f,
             Callbacks = new AbilityVolumeCallbacks
             {
-                OnActivation = (targets, _) => ApplyContagion(targets, origin, consumedType, consumedCount),
+                OnActivation = (targets, _) => ApplyContagion(targets, origin, consumedType, consumedCount, path),
             },
             Owner = Caller,
             AbilityGUID = GUID,
@@ -47,7 +47,7 @@ public class Plagueburst : Ability
         GlobalAbilitySpawner.SpawnAbilityVolume(stats);
     }
 
-    private void ApplyContagion(List<IEntityComponent> targets, IEntityComponent origin, Type consumedType, int consumedCount)
+    private void ApplyContagion(List<IEntityComponent> targets, IEntityComponent origin, Type consumedType, int consumedCount, Branch path)
     {
         foreach (var target in targets)
         {
@@ -63,14 +63,14 @@ public class Plagueburst : Ability
 
             if (consumedType == typeof(CorruptionDebuff))
             {
-                buffManager.ApplyBuff(new CorruptionDebuff(Caller, target) { OriginName = DisplayName });
+                buffManager.ApplyBuff(new CorruptionDebuff(Caller, target) { OriginName = DisplayName, Path = path });
             }
             else if (consumedType == typeof(AgonyDebuff))
             {
                 var stacksToSpread = Math.Min(consumedCount, ConfigParam("contagionAgonyStacks", 2));
                 for (var i = 0; i < stacksToSpread; i++)
                 {
-                    buffManager.ApplyBuff(new AgonyDebuff(Caller, target) { OriginName = DisplayName });
+                    buffManager.ApplyBuff(new AgonyDebuff(Caller, target) { OriginName = DisplayName, Path = path });
                 }
             }
         }

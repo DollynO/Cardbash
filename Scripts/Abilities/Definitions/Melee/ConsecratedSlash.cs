@@ -45,7 +45,7 @@ public class ConsecratedSlash : Ability
         {
             var cast = arg2.CastEffects;
             if (cast != null && playerCharacter is Node targetNode
-                && cast.Spend($"consecrated_{targetNode.GetInstanceId()}", 1, 1) == 0) continue;
+                && cast.Spend($"consecrated_{cast.Path.Repeat}_{targetNode.GetInstanceId()}", 1, 1) == 0) continue;
             var damage = new Damage
             {
                 DamageNumber = (float)BaseDamage,

@@ -5,7 +5,7 @@ namespace CardBase.Scripts.Items;
 
 public partial class EnergyCore : Item
 {
-    private const int StatIncrease = 20;
+    private const int StatIncrease = 50;
     public EnergyCore() : base("3DB74D75-0CDD-4B69-B38C-337ED4CD0A42")
     {
         this.DisplayName = "EnergyCore";

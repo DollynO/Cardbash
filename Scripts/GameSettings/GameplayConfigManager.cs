@@ -86,7 +86,7 @@ public sealed class GameplayConfigEntry
         if (Params == null) return false;
         // An explicit effect value in a host override takes precedence over its budget price.
         if (Params.TryGetValue(name, out value)) return true;
-        var budget = GameplayConfigManager.ActiveConfig?.CatchUp?.ItemPoints ?? 40;
+        var budget = GameplayConfigManager.ActiveConfig?.CatchUp?.ItemPoints ?? 10;
         if (Params.TryGetValue(name + "PointsPerPercent", out var cost) && cost > 0)
         {
             value = budget / cost / 100;

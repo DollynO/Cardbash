@@ -87,7 +87,8 @@ internal static class CombatCombos
         if (!target.TryGetComponent(out BuffManagerComponent buffs)
             || !Evaluate(ability.GUID, ability.UpdateCounter, buffs).IsActive) return;
 
-        buffs.ConsumeComboStacks(FrostStacks);
+        var spent = buffs.ConsumeComboStacks(FrostStacks);
+        if (hit.Context.Source is PlayerCharacter p) p.ItemManagerComponent.Advance(0, spent);
         if (!target.TryGetComponent(out MoveComponent movement) || movement.Stun) return;
         movement.ApplyStun(duration);
         Confirm(hit.Context.Source, hit.Source, ComboCue.Freeze);

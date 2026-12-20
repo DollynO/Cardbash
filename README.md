@@ -14,6 +14,13 @@ For LAN invitations, online play and Ubuntu service setup, see the [multiplayer 
 2. Import [project.godot](project.godot) in the editor and let the first asset import finish.
 3. Build the C# project from the repository root with `dotnet build CardBase.csproj`. In Godot, press **F5** to run the game from its main menu.
 
+## Release builds and server updates
+
+On Linux, run `./cardbash build` for the Linux client and server, or
+`./cardbash build all` to include Windows. Packages appear in `builds/`.
+Run `./cardbash update user@host` to rebuild and restart an existing Ubuntu
+installation. This disconnects players. See the [release guide](docs/multiplayer.md#build-and-update).
+
 ## Develop
 
 Start with the architecture guide to trace a peer from the lobby to the arena, a card from the deck to an ability slot, or a hit through to the round result. For local multiplayer checks, the playtest guide gives commands for launching isolated peers and comparing their state. [Architecture guide](docs/architecture.md) · [Playtest guide](tools/playtest/README.md)

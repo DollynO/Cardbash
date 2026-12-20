@@ -53,6 +53,7 @@ public class IceStorm : Ability
         };
         ApplyVolumeConfig(stats);
         var aoe = GlobalAbilitySpawner.SpawnAbilityVolume(stats);
+        if (Caller is PlayerCharacter owner && aoe != null) owner.ItemManagerComponent.Repeat(stats, aoe, false);
         if (aoe != null)
         {
             activeAoes.Add(aoe);
@@ -73,6 +74,7 @@ public class IceStorm : Ability
         var ctx = new HitContext()
         {
             AbilityGuid = GUID,
+            Periodic = true,
             Source = Caller,
             Target = entity,
             Damages = damageDict

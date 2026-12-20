@@ -45,21 +45,23 @@ public partial class ItemManagerComponent : Node2D, IComponent
 
     internal void ResetCombatItems()
     {
+        ClearChaos();
         chargeDistance = 0;
         SetStormSparks(0, StormSparks.Y);
         projectileCasts = 0;
     }
 
-    internal float Lifesteal { get; private set; }
+    private float rewardSteal;
+    internal float Lifesteal => Count(Chaos.ImmortalFlesh) > 0 ? 0 : rewardSteal + Bonus(Chaos.Bloodlust);
     private float stationaryRate;
 
     internal void RefreshHealingItems()
     {
-        Lifesteal = 0;
+        rewardSteal = 0;
         stationaryRate = 0;
         foreach (var item in Items.OfType<RewardItem>().Where(item => !item.IsDisabled))
         {
-            if (item.Card.Effect == Cards.RewardEffect.Lifesteal) Lifesteal += RewardItem.Balance.Lifesteal;
+            if (item.Card.Effect == Cards.RewardEffect.Lifesteal) rewardSteal += RewardItem.Balance.Lifesteal;
             stationaryRate += item.StationaryRate;
         }
     }
@@ -69,6 +71,7 @@ public partial class ItemManagerComponent : Node2D, IComponent
 
     public override void _PhysicsProcess(double delta)
     {
+        if (Multiplayer.IsServer() && Parent is PlayerCharacter) TickChaos(delta);
         if (stationaryRate <= 0) return;
         if (!Multiplayer.IsServer() || Parent is not PlayerCharacter player ||
             player.Match?.Phase != MatchPhase.Combat || !player.IsTargetable ||
@@ -162,7 +165,11 @@ public partial class ItemManagerComponent : Node2D, IComponent
                 OnHit = (target, shot) => CombatItem.DealItemHit(ability, "Crooked Quiver", target, shot, damage),
             });
             // All shots leave the same muzzle. The bonus bolts pass through other projectiles.
-            if (bolt != null) bolt.CollisionLayer = 0;
+            if (bolt != null)
+            {
+                bolt.CastEffects = player.Match.AbilitySpawner.CurrentCastEffects;
+                bolt.CollisionLayer = 0;
+            }
         }
     }
 
@@ -200,6 +207,7 @@ public partial class ItemManagerComponent : Node2D, IComponent
     private void addNetItem(string guid, Godot.Collections.Dictionary<string, Variant> dict)
     {
         NetItems.Add(guid, NetItem.FromDict(dict));
+        RefreshChaos();
         ItemAdded?.Invoke(this, new ItemEventArgs { InstanceGuid = guid });
     }
 
@@ -214,6 +222,7 @@ public partial class ItemManagerComponent : Node2D, IComponent
     private void removeNetItem(string guid)
     {
         NetItems.Remove(guid);
+        RefreshChaos();
         ItemRemoved?.Invoke(this, new ItemEventArgs { InstanceGuid = guid });
     }
 
@@ -231,6 +240,7 @@ public partial class ItemManagerComponent : Node2D, IComponent
         if (netItem != null)
         {
             netItem.IsDisabled = true;
+            RefreshChaos();
             ItemDisabled?.Invoke(this, new ItemEventArgs { InstanceGuid = itemInstanceGuid });
         }
     }
@@ -249,6 +259,7 @@ public partial class ItemManagerComponent : Node2D, IComponent
         if (netItem != null)
         {
             netItem.IsDisabled = false;
+            RefreshChaos();
             ItemEnabled?.Invoke(this, new ItemEventArgs { InstanceGuid = itemInstanceGuid });
         }
     }

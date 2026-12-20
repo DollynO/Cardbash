@@ -60,6 +60,7 @@ public class ExplodeOnHitModifier : IHitModifier
 
             if (aoe != null)
             {
+                aoe.CastEffects = ctx.CastEffects;
                 activeAoes.Add(aoe);
             }
         }
@@ -120,6 +121,7 @@ public class ExplodeOnHitModifier : IHitModifier
                 Target = entity,
                 AbilityGuid = string.Empty,
                 OriginName = originName,
+                Explosion = true,
                 EffectName = EffectName,
                 Damages = new Dictionary<DamageType, Damage> { [type] = damage }
             };

@@ -133,6 +133,7 @@ public class ChargingBeam : Ability
         var ctx = new HitContext
         {
             AbilityGuid = GUID,
+            Periodic = true,
             SuppressAilments = true,
             Damages = new Dictionary<DamageType, Damage> { [damage.Type] = damage },
             Source = Caller,
@@ -183,7 +184,8 @@ public class ChargingBeam : Ability
             {
                 Source = Caller,
                 Target = entity,
-                AbilityGuid = GUID,
+                OriginName = DisplayName,
+                Explosion = true,
                 SuppressAilments = true,
                 Damages = new Dictionary<DamageType, Damage> { [BaseType] = damage }
             };

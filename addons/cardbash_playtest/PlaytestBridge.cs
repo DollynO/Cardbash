@@ -104,6 +104,20 @@ public partial class PlaytestBridge : Node
         GD.Print($"PLAYTEST_READY port={port}");
     }
 
+    private readonly List<ulong> tickTimes = new();
+    private ulong tickStart;
+    private int peakEntities;
+    private bool measuring;
+
+    private void StartTick() => tickStart = Time.GetTicksUsec();
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (!measuring || tickStart == 0) return;
+        tickTimes.Add(Time.GetTicksUsec() - tickStart);
+        peakEntities = Math.Max(peakEntities, Game?.AbilitySpawner?.SpawnRoot.GetChildCount() ?? 0);
+    }
+
     public override void _Process(double delta)
     {
         if (_controlled) FinishFrame();
@@ -176,7 +190,26 @@ public partial class PlaytestBridge : Node
         switch (command)
         {
             case "ping": return new { version = 1, hz = Engine.PhysicsTicksPerSecond, build = GetType().Module.ModuleVersionId, features = _controlled ? "wall-v1" : "live", pid = OS.GetProcessId(), user_data = OS.GetUserDataDir() };
-            case "state": return Snapshot();
+            case "state":
+                if (!args.TryGetProperty("measure_ticks", out var measure)) return Snapshot();
+                if (measure.GetBoolean())
+                {
+                    Require(!measuring, "Already measuring ticks.");
+                    ProcessPhysicsPriority = 10000;
+                    tickTimes.Clear();
+                    tickStart = 0;
+                    peakEntities = 0;
+                    measuring = true;
+                    GetTree().PhysicsFrame += StartTick;
+                    return Snapshot();
+                }
+                Require(measuring && tickTimes.Count > 0, "No ticks recorded.");
+                GetTree().PhysicsFrame -= StartTick;
+                measuring = false;
+                tickTimes.Sort();
+                return new { ticks = tickTimes.Count, peakEntities,
+                    mean_ms = tickTimes.Average(t => (double)t) / 1000,
+                    p95_ms = tickTimes[(int)Math.Ceiling(.95 * tickTimes.Count) - 1] / 1000.0 };
             case "catalog":
                 return GlobalCardManager.Instance.AbilityCards.Values.Cast<Card>()
                     .Concat(GlobalCardManager.Instance.ItemCards.Values)
@@ -243,6 +276,8 @@ public partial class PlaytestBridge : Node
                     "Every player must prepare a deck and be ready.");
                 var fields = Lobby.Get("gameSettingFields").AsGodotArray<LineEdit>();
                 fields[0].Text = Integer(args, "cards_per_round", 1, 1, 20).ToString();
+                if (args.TryGetProperty("escalating_draft", out var escalating))
+                    Lobby.EscalatingToggle.ButtonPressed = escalating.GetBoolean();
                 if (args.TryGetProperty("points_to_win", out _))
                     fields[1].Text = Integer(args, "points_to_win", 100, 1, 1000).ToString();
                 if (args.TryGetProperty("friendly_fire", out var friendlyFire))
@@ -272,6 +307,12 @@ public partial class PlaytestBridge : Node
             case "choose_card":
                 Require(Game != null, "No match is running.");
                 var guid = Text(args, "guid");
+                if (args.TryGetProperty("stale", out var stale) && stale.GetBoolean())
+                {
+                    Game.CardSystem.RpcId(1, "ReceivePick", -1, guid);
+                    await Frames(3);
+                    return Snapshot();
+                }
                 var cardBox = Game.Hud.Get("_cardBox").AsGodotObject() as Control;
                 var template = Walk(cardBox, 8).OfType<CardTemplate>()
                     .FirstOrDefault(c => c.IsVisibleInTree() && c.Card?.EffectGUID == guid && !c.IsQueuedForDeletion());
@@ -396,11 +437,27 @@ public partial class PlaytestBridge : Node
             case "arena":
                 Require(Game != null, "Requires a match.");
                 await Frames(1);
+                if (args.TryGetProperty("passage", out var passage))
+                {
+                    Require(Multiplayer.IsServer(), "Passage fixtures require the host.");
+                    var center = Point(passage);
+                    foreach (var side in new[] { -1, 1 })
+                    {
+                        var wall = new StaticBody2D { Position = center + Vector2.Down * (32 * side) };
+                        wall.AddChild(new CollisionShape2D { Shape = new RectangleShape2D { Size = new Vector2(70, 16) } });
+                        Game.AddChild(wall);
+                    }
+                }
                 var bounds = Game.GetMapBoundry();
                 var area = Game.GetNode<BattleRoyaleArea>(nameof(BattleRoyaleArea));
                 var camera = GetViewport().GetCamera2D();
                 return new
                 {
+                    centers = Game.AbilitySpawner.SpawnRoot.GetChildren().OfType<AbilityVolume>()
+                        .Select(v => Vec(v.GlobalPosition)).ToArray(),
+                    outlines = Game.AbilitySpawner.SpawnRoot.GetChildren().OfType<AbilityVolume>()
+                        .SelectMany(v => v.GetChildren().OfType<Polygon2D>())
+                        .Select(poly => poly.Polygon.Select(point => point.Length()).DefaultIfEmpty().Max()).ToArray(),
                     bounds = new[] { bounds.Position.X, bounds.Position.Y, bounds.End.X, bounds.End.Y },
                     camera = new[] { camera.LimitLeft, camera.LimitTop, camera.LimitRight, camera.LimitBottom },
                     area = new[] { area.MapPosition.X, area.MapPosition.Y, area.MapPosition.X + area.MapSize.X,
@@ -494,6 +551,9 @@ public partial class PlaytestBridge : Node
             connection = peer?.GetConnectionStatus().ToString() ?? "Disconnected",
             allocated_bytes = GC.GetAllocatedBytesForCurrentThread(),
             physics_frame = Engine.GetPhysicsFrames(), fps = Engine.GetFramesPerSecond(),
+            physics_ms = Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess)*1000,
+            entities = game?.AbilitySpawner?.SpawnRoot.GetChildCount(),
+            projectiles = game?.AbilitySpawner?.SpawnRoot.GetChildren().OfType<Projectile>().Count(),
             viewport = Vec(GetViewport().GetVisibleRect().Size),
             lobby_players = Network.CurrentPlayers.Values.Select(p => new
                 { id = p.PlayerId, name = p.Username, team = p.TeamNumber, ready = p.IsReady, deck = p.SelectedDeck?.DisplayName }).ToArray(),
@@ -501,7 +561,15 @@ public partial class PlaytestBridge : Node
             {
                 id = p.PlayerId, name = p.PlayerName, team = p.TeamId, position = Vec(p.GlobalPosition),
                 velocity = Vec(p.Velocity), health = p.HealthComponent?.CurrentHealth, max_health = p.HealthComponent?.MaxHealth,
+                size = p.GetNode<Node2D>("CollisionShape2D").Scale.X,
+                inventory = p.ItemManagerComponent?.NetItems.Values.Select(i=>i.ItemId).ToArray(),
+                chaos = new { p.ItemManagerComponent.Accepted, p.ItemManagerComponent.Peak, p.ItemManagerComponent.Deferred,
+                    p.ItemManagerComponent.Cycles, p.ItemManagerComponent.DepthLimit, p.ItemManagerComponent.Exhausted },
                 movement_speed = p.StatBlock?.GetStat(StatType.MovementSpeed),
+                armor = p.StatBlock?.GetStat(StatType.Armor),
+                energy_shield = p.StatBlock?.GetStat(StatType.EnergyShield),
+                crit_chance = p.StatBlock?.GetStat(StatType.CritChance),
+                ailment_chance = p.StatBlock?.GetStat(StatType.GlobalAilmentChance),
                 fire_bonus = p.StatBlock?.GetStat(StatType.DmgFireBonus),
                 deck = p.Deck?.Cards.ToDictionary(pair => pair.Key.EffectGUID, pair => pair.Value.Count),
                 reconciliations = p.TryGetComponent(out MovementPredictionComponent prediction) ? prediction.ReconciliationCount : 0,
@@ -627,6 +695,7 @@ public partial class PlaytestBridge : Node
 
     public override void _ExitTree()
     {
+        if (measuring) GetTree().PhysicsFrame -= StartTick;
         _stopping = true;
         if (_active == this) _active = null;
         ReleaseActions();

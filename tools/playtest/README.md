@@ -182,6 +182,29 @@ instance is running. Stop all instances before testing code changes. It manages
 at most four processes and stops them on MCP stdin EOF or normal server shutdown.
 Force-killing the MCP process may require manually stopping its Godot children.
 
+## Combat traffic
+
+Run `dotnet build CardBase.csproj` and then `python3 tools/playtest/traffic_test.py`.
+The test uses one dedicated server and two headless clients on loopback. Each
+client has its own UDP relay with no added latency or loss. Rates include the
+UDP payload and 28 bytes per datagram for UDP and IPv4. The test averages
+the two players and counts packets containing movement commands separately.
+
+Measured per player in decimal KB/s on Linux with 60 Hz physics and a 60 FPS
+client cap. Upload runs from client to server. Both players alternate direction
+every 30 physics frames during movement. Neither casts during the measurement.
+
+| Combat interval | Upload before | Upload after | Download before | Download after | Combined reduction |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Standing still, 8 s | 10.82 | 0.15 | 6.77 | 0.84 | 94.4% |
+| Moving, eight 30-frame inputs | 20.94 | 13.54 | 14.54 | 10.85 | 31.2% |
+| Stopped again, 5 s | 11.21 | 0.15 | 6.90 | 0.85 | 94.5% |
+
+These are sample measurements. The regression checks cover idle suppression,
+active command rate, exact aim replication and a two-frame tap after idle.
+Use matching builds on the server and all clients after changing the input
+synchronizer's property list.
+
 ## Verification
 
 ```sh

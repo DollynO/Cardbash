@@ -8,6 +8,7 @@ namespace CardBase.Scripts.Abilities;
 
 public class Snowball : ProjectileAbility
 {
+    protected override bool OffensiveVolley => false;
     private float UpdateSizeIncrease = 1f;
     public Snowball(PlayerCharacter creator) : base(AbilityIds.SnowballGuid, creator)
     {

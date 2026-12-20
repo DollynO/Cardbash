@@ -49,7 +49,9 @@ public class FireSlash : Ability
             };
             var ctx = new HitContext()
             {
-                AbilityGuid = GUID,
+                AbilityGuid = arg2.IsMeleeStrike ? GUID : null,
+                OriginName = DisplayName,
+                Explosion = !arg2.IsMeleeStrike,
                 Target = playerCharacter,
                 Damages = damageDict,
                 Source = Caller,
@@ -73,7 +75,13 @@ public class FireSlash : Ability
                 Callbacks = new AbilityVolumeCallbacks { OnActivation = OnActivation },
             };
             ApplyVolumeConfig(stats);
-            GlobalAbilitySpawner.SpawnAbilityVolume(stats)?.InheritCastEffects(arg2);
+            if (Caller is PlayerCharacter caster && arg2.CastEffects is { } cast)
+                caster.ItemManagerComponent.Wildfire(cast.Path, path =>
+                {
+                    if (!caster.IsTargetable) return;
+                    var blast = GlobalAbilitySpawner.SpawnAbilityVolume(stats);
+                    if (blast != null) blast.CastEffects = cast.Fork(path);
+                });
         }
     }
 

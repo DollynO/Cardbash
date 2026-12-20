@@ -30,10 +30,15 @@ public class Meteor : Ability
         CurrentStack = 0;
         var aim = aimComponent.GetPlayerMouesPosition(ConfigParam("range", 600f));
         var map = (Caller as PlayerCharacter)?.Match.GetMapBoundry();
-        var spread = ConfigParam("impactSpread", 115f);
+        // Keep the host spread setting in pixels at the original 70px impact radius.
+        var radius = ConfigParam("radius", 70f) * ((Caller as PlayerCharacter)?.ItemManagerComponent.Reach ?? 1);
+        var spread = ConfigParam("impactSpread", 115f) * radius / 70f;
+        var random = GameplayRandom.Shared;
         for (var i = 0; i < impacts; i++)
         {
-            var offset = i == 0 ? Vector2.Zero : Vector2.FromAngle((i - 1) * Mathf.Tau / (impacts - 1)) * spread;
+            // Square root makes equal areas equally likely throughout the disc.
+            var offset = i == 0 ? Vector2.Zero :
+                Vector2.FromAngle(random.NextSingle() * Mathf.Tau) * (Mathf.Sqrt(random.NextSingle()) * spread);
             var position = aim + offset;
             if (map is { } bounds) position = position.Clamp(bounds.Position, bounds.End);
             var stats = new AbilityVolumeStats
@@ -53,7 +58,8 @@ public class Meteor : Ability
             };
             ApplyVolumeConfig(stats);
             if (UpdateCounter >= 2) stats.Duration = ConfigParam("scorchDuration", 2.5f);
-            GlobalAbilitySpawner.SpawnAbilityVolume(stats);
+            var area = GlobalAbilitySpawner.SpawnAbilityVolume(stats);
+            if (Caller is PlayerCharacter owner && area != null) owner.ItemManagerComponent.Repeat(stats, area, false);
         }
     }
 
@@ -82,6 +88,7 @@ public class Meteor : Ability
         };
         var hit = new HitContext
         {
+            Explosion = !scorch,
             AbilityGuid = scorch ? null : GUID,
             OriginName = DisplayName,
             EffectName = scorch ? "Scorched Ground" : null,

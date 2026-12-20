@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Build Cardbash releases or update an existing Ubuntu installation."""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parent
+OUT = ROOT / "builds"
+SERVER = "Cardbash-server-linux.tar.gz"
+
+
+def editor():
+    if os.getenv("GODOT_BIN"):
+        return os.environ["GODOT_BIN"]
+    candidates = sorted((Path.home() / "Godot").glob("**/Godot_v4.7*mono*linux.x86_64"))
+    for path in [*candidates, shutil.which("godot-mono"), shutil.which("godot4"), shutil.which("godot")]:
+        if path and os.access(path, os.X_OK):
+            return str(path)
+    raise RuntimeError("Set GODOT_BIN to your Godot 4.7 .NET editor executable.")
+
+
+def export(work, windows=False):
+    preset = "Windows Desktop" if windows else "Linux"
+    folder = work / preset
+    folder.mkdir()
+    binary = folder / ("CardBash.exe" if windows else "CardBash.x86_64")
+    env = os.environ.copy()
+    # Support the project-local templates as well as a normal editor installation.
+    cache = ROOT / ".godot/session-export"
+    template = "windows_release_x86_64.exe" if windows else "linux_release.x86_64"
+    if (cache / "data/godot/export_templates/4.7.stable.mono" / template).is_file():
+        for key in ("DATA", "CONFIG", "CACHE"):
+            env[f"XDG_{key}_HOME"] = str(cache / key.lower())
+    log = OUT / ("windows.log" if windows else "linux.log")
+    godot = editor()
+    print(f"Exporting {preset} using {godot}", flush=True)
+    with log.open("w") as stream:
+        result = subprocess.run([godot, "--headless", "--path", ROOT, "--export-release", preset, binary],
+                                env=env, stdout=stream, stderr=subprocess.STDOUT)
+    if (result.returncode or "ERROR:" in log.read_text(errors="replace") or not binary.is_file()
+            or (not windows and not binary.with_suffix(".pck").is_file())
+            or not list(folder.glob("data_*/CardBase.dll"))):
+        raise RuntimeError(f"Export failed. Check {log} and the matching Godot 4.7 .NET export templates.")
+    return folder
+
+
+def package(folder, filename):
+    # Publish only complete archives. The staging folder is on the same filesystem.
+    fmt, suffix = ("zip", ".zip") if filename.endswith(".zip") else ("gztar", ".tar.gz")
+    archive = shutil.make_archive(str(folder.parent / filename.removesuffix(suffix)), fmt, folder)
+    Path(archive).replace(OUT / filename)
+    print(f"Built {OUT / filename}", flush=True)
+
+
+def build(target):
+    OUT.mkdir(exist_ok=True)
+    (OUT / ".gdignore").touch()
+    with tempfile.TemporaryDirectory(dir=OUT) as temp:
+        work = Path(temp)
+        if target != "windows":
+            linux = export(work)
+            if target != "server":
+                package(linux, "Cardbash-client-linux.tar.gz")
+            if target != "client":
+                launcher = linux / "start-server.sh"
+                launcher.write_text('#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexec ./CardBash.x86_64 --headless -- --server\n')
+                launcher.chmod(0o755)
+                package(linux, SERVER)
+        if target in ("windows", "all"):
+            package(export(work, windows=True), "Cardbash-client-windows.zip")
+
+
+def update(host):
+    if not host or not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.@-]*", host):
+        raise RuntimeError("Supply user@hostname or an SSH alias, or set CARDBASH_SSH.")
+    print("Updating cardbash.service will disconnect current players.", flush=True)
+    archive = OUT / SERVER
+    installer = ROOT / "deploy/update.sh"
+    with tempfile.TemporaryDirectory() as temp:
+        checksums = Path(temp) / "SHA256SUMS"
+        with checksums.open("w") as stream:
+            for path in (archive, installer):
+                digest = hashlib.sha256()
+                with path.open("rb") as source:
+                    for data in iter(lambda: source.read(1024 * 1024), b""):
+                        digest.update(data)
+                print(digest.hexdigest(), path.name, file=stream)
+        remote = subprocess.check_output(["ssh", host, "mktemp -d /tmp/cardbash.XXXXXXXXXX"], text=True).strip()
+        if not re.fullmatch(r"/tmp/cardbash\.[a-zA-Z0-9]{10}", remote):
+            raise RuntimeError("Unexpected remote staging path.")
+        try:
+            subprocess.run(["scp", archive, installer, checksums, f"{host}:{remote}/"], check=True)
+            subprocess.run(["ssh", "-t", host, f"cd {remote} && sha256sum -c SHA256SUMS && "
+                            f"mkdir game && tar -xzf {SERVER} -C game && sudo bash update.sh"], check=True)
+        finally:
+            subprocess.run(["ssh", host, f"rm -rf -- {remote}"], check=False)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    builder = commands.add_parser("build", help="Build Linux client and server by default")
+    builder.add_argument("target", nargs="?", default="linux", choices=["linux", "client", "server", "windows", "all"])
+    deploy = commands.add_parser("update", help="Build, upload and restart the Ubuntu server (disconnects players)")
+    deploy.add_argument("host", nargs="?", default=os.getenv("CARDBASH_SSH"), help="user@host or SSH alias")
+    deploy.add_argument("--windows", action="store_true", help="Also build the matching Windows client")
+    args = parser.parse_args()
+    if args.action == "build":
+        build(args.target)
+    else:
+        if not args.host:
+            parser.error("Provide an SSH host or set CARDBASH_SSH.")
+        build("all" if args.windows else "linux")
+        update(args.host)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
+        sys.exit(str(error))

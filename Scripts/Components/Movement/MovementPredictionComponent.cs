@@ -30,6 +30,12 @@ public partial class MovementPredictionComponent : Node2D, IComponent
     private MoveComponent moveComponent;
 
     private int serverTick;
+    private const int StopTailTicks = 6;
+    private const double OwnerHeartbeat = 0.25;
+    private int neutralTicks;
+    private MovementSnapshot? lastOwnerState;
+    private bool repeatOwnerState;
+    private double ownerElapsed;
 
 #if TOOLS
     internal int ServerTicks => serverTick;
@@ -86,8 +92,20 @@ public partial class MovementPredictionComponent : Node2D, IComponent
     {
         if (prediction.Tick == 0) return;
         bool udp = Network.ActiveProfile == Profile.Udp;
-        if (!prediction.Full)
-            prediction.Predict(Sample(), (_, input) => Simulate(input, false, prediction.Latest));
+        var controls = Sample();
+        if (controls != default || character.Velocity != Vector2.Zero) neutralTicks = 0;
+        if (neutralTicks >= StopTailTicks)
+        {
+            // Keep local physics running without creating missing sequence numbers.
+            // Retry the final UDP batch until the server acknowledges the stop.
+            moveComponent.ProcessMovement(delta, Vector2.Zero);
+            if (!udp || prediction.Pending == 0) return;
+        }
+        else if (!prediction.Full)
+        {
+            prediction.Predict(controls, (_, input) => Simulate(input, false, prediction.Latest));
+            if (controls == default) neutralTicks++;
+        }
         else if (!udp) return;
 
         var packet = Wire.Input(prediction.Latest, prediction.Batch(udp ? Mathf.Clamp(Network.CommandsPerPacket, 1, 16) : 1));
@@ -111,8 +129,24 @@ public partial class MovementPredictionComponent : Node2D, IComponent
         serverTick++;
         moveComponent.ProcessMovement(delta, Direction(IsLocalOwner() ? Sample() : stream.Advance()));
 
+        ownerElapsed += delta;
         if (!IsLocalOwner() && !character.IsQueuedForDeletion() && serverTick % Mathf.Clamp(Network.SnapshotTicks, 1, 60) == 0)
-            SendServerSnapshot(moveComponent.CreateSnapshot(stream.Ack));
+        {
+            var snapshot = moveComponent.CreateSnapshot(stream.Ack);
+            // Expired force timers continue counting down. Compare them as zero
+            // without altering the state sent for reconciliation.
+            var state = snapshot with { ForceDecayTime = Mathf.Max(0, snapshot.ForceDecayTime) };
+            // Keep startup at full cadence until the first input arrives. Repeat
+            // the final state once at normal cadence in case its packet was lost.
+            bool changed = state != lastOwnerState;
+            if (stream.Ack == 0 || changed || repeatOwnerState || ownerElapsed >= OwnerHeartbeat)
+            {
+                SendServerSnapshot(snapshot);
+                repeatOwnerState = changed;
+                lastOwnerState = state;
+                ownerElapsed = 0;
+            }
+        }
 
         observerElapsed += delta;
         if (observerElapsed + 1e-6 < ObserverInterval) return;

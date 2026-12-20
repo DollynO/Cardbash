@@ -46,8 +46,6 @@ public partial class PlayerInput : MultiplayerSynchronizer
     [Export]
     public Node2D LookAtRotation;
 
-    [Export] public float LookAtRotationValue;
-
     [Export] public Vector2 ClientGlobalMousePosition;
 
     public override void _Ready()
@@ -92,7 +90,6 @@ public partial class PlayerInput : MultiplayerSynchronizer
             LookAtRotation.Rotation,
             desiredRotation,
             GetAimRotationSpeed());
-        LookAtRotationValue = LookAtRotation.Rotation;
     }
 
     private float GetAimRotationSpeed()

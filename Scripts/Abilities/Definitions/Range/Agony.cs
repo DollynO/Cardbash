@@ -47,7 +47,7 @@ public class Agony : ProjectileAbility
     {
         if (ec.TryGetComponent<BuffManagerComponent>(out var buffManager))
         {
-            ApplyAgony(buffManager, ec);
+            ApplyAgony(buffManager, ec, source.CastEffects?.Path);
         }
 
         if (UpdateCounter != 2) return;
@@ -69,6 +69,7 @@ public class Agony : ProjectileAbility
         var aoe = GlobalAbilitySpawner.SpawnAbilityVolume(stats);
         if (aoe != null)
         {
+            aoe.InheritCastEffects(source);
             activeAoes.Add(aoe);
         }
     }
@@ -79,17 +80,17 @@ public class Agony : ProjectileAbility
         {
             if (ec.TryGetComponent<BuffManagerComponent>(out var buffManager))
             {
-                ApplyAgony(buffManager, ec);
+                ApplyAgony(buffManager, ec, arg2.CastEffects?.Path);
             }
         }
     }
 
-    private void ApplyAgony(BuffManagerComponent buffManager, IEntityComponent target)
+    private void ApplyAgony(BuffManagerComponent buffManager, IEntityComponent target, Branch path)
     {
         var stackCount = UpdateCounter >= 1 ? 4 : 1;
         for (var i = 0; i < stackCount; i++)
         {
-            buffManager.ApplyBuff(new CardBase.Scripts.Abilities.Buffs.DoTs.Agony(Caller, target) { OriginName = DisplayName });
+            buffManager.ApplyBuff(new CardBase.Scripts.Abilities.Buffs.DoTs.Agony(Caller, target) { OriginName = DisplayName, Path = path });
         }
     }
 

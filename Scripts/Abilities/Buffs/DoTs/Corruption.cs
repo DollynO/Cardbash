@@ -60,6 +60,7 @@ public class Corruption : BaseDoTBuff
         next.BuffManagerComponent.ApplyBuff(new Corruption(Caller, next)
         {
             OriginName = OriginName,
+            Path = Path,
             InheritedDuration = RemainingDuration,
         });
     }

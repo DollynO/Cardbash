@@ -60,7 +60,7 @@ public partial class GameFlowController : Node
     private void BeginDraw()
     {
         draw++;
-        match.CardSystem.DrawCards(5);
+        match.CardSystem.DrawCards(5, round, draw);
     }
 
     public override void _Process(double delta)
@@ -73,7 +73,7 @@ public partial class GameFlowController : Node
 
         if (match.CardSystem.HasPendingPicks) return;
         match.CardSystem.ApplyPicks();
-        if (draw < match.Settings.CardsPerRound)
+        if (draw < match.Settings.Draws(round))
         {
             BeginDraw();
             return;

@@ -28,6 +28,7 @@ public class EscapeJump : Ability
                 GetSmokeAoe().Spawn(jumpOrigin);
             }
 
+            if (Caller is PlayerCharacter p) p.ItemManagerComponent.Moved(jumpOrigin);
             moveComponent.Knockback(
                 aimComponent.GetProjectileStartPosition(),
                 ConfigParam("strength", 1000f),

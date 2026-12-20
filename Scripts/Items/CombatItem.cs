@@ -54,9 +54,9 @@ public sealed class CombatItem : Item
                     DealItemHit(ability, "Echo Hammer", target, volume, damage);
             }
             if (wave < copies && player.Match.Phase == MatchPhase.Combat && player.IsTargetable)
-                player.Match.AbilitySpawner.SpawnAbilityVolume(imprint);
+                player.Match.AbilitySpawner.SpawnAbilityVolume(imprint, prepared: true)?.InheritCastEffects(original);
         };
-        player.Match.AbilitySpawner.SpawnAbilityVolume(imprint);
+        player.Match.AbilitySpawner.SpawnAbilityVolume(imprint, prepared: true)?.InheritCastEffects(original);
     }
 
     internal static void DealItemHit(Ability ability, string itemName, IEntityComponent target,

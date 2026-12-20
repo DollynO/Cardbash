@@ -185,9 +185,9 @@ public partial class Hud : CanvasLayer
             AnchorRight = 0.5f,
             AnchorBottom = 0f,
             OffsetLeft = -80f,
-            OffsetTop = 8f,
+            OffsetTop = 34f,
             OffsetRight = 80f,
-            OffsetBottom = 34f,
+            OffsetBottom = 60f,
         };
         _fpsLabel.AddThemeFontSizeOverride("font_size", 18);
         _fpsLabel.AddThemeColorOverride("font_color", Colors.White);
@@ -395,6 +395,7 @@ public partial class Hud : CanvasLayer
     
     private void update_hand_cards(object sender, DrawCardEventArgs args)
     {
+        if (_gameManager.Settings.EscalatingDraft) _roundLabel.Text = _gameManager.CardSystem.Progress;
         _clear_card_box();
         cardTemplates.Clear();
         ShowDrawUi(true);
@@ -415,7 +416,8 @@ public partial class Hud : CanvasLayer
                 continue;
             }
 
-            var card = player?.Deck.Cards.Keys.FirstOrDefault(c => c.EffectGUID == kvp.guid);
+            var card = player?.Deck.Cards.Keys.FirstOrDefault(c => c.EffectGUID == kvp.guid)
+                ?? GlobalCardManager.Instance.ItemCards.GetValueOrDefault(kvp.guid);
 
             if (card == null)
             {

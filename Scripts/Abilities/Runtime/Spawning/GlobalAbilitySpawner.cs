@@ -133,12 +133,16 @@ public partial class GlobalAbilitySpawner : Node2D
 
     internal AbilityCastEffects CurrentCastEffects { get; set; }
 
-    public AbilityVolume SpawnAbilityVolume(AbilityVolumeStats stats)
+    public AbilityVolume SpawnAbilityVolume(AbilityVolumeStats stats, bool prepared = false)
     {
         if (!Multiplayer.IsServer()) return null;
 
         stats.NormalizeForSpawn();
+        if (!prepared)
+        {
         ApplyVolumeModifiers(stats);
+            if (stats.Owner is PlayerCharacter p && stats.Speed == 0) stats.Radius *= p.ItemManagerComponent.Reach;
+        }
         stats.NormalizeForSpawn();
         var node = Spawn(new SpawnData
         {
@@ -225,9 +229,17 @@ public partial class GlobalAbilitySpawner : Node2D
             : spawnRequest.StartPosition;
     }
 
+    internal Node SpawnRoot => abilitySpawner.GetNode(abilitySpawner.SpawnPath);
+
     public void ClearSpawns(IEntityComponent owner = null)
     {
-        var root = abilitySpawner.GetNode(abilitySpawner.SpawnPath);
+        if (owner == null)
+        {
+            outgoingRings.Clear();
+            rings.Clear();
+            QueueRedraw();
+        }
+        var root = SpawnRoot;
         foreach (var node in root.GetChildren())
         {
             if (owner == null || node is AbilityVolume volume && volume.Caster == owner

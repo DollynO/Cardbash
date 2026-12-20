@@ -13,7 +13,14 @@ public interface IHitModifier
 
 internal sealed class AbilityCastEffects
 {
+    private Branch path;
+    internal Branch Path { get => path ??= new Branch(); init => path = value; }
     private Dictionary<string, float> spent;
+    internal AbilityCastEffects Fork(Branch path)
+    {
+        spent ??= new();
+        return new() { Path = path, spent = spent };
+    }
 
     internal float Spend(string effectId, float requested, float cap)
     {
@@ -26,6 +33,11 @@ internal sealed class AbilityCastEffects
 
 public class HitContext
 {
+    internal AbilityVolume Volume;
+    internal Branch Path;
+    internal Items.Chaos? Family;
+    internal bool Burning, Explosion, Periodic;
+    internal bool Direct => !Periodic && (!string.IsNullOrEmpty(AbilityGuid) || Volume is Projectile);
     public IEntityComponent Source { get; set; }
     public string AbilityGuid { get; set; }
     // Secondary effects can retain the originating ability without triggering its on-hit modifiers again.

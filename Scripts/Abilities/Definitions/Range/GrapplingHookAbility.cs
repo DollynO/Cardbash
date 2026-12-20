@@ -6,6 +6,7 @@ namespace CardBase.Scripts.Abilities;
 
 public class GrapplingHookAbility : ProjectileAbility
 {
+    protected override bool OffensiveVolley => false;
     public GrapplingHookAbility(PlayerCharacter creator) : base(AbilityIds.GrapplingHookGuid, creator)
     {
     }

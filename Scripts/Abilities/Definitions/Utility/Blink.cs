@@ -31,7 +31,7 @@ public class Blink : Ability
                 SpawnAfterimage(startPosition);
             }
 
-            moveComponent.RequestReposition(targetPosition, ConfigParam("repositionDelay", 0f));
+            moveComponent.RequestReposition(targetPosition, ConfigParam("repositionDelay", 0f), voluntary: true);
         }
     }
 

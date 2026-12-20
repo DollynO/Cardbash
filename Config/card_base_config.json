@@ -11,6 +11,7 @@
       "maxStack": 1,
       "baseAilmentChance": 0,
       "params": {
+        "meleeStrike": 1,
         "range": 360,
         "targetRadius": 64,
         "behindDistance": 52,
@@ -29,12 +30,13 @@
       "displayName": "Soul Harvest",
       "description": "Reap enemies with a Darkness sweep. Fragments scatter within {fragmentSpawnRadius:px} of each enemy hit. Collect them within {fragmentLifetime:s} to heal {fragmentHeal} life and gain a soul stack for this round.",
       "iconPath": "res://Sprites/SkillIcons/Dark/14_Reaper's_Scythe.png",
-      "cooldown": 3,
+      "cooldown": 3.5,
       "baseDamage": 16,
       "damageType": 5,
       "maxStack": 1,
       "baseAilmentChance": 0,
       "params": {
+        "meleeStrike": 1,
         "radius": 145,
         "angle": 120,
         "activationTime": 0.2,
@@ -57,7 +59,7 @@
       "displayName": "Fireball",
       "description": "Launch a fireball at the target.",
       "iconPath": "res://Sprites/SkillIcons/Fire/7_Fireball.png",
-      "cooldown": 1.5,
+      "cooldown": 2.5,
       "baseDamage": 16,
       "damageType": 2,
       "maxStack": 1,
@@ -118,7 +120,7 @@
       "displayName": "Grappling Hook",
       "description": "Hook a target and pull it toward you.",
       "iconPath": "res://Sprites/SkillIcons/Metal/17_Magnet.png",
-      "cooldown": 9,
+      "cooldown": 6,
       "baseDamage": 0,
       "damageType": 0,
       "params": {
@@ -144,7 +146,7 @@
       "displayName": "Corrupted Bolt",
       "description": "Inflict Corruption for {corruptionDamage} over {corruptionTime}.",
       "iconPath": "res://Sprites/SkillIcons/Dark/17_The power_of_darkness.png",
-      "cooldown": 6,
+      "cooldown": 5,
       "baseDamage": 0,
       "damageType": 5,
       "maxStack": 1,
@@ -175,7 +177,7 @@
       "displayName": "Agony",
       "description": "Apply Agony for {agonyDamage} over {agonyTime} per stack.",
       "iconPath": "res://Sprites/SkillIcons/Dark/7_Black_Label.png",
-      "cooldown": 5,
+      "cooldown": 2,
       "baseDamage": 0,
       "damageType": 5,
       "params": {
@@ -208,7 +210,7 @@
       "displayName": "Orbiting Ice Shard",
       "description": "Grow orbiting shards that strike on contact.",
       "iconPath": "res://Sprites/SkillIcons/Snow/16_Ice_Ball.png",
-      "cooldown": 3.5,
+      "cooldown": 3,
       "baseDamage": 14,
       "damageType": 3,
       "maxStack": 3,
@@ -282,7 +284,7 @@
       "displayName": "Snowball",
       "description": "Roll a growing snowball that slows on contact.",
       "iconPath": "res://Sprites/SkillIcons/Snow/16_Ice_Ball.png",
-      "cooldown": 6,
+      "cooldown": 5,
       "baseDamage": 1,
       "damageType": 3,
       "params": {
@@ -313,10 +315,11 @@
       "displayName": "Fire Slash",
       "description": "Sweep a fiery arc in front of you.",
       "iconPath": "res://Sprites/SkillIcons/Fire/10_Fire_Tongue.png",
-      "cooldown": 2,
+      "cooldown": 4.5,
       "baseDamage": 30,
       "damageType": 2,
       "params": {
+        "meleeStrike": 1,
         "radius": 200,
         "angle": 120,
         "angleOffset": 0,
@@ -340,6 +343,7 @@
       "baseDamage": 38,
       "damageType": 4,
       "params": {
+        "meleeStrike": 1,
         "radius": 300,
         "angle": 20,
         "angleOffset": 0,
@@ -364,10 +368,11 @@
       "displayName": "Consecrated Slash",
       "description": "Strike in four directions at once.",
       "iconPath": "res://Sprites/SkillIcons/Holy/11_Holy_Wave.png",
-      "cooldown": 2,
+      "cooldown": 5,
       "baseDamage": 28,
       "damageType": 6,
       "params": {
+        "meleeStrike": 1,
         "radius": 200,
         "angle": 45,
         "angleOffset": 0,
@@ -391,10 +396,11 @@
       "displayName": "Poison Jab",
       "description": "Jab in a short arc that can inflict Poison.",
       "iconPath": "res://Sprites/SkillIcons/Poison/20_Poison_Bone.png",
-      "cooldown": 3,
+      "cooldown": 4,
       "baseDamage": 20,
       "damageType": 1,
       "params": {
+        "meleeStrike": 1,
         "radius": 200,
         "angle": 120,
         "angleOffset": 0,
@@ -418,10 +424,11 @@
       "displayName": "Dark Edge",
       "description": "Consume darkness effects to power your strike.",
       "iconPath": "res://Sprites/SkillIcons/Dark/10_Dark_Blade.png",
-      "cooldown": 4,
+      "cooldown": 3,
       "baseDamage": 8,
       "damageType": 5,
       "params": {
+        "meleeStrike": 1,
         "radius": 200,
         "angle": 160,
         "angleOffset": 0,
@@ -452,6 +459,7 @@
       "damageType": 3,
       "baseAilmentChance": 0.25,
       "params": {
+        "meleeStrike": 1,
         "radius": 250,
         "angle": 45,
         "angleOffset": 0,
@@ -475,10 +483,11 @@
       "displayName": "Plagueburst",
       "description": "Detonate Corruption and Agony stacks.",
       "iconPath": "res://Sprites/SkillIcons/Dark/15_Rod_of_Darkness.png",
-      "cooldown": 8,
+      "cooldown": 4.5,
       "baseDamage": 8,
       "damageType": 5,
       "params": {
+        "meleeStrike": 1,
         "radius": 220,
         "angle": 90,
         "angleOffset": 0,
@@ -502,7 +511,7 @@
       "displayName": "Blink",
       "description": "Teleport toward your aim point.",
       "iconPath": "res://Sprites/SkillIcons/Lightning/9_Lightning_Strike.png",
-      "cooldown": 7,
+      "cooldown": 5,
       "baseDamage": 0,
       "damageType": 4,
       "params": {
@@ -526,7 +535,7 @@
       "displayName": "Escape Jump",
       "description": "Leap backward, away from your aim point.",
       "iconPath": "res://Sprites/SkillIcons/Metal/17_Magnet.png",
-      "cooldown": 8,
+      "cooldown": 4,
       "baseDamage": 0,
       "damageType": 0,
       "params": {
@@ -548,7 +557,7 @@
       "displayName": "Stealth walk",
       "description": "Vanish for {stealthDuration:s}. Using another ability reveals you.",
       "iconPath": "res://Sprites/SkillIcons/Dark/16_Shadow.png",
-      "cooldown": 15,
+      "cooldown": 9,
       "baseDamage": 0,
       "damageType": 5,
       "params": {
@@ -567,7 +576,7 @@
       "displayName": "Aegis",
       "description": "Grow shields that block incoming projectiles.",
       "iconPath": "res://Sprites/SkillIcons/Holy/15_Holy_Shield.png",
-      "cooldown": 12,
+      "cooldown": 6,
       "baseDamage": 0,
       "damageType": 6,
       "maxStack": 2,
@@ -591,8 +600,8 @@
       "displayName": "Charging Beam",
       "description": "Hold to channel a beam. Shock stacks amplify its damage up to {shockStackCap} stacks at base tier.",
       "iconPath": "res://Sprites/SkillIcons/Snow/11_Ice_Ray.png",
-      "cooldown": 8,
-      "baseDamage": 4,
+      "cooldown": 4,
+      "baseDamage": 6,
       "damageType": 4,
       "params": {
         "rayRange": 400,
@@ -621,9 +630,9 @@
     },
     "CAE877D4-799B-46E7-9BAA-79A7635299C9": {
       "displayName": "Meteor",
-      "description": "Spend all stored charges to call down one small meteor per charge.",
+      "description": "Spend all stored charges. The first meteor hits your aim point. Others land randomly around it. A larger area of effect widens the spread.",
       "iconPath": "res://Sprites/SkillIcons/Fire/1_Meteorite.png",
-      "cooldown": 8,
+      "cooldown": 4,
       "baseDamage": 20,
       "damageType": 2,
       "params": {
@@ -651,7 +660,7 @@
       "displayName": "IceStorm",
       "description": "Create a storm that deals damage over time.",
       "iconPath": "res://Sprites/SkillIcons/Snow/10_Frost_Whirlwind.png",
-      "cooldown": 10,
+      "cooldown": 6,
       "baseDamage": 10,
       "damageType": 3,
       "params": {
@@ -682,7 +691,7 @@
       "iconPath": "res://Sprites/SkillIcons/Metal/9_Hammer.png",
       "params": {
         "repeatInterval": 0.4,
-        "damageFractionPointsPerPercent": 1.6
+        "damageFractionPointsPerPercent": 0.4
       }
     },
     "767EC900-7E42-41EB-B102-FCE26E4F91A1": {
@@ -691,7 +700,207 @@
       "iconPath": "res://Sprites/SkillIcons/Lightning/2_Ball_Lightning.png",
       "params": {
         "sparkDistance": 250,
-        "sparkDamagePointsPerUnit": 8.0
+        "sparkDamagePointsPerUnit": 2.0
+      }
+    },
+    "2F6AC492-94C1-5A06-9A50-483327C3FBFD": {
+      "displayName": "Glass Cannon",
+      "description": "Keystone · Outgoing damage ×2.5ⁿ. Maximum life ×0.5ⁿ.",
+      "iconPath": "res://Sprites/SkillIcons/Blood/10_Heartbreak.png",
+      "params": {
+        "power": 2.5
+      }
+    },
+    "28A4B3A4-B177-5811-A3A4-189A643E84A9": {
+      "displayName": "One Punch",
+      "description": "Keystone · Direct damage ×4ⁿ. Recharge time ×2.5ⁿ.",
+      "iconPath": "res://Sprites/SkillIcons/Metal/1_Iron_Fist.png",
+      "params": {
+        "power": 4.0
+      }
+    },
+    "F08CF10C-D8B8-5B14-8E9E-64A19C8E3487": {
+      "displayName": "Machine Gun",
+      "description": "Keystone · Direct damage ×0.4ⁿ. Recharge time ×0.25ⁿ.",
+      "iconPath": "res://Sprites/SkillIcons/Lightning/10_Electric_Arrows.png",
+      "params": {
+        "power": 0.4
+      }
+    },
+    "DAF6FDC2-AE95-5724-B2BF-FF1AA5D6A18F": {
+      "displayName": "Living Titan",
+      "description": "Keystone · +200% life and +75% size per copy. Speed ×0.7ⁿ.",
+      "iconPath": "res://Sprites/SkillIcons/Earth/8_Stone_Golem.png",
+      "params": {
+        "power": 2.0
+      }
+    },
+    "B33C50D8-631B-5E0D-8631-35556239D885": {
+      "displayName": "Titanic Strength",
+      "description": "Melee adds floor(max life / 10) per copy.",
+      "iconPath": "res://Sprites/SkillIcons/Earth/9_Stone_Fist.png",
+      "params": {
+        "power": 10.0
+      }
+    },
+    "1FE64022-2A83-574A-9D5B-0E2E22C0CABF": {
+      "displayName": "Giant's Reach",
+      "description": "Add excess size to melee and area radius per copy.",
+      "iconPath": "res://Sprites/SkillIcons/Metal/13_Spear.png",
+      "params": {
+        "power": 1.0
+      }
+    },
+    "39CAE1A8-C47C-5432-BDB0-BE1AEE0B0D31": {
+      "displayName": "Immortal Flesh",
+      "description": "Regenerate 8% max life/s per copy. Disables lifesteal.",
+      "iconPath": "res://Sprites/SkillIcons/Blood/14_DNA.png",
+      "params": {
+        "power": 0.08
+      }
+    },
+    "23AB3A2A-A5B3-5DF8-912A-3FC759474163": {
+      "displayName": "Thorn King",
+      "description": "Reflect 50% of direct enemy HP loss per copy as physical.",
+      "iconPath": "res://Sprites/SkillIcons/Blood/2_Bloody_Thorns.png",
+      "params": {
+        "power": 0.5
+      }
+    },
+    "E384F990-2B0A-5AEC-8896-0096F683F45A": {
+      "displayName": "Giant Slayer",
+      "description": "Direct hits add 8% target max life as physical per copy.",
+      "iconPath": "res://Sprites/SkillIcons/Earth/12_Stone_Ax.png",
+      "params": {
+        "power": 0.08
+      }
+    },
+    "417E77FF-2092-5332-9B16-6718673A5E1F": {
+      "displayName": "Hardened Skin",
+      "description": "Prevent 8 damage after mitigation per direct enemy hit per copy.",
+      "iconPath": "res://Sprites/SkillIcons/Earth/10_Stone_Block.png",
+      "params": {
+        "power": 8.0
+      }
+    },
+    "E7071429-BEB9-54F3-BD57-B146A95F747E": {
+      "displayName": "Multishot",
+      "description": "Add two shots per copy to each offensive projectile volley. Excludes hooks, orbitals and channels.",
+      "iconPath": "res://Sprites/SkillIcons/Fire/14_Fiery_Arrows.png",
+      "params": {
+        "power": 2.0
+      }
+    },
+    "8D7B46B7-30DE-5DBA-A838-23924438C5D3": {
+      "displayName": "Spell Overload",
+      "description": "Keystone · Repeat manual attacks once at half damage, plus one repeat per two extra copies. Repeats occur every 0.2s. Includes projectile attacks, melee and targeted areas. Excludes hooks, orbitals and channels.",
+      "iconPath": "res://Sprites/SkillIcons/Lightning/12_Lightning_Hurricane.png",
+      "params": {
+        "power": 0.5
+      }
+    },
+    "5D438228-9F29-5971-9FCA-F6CB8A5F0491": {
+      "displayName": "Recursive Ammunition",
+      "description": "First damaging enemy impact splits into two half damage shots at ±25°. 2 + n generations.",
+      "iconPath": "res://Sprites/SkillIcons/Metal/18_Shurikens.png",
+      "params": {
+        "power": 2.0
+      }
+    },
+    "C0A0FFAF-F886-511F-B87A-5BEC4AB91A43": {
+      "displayName": "Combustion",
+      "description": "Direct hits explode for 30% HP lost per copy as Fire in radius 80.",
+      "iconPath": "res://Sprites/SkillIcons/Fire/18_Explosion.png",
+      "params": {
+        "power": 0.3
+      }
+    },
+    "59C609BC-7151-5395-A2A5-AEA682AC64FA": {
+      "displayName": "Infernal Core",
+      "description": "Explosions apply Burn. Each extra copy adds 50% Burn damage.",
+      "iconPath": "res://Sprites/SkillIcons/Fire/19_Ignition.png",
+      "params": {
+        "power": 0.5
+      }
+    },
+    "409C4DE2-EB2F-5530-9526-B0D47D90DE3A": {
+      "displayName": "Flamespit",
+      "description": "Burn ticks have 1 − 0.7ⁿ chance to shoot a 10 Fire bolt at another foe within 450 or from you at the victim.",
+      "iconPath": "res://Sprites/SkillIcons/Fire/10_Fire_Tongue.png",
+      "params": {
+        "power": 0.7
+      }
+    },
+    "C13708BE-7B35-54F7-A6C4-3885F42DF8EA": {
+      "displayName": "Conductor",
+      "description": "Projectile hits arc to one more foe per copy within 200 per jump for half previous HP loss as Lightning.",
+      "iconPath": "res://Sprites/SkillIcons/Lightning/17_Lightning_Chain.png",
+      "params": {
+        "power": 0.5
+      }
+    },
+    "E3EA325D-DDBA-53B0-AE0A-1E4B8263141C": {
+      "displayName": "Petrified Blood",
+      "description": "Keystone · Take 0.25ⁿ of direct enemy damage now. Bleed the rest over 6s in 12 lethal payments.",
+      "iconPath": "res://Sprites/SkillIcons/Blood/12_Crystallization_of_Blood.png",
+      "params": {
+        "power": 0.25
+      }
+    },
+    "2B867BC3-9FE8-5050-BB68-1A2160ABF829": {
+      "displayName": "Frenzy",
+      "description": "Taking direct enemy damage grants +10% recharge rate per copy for 3s. Stacks five times.",
+      "iconPath": "res://Sprites/SkillIcons/Blood/17_Bloody_Blow.png",
+      "params": {
+        "power": 0.1
+      }
+    },
+    "5FC764B1-A97C-55B8-980E-81D7846AED83": {
+      "displayName": "Pain to Power",
+      "description": "Every 10 HP lost to enemies advances active recharges by 0.25s per copy.",
+      "iconPath": "res://Sprites/SkillIcons/Blood/11_Bloody_Dose.png",
+      "params": {
+        "power": 0.25
+      }
+    },
+    "1571BAF1-D1B5-5243-B7AE-1A1C86B16F6A": {
+      "displayName": "Bloodlust",
+      "description": "Gain 20% lifesteal per copy.",
+      "iconPath": "res://Sprites/SkillIcons/Blood/13_Vampirism.png",
+      "params": {
+        "power": 0.2
+      }
+    },
+    "D493C3AB-ABE7-5686-9175-18526C4A84B2": {
+      "displayName": "Blood Nova",
+      "description": "Pulse for physical damage equal to healing received per copy in radius 140.",
+      "iconPath": "res://Sprites/SkillIcons/Blood/18_Bloody_Explosion.png",
+      "params": {
+        "power": 1.0
+      }
+    },
+    "CB0FB4D4-7ED8-55DD-9FAC-EE696CBD26C5": {
+      "displayName": "Overflow",
+      "description": "Gain 5s absorption equal to excess healing per copy.",
+      "iconPath": "res://Sprites/SkillIcons/Blood/5_Bloody_Barrier.png",
+      "params": {
+        "power": 1.0
+      }
+    },
+    "C3CB7267-E053-556D-BCDC-A5378748EE50": {
+      "displayName": "Residual Energy",
+      "description": "Advance recharge by 3% per debuff stack spent per copy.",
+      "iconPath": "res://Sprites/SkillIcons/Lightning/2_Ball_Lightning.png",
+      "params": {
+        "power": 0.03
+      }
+    },
+    "27C63A43-1D03-540A-A90B-10A243D35785": {
+      "displayName": "Aftershock",
+      "description": "Dash, leap or teleport leaves a radius 100 explosion after 0.3s for 18 Fire per copy.",
+      "iconPath": "res://Sprites/SkillIcons/Fire/13_Volcano.png",
+      "params": {
+        "power": 18.0
       }
     },
     "721DD58C-0F63-40B5-A630-D8462ECE6F64": {
@@ -700,7 +909,7 @@
       "iconPath": "res://Sprites/SkillIcons/Earth/4_Stone_Arrows.png",
       "params": {
         "spreadDegrees": 12,
-        "damageFractionPointsPerPercent": 2.0
+        "damageFractionPointsPerPercent": 0.5
       }
     },
     "798BBD60-2903-41B1-927F-06A27007B282": {
@@ -708,7 +917,7 @@
       "description": "Gain {statIncrease} armor.",
       "iconPath": "res://Sprites/Items/ArmorItem.png",
       "params": {
-        "statIncreasePointsPerUnit": 0.8
+        "statIncreasePointsPerUnit": 0.2
       }
     },
     "3DB74D75-0CDD-4B69-B38C-337ED4CD0A42": {
@@ -716,7 +925,7 @@
       "description": "Gain {statIncrease} energy shield.",
       "iconPath": "res://Sprites/Items/EnergyCore.png",
       "params": {
-        "statIncreasePointsPerUnit": 2.0
+        "statIncreasePointsPerUnit": 0.2
       }
     },
     "F1FCB766-E974-464D-9FA1-BB6506156E08": {
@@ -724,7 +933,7 @@
       "description": "Gain {statIncrease} maximum life.",
       "iconPath": "res://Sprites/Items/life_armour.png",
       "params": {
-        "statIncreasePointsPerUnit": 1.6
+        "statIncreasePointsPerUnit": 0.5
       }
     },
     "D9ED349D-1774-406D-9565-E419C70A1F53": {
@@ -732,7 +941,7 @@
       "description": "Gain {ailmentChance:%} global ailment chance.",
       "iconPath": "res://Sprites/Items/shaman_puppet.png",
       "params": {
-        "ailmentChancePointsPerPercent": 8.0
+        "ailmentChancePointsPerPercent": 0.5
       }
     },
     "166D1A7F-8322-420F-A0A8-EC8DBE9FFA54": {
@@ -740,7 +949,7 @@
       "description": "Gain {statIncrease:pct} critical chance.",
       "iconPath": "res://Sprites/Items/CritDagger.png",
       "params": {
-        "statIncreasePointsPerUnit": 20.0
+        "statIncreasePointsPerUnit": 1
       }
     },
     "E852D4A6-1630-4548-A23F-8570F21E41704": {
@@ -748,7 +957,7 @@
       "description": "Gain {statIncrease:pct} movement speed.",
       "iconPath": "res://Sprites/Items/SwiftBoots.png",
       "params": {
-        "statIncreasePointsPerUnit": 2.0
+        "statIncreasePointsPerUnit": 0.5
       }
     },
     "8B005B38-934B-455F-BC82-404D7A8E4B95": {
@@ -756,7 +965,7 @@
       "description": "Gain {damageModifier:Darkness} damage.",
       "iconPath": "res://Sprites/Items/darkness_orb.png",
       "params": {
-        "damageModifierPointsPerPercent": 2.0
+        "damageModifierPointsPerPercent": 0.5
       }
     },
     "7C413FE5-8AA4-4BAE-B7DE-134EB160DFCB": {
@@ -764,7 +973,7 @@
       "description": "Gain {damageModifier:Fire} damage.",
       "iconPath": "res://Sprites/Items/fire_orb.png",
       "params": {
-        "damageModifierPointsPerPercent": 2.0
+        "damageModifierPointsPerPercent": 0.5
       }
     },
     "24168D82-FCF4-4EBE-BB9E-CD6F377C2D95": {
@@ -772,7 +981,7 @@
       "description": "Gain {damageModifier:Holy} damage.",
       "iconPath": "res://Sprites/Items/holy_orb.png",
       "params": {
-        "damageModifierPointsPerPercent": 2.0
+        "damageModifierPointsPerPercent": 0.5
       }
     },
     "794C949A-0F0D-4DB4-8FB4-EED63B388E5F": {
@@ -780,7 +989,7 @@
       "description": "Gain {damageModifier:Ice} damage.",
       "iconPath": "res://Sprites/Items/ice_orb.png",
       "params": {
-        "damageModifierPointsPerPercent": 2.0
+        "damageModifierPointsPerPercent": 0.5
       }
     },
     "80EF0A7B-D41C-4E07-AFF9-97578ABB48B0": {
@@ -788,7 +997,7 @@
       "description": "Gain {damageModifier:Lightning} damage.",
       "iconPath": "res://Sprites/Items/lightning_orb.png",
       "params": {
-        "damageModifierPointsPerPercent": 2.0
+        "damageModifierPointsPerPercent": 0.5
       }
     },
     "1E6D23C1-02C5-4F0C-B73A-1BF56986C72F": {
@@ -796,7 +1005,7 @@
       "description": "Gain {damageModifier:Physical} damage.",
       "iconPath": "res://Sprites/Items/physical_orb.png",
       "params": {
-        "damageModifierPointsPerPercent": 2.0
+        "damageModifierPointsPerPercent": 0.5
       }
     },
     "67868616-1BC8-4C53-A8DE-2C9BFA16E719": {
@@ -804,7 +1013,7 @@
       "description": "Gain {damageModifier:Poison} damage.",
       "iconPath": "res://Sprites/Items/poison_orb.png",
       "params": {
-        "damageModifierPointsPerPercent": 2.0
+        "damageModifierPointsPerPercent": 0.5
       }
     },
     "DC0A184A-8936-497E-BE0D-9EB3922A51AE": {
@@ -812,7 +1021,7 @@
       "description": "Converts {conversion:pct} of {Fire} damage into {Ice} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FireFrost.png",
       "params": {
-        "conversionPointsPerUnit": 0.8
+        "conversionPointsPerUnit": 0.2
       }
     },
     "A09EFD9E-42B1-4D38-A6A2-61D79604D1E1": {
@@ -820,7 +1029,7 @@
       "description": "Converts {conversion:pct} of {Fire} damage into {Lightning} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FireLightning.png",
       "params": {
-        "conversionPointsPerUnit": 0.8
+        "conversionPointsPerUnit": 0.2
       }
     },
     "776192BB-6C76-4C32-B83A-7EF989F9DA23": {
@@ -828,7 +1037,7 @@
       "description": "Converts {conversion:pct} of {Ice} damage into {Fire} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FrostFire.png",
       "params": {
-        "conversionPointsPerUnit": 0.8
+        "conversionPointsPerUnit": 0.2
       }
     },
     "80E87A43-974B-4898-BFE8-8E01406D7C63": {
@@ -836,7 +1045,7 @@
       "description": "Converts {conversion:pct} of {Ice} damage into {Lightning} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FrostLightning.png",
       "params": {
-        "conversionPointsPerUnit": 0.8
+        "conversionPointsPerUnit": 0.2
       }
     },
     "0A47CB26-57EA-4FD5-8E55-18504072EA0B": {
@@ -844,7 +1053,7 @@
       "description": "Converts {conversion:pct} of {Lightning} damage into {Ice} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_LightningFrost.png",
       "params": {
-        "conversionPointsPerUnit": 0.8
+        "conversionPointsPerUnit": 0.2
       }
     },
     "13A59827-B8D4-41AB-81F9-E9ECEFF76092": {
@@ -852,7 +1061,7 @@
       "description": "Converts {conversion:pct} of {Lightning} damage into {Fire} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_LightningFire.png",
       "params": {
-        "conversionPointsPerUnit": 0.8
+        "conversionPointsPerUnit": 0.2
       }
     },
     "FCD60C75-10C3-403B-8908-B7F10C172EBD": {
@@ -860,7 +1069,7 @@
       "description": "Converts {conversion:pct} of {Fire} damage into {Darkness} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FireDarkness.png",
       "params": {
-        "conversionPointsPerUnit": 0.8
+        "conversionPointsPerUnit": 0.2
       }
     },
     "0F1428E4-8C1B-414D-A15F-E5C01C60B97B": {
@@ -868,7 +1077,7 @@
       "description": "Converts {conversion:pct} of {Fire} damage into {Holy} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FireHoly.png",
       "params": {
-        "conversionPointsPerUnit": 0.8
+        "conversionPointsPerUnit": 0.2
       }
     },
     "4689C803-2434-405F-8852-40C3F777D395": {
@@ -876,7 +1085,7 @@
       "description": "Converts {conversion:pct} of {Ice} damage into {Darkness} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FrostDarkness.png",
       "params": {
-        "conversionPointsPerUnit": 0.8
+        "conversionPointsPerUnit": 0.2
       }
     },
     "6261C25A-232F-4E48-9BB6-38B4320B55C6": {
@@ -884,7 +1093,7 @@
       "description": "Converts {conversion:pct} of {Ice} damage into {Holy} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FrostHoly.png",
       "params": {
-        "conversionPointsPerUnit": 0.8
+        "conversionPointsPerUnit": 0.2
       }
     },
     "38941EC6-DD59-40A3-9F4F-CE9CFA3ED0B2": {
@@ -892,7 +1101,7 @@
       "description": "Converts {conversion:pct} of {Lightning} damage into {Darkness} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_LightningDarkness.png",
       "params": {
-        "conversionPointsPerUnit": 0.8
+        "conversionPointsPerUnit": 0.2
       }
     },
     "1E0FC7DC-FE75-4452-ABAA-58E99E45337A": {
@@ -900,7 +1109,7 @@
       "description": "Converts {conversion:pct} of {Lightning} damage into {Holy} damage.",
       "iconPath": "res://Sprites/Items/DMG_Converter_LightningHoly.png",
       "params": {
-        "conversionPointsPerUnit": 0.8
+        "conversionPointsPerUnit": 0.2
       }
     }
   },
@@ -912,7 +1121,7 @@
       "description": "Gain {statIncrease} maximum health.",
       "iconPath": "res://Sprites/Items/life_armour.png",
       "params": {
-        "statIncreasePointsPerUnit": 5
+        "statIncreasePointsPerUnit": 1.25
       }
     },
     "A1F159F4-C267-40BF-A757-38FF1EEFB9E7": {
@@ -932,7 +1141,7 @@
       "params": {
         "blastRadius": 75,
         "blastDelay": 0.25,
-        "blastDamagePointsPerUnit": 8
+        "blastDamagePointsPerUnit": 2.0
       }
     },
     "D2ED44C6-ED55-4357-92C4-216648C63AB0": {
@@ -942,7 +1151,7 @@
       "description": "One of your abilities has its recharge time reduced by {rechargeReduction:%}.",
       "iconPath": "res://Sprites/Items/spirit_book.png",
       "params": {
-        "rechargeReductionPointsPerPercent": 4
+        "rechargeReductionPointsPerPercent": 1.0
       }
     },
     "44BD2EB8-8ED4-492A-94D7-5464035834E2": {
@@ -952,7 +1161,7 @@
       "description": "One card in your deck has {drawWeight} extra draw weight.",
       "iconPath": "res://Sprites/Cards/CardTypeIcon/AbilityTypeIcon.png",
       "params": {
-        "drawWeightPointsPerUnit": 20
+        "drawWeightPointsPerUnit": 5.0
       }
     },
     "CE648B84-2058-4ABD-A7E2-D51D5B35609B": {
@@ -1029,11 +1238,11 @@
       4,
       1
     ],
-    "ItemPoints": 40,
-    "PointsPerDamagePercent": 4,
-    "PointsPerSpeedPercent": 2,
-    "PointsPerLifestealPercent": 4,
-    "PointsPerStationaryHpPerSecond": 20,
+    "ItemPoints": 10.0,
+    "PointsPerDamagePercent": 1.0,
+    "PointsPerSpeedPercent": 0.5,
+    "PointsPerLifestealPercent": 1.0,
+    "PointsPerStationaryHpPerSecond": 5.0,
     "FlatBoons": {
       "Life": 8,
       "Armor": 10,

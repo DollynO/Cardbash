@@ -68,10 +68,7 @@ public partial class HealthComponent : Node2D, IComponent
         damageValue = Mathf.Abs(damageValue);
         var previousHealth = CurrentHealth;
         CurrentHealth = Mathf.Clamp(CurrentHealth - damageValue, 0, MaxHealth);
-        if (previousHealth > CurrentHealth && component is PlayerCharacter { IsTargetable: true } attacker &&
-            Parent is ITeamAffiliation enemy && attacker.TeamId != enemy.TeamId &&
-            attacker.ItemManagerComponent.Lifesteal > 0)
-            attacker.HealthComponent.ApplyHeal((previousHealth - CurrentHealth) * attacker.ItemManagerComponent.Lifesteal);
+        if (hit is not HitContext) Steal(component, previousHealth - CurrentHealth, hit as Branch);
         if (Parent is PlayerCharacter && previousHealth > CurrentHealth)
         {
             var now = Godot.Time.GetTicksMsec() / 1000.0;
@@ -93,6 +90,14 @@ public partial class HealthComponent : Node2D, IComponent
             }
             Parent.EventBus.CombatEventBus.EmitKilled(new KilledEventArgs(component, Parent));
         }
+    }
+
+    internal void Steal(IEntityComponent component, float loss, Branch path)
+    {
+        if (loss > 0 && component is PlayerCharacter { IsTargetable: true } attacker &&
+            Parent is ITeamAffiliation enemy && attacker.TeamId != enemy.TeamId &&
+            attacker.ItemManagerComponent.Lifesteal > 0)
+            attacker.HealthComponent.Heal(loss * attacker.ItemManagerComponent.Lifesteal, path ?? new Branch());
     }
 
     public void ApplyTrueDamage(float damageValue, IEntityComponent component)
@@ -133,14 +138,28 @@ public partial class HealthComponent : Node2D, IComponent
         };
     }
 
-    public void ApplyHeal(float heal)
+    public void ApplyHeal(float heal) => Heal(heal, new Branch());
+
+    private void Heal(float heal, Branch path)
     {
+        if (IsDead) return;
+        var before = CurrentHealth;
         heal = Mathf.Abs(heal);
         CurrentHealth = Mathf.Clamp(CurrentHealth + heal, 0, MaxHealth);
+        if (Parent is PlayerCharacter p && Multiplayer.IsServer())
+            p.ItemManagerComponent.Healed(CurrentHealth - before, Mathf.Max(0, heal - (CurrentHealth - before)), path);
+    }
+
+    internal void SyncLife(float life)
+    {
+        var old = MaxHealth;
+        MaxHealth = life;
+        if (!IsDead) CurrentHealth = Mathf.Clamp(CurrentHealth + life - old, 1, life);
     }
 
     public void ApplyMod(StatModifier mod)
     {
+        if (Parent is PlayerCharacter player) { SyncLife(player.StatBlock.GetStat(StatType.Life)); return; }
         var id = mod.Id;
         if (maxHealthChanges.ContainsKey(id))
         {
@@ -182,6 +201,7 @@ public partial class HealthComponent : Node2D, IComponent
 
     public void RemoveMod(string id)
     {
+        if (Parent is PlayerCharacter player) { SyncLife(player.StatBlock.GetStat(StatType.Life)); return; }
         if (!maxHealthChanges.TryGetValue(id, out var value))
         {
             return;

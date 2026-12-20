@@ -39,6 +39,7 @@ public enum AbilityVolumeAnchor
 
 public class AbilityVolumeStats
 {
+    internal AbilityVolumeStats Copy() => (AbilityVolumeStats)MemberwiseClone();
     public const float DefaultTickInterval = 0.5f;
 
     public IEntityComponent Owner { get; set; }
@@ -333,6 +334,10 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
         if (source != null) CastEffects = source.CastEffects ??= new AbilityCastEffects();
     }
 
+    internal IEntityComponent IgnoreTarget;
+    internal bool Split;
+    internal Vector2 TravelDirection => stats.Direction;
+    internal int RemainingBounces => stats.BounceCount;
     internal bool IsMeleeStrike { get; set; }
 
     internal DamageType BaseDamageType => stats.BaseDamageType;
@@ -690,6 +695,9 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
     private bool ShouldAffectPlayer(IEntityComponent entity)
     {
         if (callbacks?.OwnerOnly == true) return ReferenceEquals(entity, stats.Owner);
+        if (ReferenceEquals(entity, IgnoreTarget)) return false;
+        if (entity is Projectile sibling && this is Projectile && CastEffects != null &&
+            sibling.CastEffects?.Path.Root == CastEffects.Path.Root) return false;
         if (entity == this)
         {
             return false;
@@ -917,9 +925,12 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
             if (shapeUpdateTimeCount >= stats.ShapeUpdateInterval)
             {
                 shapeUpdateTimeCount = 0f;
-                CalculateCollisionArea();
-                UpdateDisplayPolygon();
-                QueueRedraw();
+                if (clearRadius <= 0 || clearRadius != stats.Radius || !ClearProjectileDisc())
+                {
+                    CalculateCollisionArea();
+                    UpdateDisplayPolygon();
+                    QueueRedraw();
+                }
             }
         }
 
@@ -1289,8 +1300,24 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
         tween.TweenProperty(polygon, "modulate:a", 0.5f, 0.1f);
     }
 
+    // A clear disc cannot have any clipped rays. Its local outline stays valid as it moves.
+    private float clearRadius;
+    private bool ClearProjectileDisc()
+    {
+        if (this is not Projectile || stats.Radius <= 0 || stats.Shape != AbilityVolumeShape.Circle) return false;
+        using var shape = new CircleShape2D { Radius = stats.Radius * Mathf.Max(Mathf.Abs(GlobalScale.X), Mathf.Abs(GlobalScale.Y)) + 1 };
+        using var query = new PhysicsShapeQueryParameters2D
+        {
+            Shape = shape,
+            Transform = new Transform2D(0, GlobalPosition),
+            CollisionMask = CombatCollisionLayers.World | CombatCollisionLayers.Wall
+        };
+        return spaceState.IntersectShape(query, 1).Count == 0;
+    }
+
     private void CalculateCollisionArea()
     {
+        clearRadius = ClearProjectileDisc() ? stats.Radius : 0;
         collisionPoints.Clear();
 
         if (stats.Radius <= 0) return;
@@ -1310,7 +1337,8 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
             for (var i = 0; i < pointCount; i++)
             {
                 var angle = (Mathf.Tau / pointCount) * i;
-                var newPoint = RayTo(new Vector2(0, stats.Radius).Rotated(angle));
+                var direction = new Vector2(0, stats.Radius).Rotated(angle);
+                var newPoint = clearRadius > 0 ? direction : RayTo(direction);
                 collisionPoints.Add(newPoint);
             }
             collisionPoints.Add(collisionPoints[1]);

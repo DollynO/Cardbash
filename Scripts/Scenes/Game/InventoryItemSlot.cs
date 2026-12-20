@@ -33,7 +33,9 @@ internal partial class InventoryItemSlot : TextureRect
         icon.Texture = item.Icon;
         icon.TooltipText = item.DisplayName;
         icon.Modulate = item.IsDisabled ? Colors.Gray : Colors.White;
-        icon.ExpandMode = ExpandModeEnum.FitWidth;
+        icon.ExpandMode = ExpandModeEnum.IgnoreSize;
+        icon.CustomMinimumSize = new Vector2(26, 26);
+        icon.StretchMode = StretchModeEnum.KeepAspectCentered;
         return icon;
     }
 

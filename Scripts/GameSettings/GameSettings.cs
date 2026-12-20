@@ -6,6 +6,15 @@ public sealed class GameModeSettings
     public int PointsOnRoundEnd { get; set; } = 0;
     public int CardsPerRound { get; set; } = 2;
     public bool FriendlyFire { get; set; }
+    public bool EscalatingDraft { get; set; }
+    internal int Draws(int round) => !EscalatingDraft ? CardsPerRound : round switch
+    {
+        1 or 4 or 5 => 4,
+        2 or 3 => 3,
+        6 or 7 => 5,
+        _ => 6
+    };
+
     public bool ChaosDraft { get; set; }
     
     public int CardLockCosts { get; set; } = 10;

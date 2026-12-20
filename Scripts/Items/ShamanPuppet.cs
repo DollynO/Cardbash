@@ -4,12 +4,12 @@ namespace CardBase.Scripts.Items;
 
 public partial class ShamanPuppet : Item
 {
-    private const float AilmentChanceIncrease = 0.05f;
+    private const float AilmentChanceIncrease = 0.2f;
 
     public ShamanPuppet() : base(ItemIds.ShamanPuppetGuid)
     {
         this.DisplayName = "Shaman Puppet";
-        this.Description = "Increases global ailment chance by 5 %";
+        this.Description = "Increases global ailment chance by 20%";
         this.IconPath = "res://Sprites/Items/shaman_puppet.png";
     }
 

@@ -8,6 +8,7 @@ namespace CardBase.Scripts.Abilities;
 
 public abstract class ProjectileAbility : Ability
 {
+    protected virtual bool OffensiveVolley => true;
     protected int SpawnCount;
     protected float SpawnDelay;
     protected List<IProjectileBehavior> Behaviors =  new();
@@ -34,6 +35,7 @@ public abstract class ProjectileAbility : Ability
             if (projectile is { } proj)
             {
                 PostSpawnProjectile(proj);
+                if (OffensiveVolley && Caller is PlayerCharacter owner) owner.ItemManagerComponent.Volley(proj, GetProjectileRuntime, AttachVolleyShot);
                 if (Caller is PlayerCharacter player)
                     player.ItemManagerComponent.OnProjectileCast(this, proj.SpawnRequest, proj.GlobalPosition,
                         proj.SpawnRequest.Movement.Direction, proj.SpawnRequest.Lifetime.Seconds);
@@ -45,6 +47,14 @@ public abstract class ProjectileAbility : Ability
                 MarkUseFailed();
             }
         }
+    }
+
+    private void AttachVolleyShot(Projectile shot)
+    {
+        shot.OnCollision += _onProjectileCollided;
+        shot.OnPiercing += _onProjectilePierced;
+        shot.OnDestroyed += _onProjectileDestroyed;
+        PostSpawnProjectile(shot);
     }
 
     protected virtual void OnProjectileSpawnFailed()

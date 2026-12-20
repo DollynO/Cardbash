@@ -14,13 +14,62 @@ The owner selects the arena and match rules. Everyone chooses a deck and team an
 
 Online invite storage is opt-in. The checkbox saves a plaintext key under the current OS user’s game-data directory. Anyone with access to that file can use the invitation. Uncheck the box to delete it. Local invites last for one host session.
 
+## Build and update
+
+Run these commands from the project root on Linux after importing the project.
+Use Python 3.10+, the Godot 4.7 .NET editor, matching .NET release templates
+and the .NET SDK for net8.0. Set `GODOT_BIN` to the editor path if detection fails.
+
+| Command | Output under `builds/` |
+| --- | --- |
+| `./cardbash build` | Linux client and server from one export |
+| `./cardbash build all` | Both Linux packages and the Windows client |
+| `./cardbash build client` | `Cardbash-client-linux.tar.gz` |
+| `./cardbash build windows` | `Cardbash-client-windows.zip` |
+| `./cardbash build server` | `Cardbash-server-linux.tar.gz` |
+
+Extract each package into its own empty directory. Launch `CardBash.exe` on
+Windows or `./CardBash.x86_64` on Linux. For manual dedicated startup run
+`./start-server.sh` after creating the configuration described below.
+The server uses the same Linux executable with the headless server arguments.
+
+### Update an existing Ubuntu server
+
+The updater expects the systemd installation below, SSH access with sudo,
+and standard Ubuntu tools including `ss`, `flock`, `tar` and `sha256sum`.
+Use an SSH config alias for a custom port or identity file. Run this when
+players have finished because restarting the service disconnects everyone.
+
+```sh
+./cardbash update user@host --windows
+```
+
+Omit `--windows` when you only need Linux builds. To remember the SSH destination,
+add `export CARDBASH_SSH=user@host` to your local shell profile. Then run
+`./cardbash update` or `./cardbash update --windows`. Share the matching client
+archive with players after the update.
+
+The command rebuilds locally, uploads the server and installer, verifies checksums
+and stages the release before stopping the service. It replaces the entire
+`/opt/cardbash` directory. Keep custom configuration and invitations in
+`/etc/cardbash`. The update leaves that directory, systemd unit and service state
+under `/var/lib/cardbash` untouched.
+
+If the service fails to open a UDP socket within 15 seconds or exits during
+the startup check, the installer attempts to restore and restart the previous
+installation. Check `sudo journalctl -u cardbash -n 30` on failure.
+Successful updates print the previous installation's path under
+`/opt/cardbash-release.*/previous`. Backups accumulate until you remove them.
+Confirm a client can join before discarding old backups.
+
 ## Ubuntu service
 
-1. On the build machine, install the Godot 4.7 .NET editor, matching **mono export templates** and a .NET SDK that builds net8.0. From the project root, run the following using the path to the .NET editor. This uses the existing Linux preset. The explicit server argument selects dedicated startup in this same export.
+1. For a first installation, build and extract the Linux server package on the development machine.
 
    ```sh
+   ./cardbash build server
    mkdir -p ../cardbash-linux
-   godot --headless --path . --export-release Linux ../cardbash-linux/CardBash.x86_64
+   tar -xzf builds/Cardbash-server-linux.tar.gz -C ../cardbash-linux
    ```
 
 2. Check the export log for .NET publish errors and copy the **whole export directory**, including the PCK and managed runtime directory, to `/opt/cardbash`. Keep the files root-owned and executable/readable by the service account. Create the service user and configuration directory on Ubuntu.
@@ -60,7 +109,7 @@ Game traffic is unencrypted. A network intermediary can inspect, tamper with or 
 
 ## Verification
 
-Run the commands from the project root after importing the project. Set `GODOT_BIN` to the Godot 4.7 .NET editor if it is outside the bridge’s search path. The Python tests create isolated profiles and use disposable invitations. Run the build before the session tests. The Linux release used the export command above with a local output directory.
+Run the commands from the project root after importing the project. Set `GODOT_BIN` to the Godot 4.7 .NET editor if it is outside the bridge’s search path. The Python tests create isolated profiles and use disposable invitations. Run the build before the session tests. For a packaged release, point `--server-binary` at the extracted executable.
 
 | Command | Result on Linux |
 | --- | --- |

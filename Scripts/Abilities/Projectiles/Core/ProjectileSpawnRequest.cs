@@ -8,6 +8,13 @@ namespace CardBase.Scripts.Abilities;
 
 public class ProjectileSpawnRequest
 {
+    internal ProjectileSpawnRequest Copy()
+    {
+        var copy = (ProjectileSpawnRequest)MemberwiseClone();
+        copy.Movement = ProjectileMovementConfig.FromDict(Movement.ToDict());
+        copy.Lifetime = new() { Seconds = Lifetime.Seconds };
+        return copy;
+    }
     public string CastGuid = Guid.NewGuid().ToString();
     public int CloneGeneration;
     public IEntityComponent Caller;

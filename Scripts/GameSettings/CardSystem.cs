@@ -48,10 +48,15 @@ public partial class CardSystem : Node
         freeRerolls.Clear();
     }
 
-    public void DrawCards(int amount)
+    internal string Progress { get; private set; }
+    private bool reserveKeystone;
+    public void DrawCards(int amount, int round, int draw)
     {
         if (!Multiplayer.IsServer()) return;
         
+        reserveKeystone = gameManager.Settings.EscalatingDraft && draw == 1 && round is 4 or 6;
+        Progress = $"Round {round} · Pick {draw}/{gameManager.Settings.Draws(round)}" +
+            (reserveKeystone ? " · Optional keystone" : "");
         draftNumber++;
         serverHandCards.Clear();
         foreach (var player in gameManager.GetPlayers())
@@ -72,12 +77,13 @@ public partial class CardSystem : Node
             dict.Add(card.guid, card.locked);
         }
 
-        RpcId(id, MethodName.UpdateCards, draftNumber, dict);
+        RpcId(id, MethodName.UpdateCards, draftNumber, dict, Progress);
     }
 
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void UpdateCards(int draft, Godot.Collections.Dictionary<string, bool> dict)
+    private void UpdateCards(int draft, Godot.Collections.Dictionary<string, bool> dict, string progress)
     {
+        Progress = progress;
         displayedDraft = draft;
         handCards.Clear();
         foreach (var card in dict)
@@ -98,7 +104,7 @@ public partial class CardSystem : Node
         var playerId = (int)player.PlayerId;
         if (advanceExhaustion)
         {
-            AdvanceServerExhaustion(playerId, player);
+            AdvanceServerExhaustion(playerId);
         }
 
         var rng = GameplayRandom.Create();
@@ -115,7 +121,11 @@ public partial class CardSystem : Node
         }
         
         var handCards = new List<CardState>();
-        if (includeLockedCard && lockedCards.Remove(player, out var cardGuid) && cards.Any(c => c.EffectGUID == cardGuid))
+        if (includeLockedCard && lockedCards.Remove(player, out var cardGuid) && (cards.Any(c => c.EffectGUID == cardGuid) ||
+            (gameManager.Settings.EscalatingDraft && Items.ChaosCatalog.Keystone(cardGuid) &&
+             GlobalCardManager.Instance.ItemCards.ContainsKey(cardGuid) &&
+             GameplayConfigManager.GetEntry(GameplayConfigKind.Item, cardGuid)?.Enabled != false &&
+             GetServerExhaustionCount(playerId, cardGuid) == 0)))
         {
             handCards.Add(new CardState
             {
@@ -124,6 +134,23 @@ public partial class CardSystem : Node
             });
             amount--;
             cards.RemoveAll(c => c.EffectGUID == cardGuid);
+        }
+
+        bool Available(string id) => Items.ChaosCatalog.Keystone(id) &&
+            GameplayConfigManager.GetEntry(GameplayConfigKind.Item, id)?.Enabled != false;
+        if (reserveKeystone && amount > 0 && !handCards.Any(c => Available(c.guid)))
+        {
+            var pool = cards.Select(c => c.EffectGUID).Where(Available).ToList();
+            if (pool.Count == 0)
+                pool = GlobalCardManager.Instance.ItemCards.Keys.Where(id => Available(id) &&
+                    GetServerExhaustionCount(playerId, id) == 0 && excludedCardGuids?.Contains(id) != true).ToList();
+            if (pool.Count > 0)
+            {
+                var id = pool[rng.Next(pool.Count)];
+                handCards.Add(new CardState { guid = id });
+                cards.RemoveAll(c => c.EffectGUID == id);
+                amount--;
+            }
         }
         
         for (var i = 0; i < amount; i++)
@@ -218,14 +245,14 @@ public partial class CardSystem : Node
         exhaustionCounts[cardGuid] = count;
     }
 
-    private void AdvanceServerExhaustion(int playerId, PlayerCharacter player)
+    private void AdvanceServerExhaustion(int playerId)
     {
-        foreach (var card in player.Deck.Cards.Keys)
+        foreach (var id in GetServerExhaustionCounts(playerId).Keys.ToArray())
         {
-            var count = GetServerExhaustionCount(playerId, card.EffectGUID);
+            var count = GetServerExhaustionCount(playerId, id);
             if (count > 0)
             {
-                SetServerExhaustionCount(playerId, card.EffectGUID, count - 1);
+                SetServerExhaustionCount(playerId, id, count - 1);
             }
         }
     }
@@ -322,7 +349,7 @@ public partial class CardSystem : Node
     {
         foreach (var draw in hand.ToArray())
         {
-            var card = player.Deck.Cards.Keys.First(c => c.EffectGUID == draw.guid);
+            var card = player.Deck.Cards.Keys.FirstOrDefault(c => c.EffectGUID == draw.guid);
             if (!IsMaxed(player, card)) continue;
             ChangeCopy(player, card, false);
             hand.Remove(draw);
@@ -365,6 +392,8 @@ public partial class CardSystem : Node
 
         var hand = serverHandCards[id];
         var card = player.Deck.Cards.Keys.FirstOrDefault(c => c.EffectGUID == guid);
+        if (card == null && gameManager.Settings.EscalatingDraft && Items.ChaosCatalog.Keystone(guid) && hand.Any(c => c.guid == guid))
+            card = GlobalCardManager.Instance.ItemCards.GetValueOrDefault(guid);
         if (card == null || !IsEligible(player, card) || !hand.Any(c => c.guid == guid))
         {
             UpdateCardsServer(id, hand);

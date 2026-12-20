@@ -37,6 +37,11 @@ public partial class StatblockComponent : Node2D, IComponent
         value = 0;
         if (!previewFormulas.TryGetValue(item.Stat, out var formula)) return false;
         value = formula.Evaluate(item);
+        if (Parent is PlayerCharacter p)
+        {
+            if (item.Stat == StatType.Life) value = Mathf.Max(1, value * p.ItemManagerComponent.LifeFactor);
+            if (item.Stat == StatType.MovementSpeed) value *= Mathf.Pow(.7f, p.ItemManagerComponent.Count(Items.Chaos.LivingTitan));
+        }
         return true;
     }
     private readonly System.Collections.Generic.Dictionary<StatType, DamageSources> damageItemSources = new();
@@ -157,7 +162,14 @@ public partial class StatblockComponent : Node2D, IComponent
     {
         if (!ReplicatedCurrent.ContainsKey((int)stat)) return 0;
 
-        return (float)ReplicatedCurrent[(int)stat];
+        var value = (float)ReplicatedCurrent[(int)stat];
+        if (Parent is not PlayerCharacter { ItemManagerComponent: { } items }) return value;
+        return stat switch
+        {
+            StatType.Life => Mathf.Max(1, value * items.LifeFactor),
+            StatType.MovementSpeed => value * Mathf.Pow(.7f, items.Count(Items.Chaos.LivingTitan)),
+            _ => value
+        };
     }
 
     public void SetBaseStat(StatType stat, float value)

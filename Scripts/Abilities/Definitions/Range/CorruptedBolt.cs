@@ -32,6 +32,7 @@ public class CorruptedBolt : ProjectileAbility
             var corruption = new Corruption(Caller, ec)
             {
                 OriginName = DisplayName,
+                Path = source.CastEffects?.Path,
                 ImmediateTick = UpdateCounter >= 1,
                 SpreadRadius = UpdateCounter >= 2 ? ConfigParam("contagionRadius", 180f) : 0f,
             };

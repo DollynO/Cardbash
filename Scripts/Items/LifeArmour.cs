@@ -4,7 +4,7 @@ namespace CardBase.Scripts.Items;
 
 public partial class LifeArmour : Item
 {
-    private const int StatIncrease = 25;
+    private const int StatIncrease = 20;
     private StatModifier lifeModifier;
 
     public LifeArmour() : base(ItemIds.LifeArmourGuid)

@@ -34,6 +34,7 @@ public partial class LobbyManager : ColorRect
     private GameplayConfigEditor _configEditor;
     private readonly HashSet<long> _configSyncAcks = new();
     private string _configSyncHash = string.Empty;
+    internal CheckBox EscalatingToggle { get; private set; }
     private Label sessionStatus;
 
     public override void _Ready()
@@ -42,6 +43,18 @@ public partial class LobbyManager : ColorRect
         _network = GetNode<NetworkManager>(NetworkManager.GetNetworkManagerPath());
         if (_network.Authority) GameplayConfigManager.LoadHostConfig();
         notReadyButton.Disabled = !Multiplayer.IsServer();
+        var grid = chaosModeToggle.GetParent();
+        grid.AddChild(new Label { Text = "Escalating Draft" });
+        EscalatingToggle = new CheckBox { TooltipText = "4, 3, 3, 4, 4, 5, 5 then 6 picks. Rounds 4 and 6 offer a keystone, temporarily from the catalog if needed." };
+        grid.AddChild(EscalatingToggle);
+        bool scoreEdited = false;
+        gameSettingFields[1].TextChanged += _ => scoreEdited = true;
+        EscalatingToggle.Toggled += enabled =>
+        {
+            if (scoreEdited) return;
+            if (enabled && gameSettingFields[1].Text == "100") gameSettingFields[1].Text = "200";
+            else if (!enabled && gameSettingFields[1].Text == "200") gameSettingFields[1].Text = "100";
+        };
         chaosModeToggle.Disabled = !Multiplayer.IsServer();
         arenaPreviewToggle.Disabled = !Multiplayer.IsServer();
         if (Multiplayer.IsServer())
@@ -94,7 +107,7 @@ public partial class LobbyManager : ColorRect
             field.TextSubmitted += _ => Submit(false);
             field.FocusExited += () => { if (_network.IsOwner && IsVisibleInTree()) Submit(false); };
         }
-        foreach (var toggle in new[] { friendlyFireToggle, chaosModeToggle, arenaPreviewToggle })
+        foreach (var toggle in new[] { friendlyFireToggle, chaosModeToggle, EscalatingToggle, arenaPreviewToggle })
             toggle.Toggled += _ => Submit(false);
         readyButton.Visible = false;
         foreach (var child in _playerListContainer.GetChildren())
@@ -280,9 +293,10 @@ public partial class LobbyManager : ColorRect
             gameSettingFields[i].Text = values[i].ToString(CultureInfo.InvariantCulture);
         }
         friendlyFireToggle.SetPressedNoSignal(s.FriendlyFire);
+        EscalatingToggle.SetPressedNoSignal(s.EscalatingDraft);
         chaosModeToggle.SetPressedNoSignal(s.ChaosDraft);
         arenaPreviewToggle.SetPressedNoSignal(s.ShowArenaPreview);
-        foreach (var toggle in new[] { friendlyFireToggle, chaosModeToggle, arenaPreviewToggle })
+        foreach (var toggle in new[] { friendlyFireToggle, chaosModeToggle, EscalatingToggle, arenaPreviewToggle })
             toggle.Disabled = !_network.IsOwner;
         _maps.Disabled = !_network.IsOwner;
         _maps.Select(acceptedMap);
@@ -296,9 +310,17 @@ public partial class LobbyManager : ColorRect
         float Number(int i) => float.TryParse(gameSettingFields[i].Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && float.IsFinite(value) ? value : -1;
         var settings = new GameModeSettings
         {
-            PlayerLimit = Integer(7), CardsPerRound = Integer(0), PointsToWin = Integer(1), PointsOnRoundEnd = Integer(2), PointsOnKill = Integer(3),
-            BattleRoyaleStartDelaySeconds = Number(4), BattleRoyaleShrinkSpeed = Number(5), BattleRoyaleTrueDamagePerSecond = Number(6),
-            FriendlyFire = friendlyFireToggle.ButtonPressed, ChaosDraft = chaosModeToggle.ButtonPressed,
+            PlayerLimit = Integer(7),
+            CardsPerRound = Integer(0),
+            PointsToWin = Integer(1),
+            PointsOnRoundEnd = Integer(2),
+            PointsOnKill = Integer(3),
+            BattleRoyaleStartDelaySeconds = Number(4),
+            BattleRoyaleShrinkSpeed = Number(5),
+            BattleRoyaleTrueDamagePerSecond = Number(6),
+            EscalatingDraft = EscalatingToggle.ButtonPressed,
+            FriendlyFire = friendlyFireToggle.ButtonPressed,
+            ChaosDraft = chaosModeToggle.ButtonPressed,
             ShowArenaPreview = arenaPreviewToggle.ButtonPressed
         };
         _network.Edit(System.Text.Json.JsonSerializer.Serialize(settings), start);

@@ -165,10 +165,11 @@ public abstract class Ability : BaseCardableObject
             }
 
             CurrentCooldown -= delta;
-            if (CurrentCooldown <= 0)
+            while (CurrentCooldown <= 0 && CurrentStack < MaxStack)
             {
                 CurrentStack++;
-                CurrentCooldown = GetCooldownDuration();
+                CurrentCooldown += System.Math.Max(.000001, GetCooldownDuration());
+                if (CurrentStack == MaxStack) CurrentCooldown = GetCooldownDuration();
             }
         }
     }
@@ -185,10 +186,11 @@ public abstract class Ability : BaseCardableObject
     internal double BaseRechargeDuration => BaseCooldown * (Caller != null
         && Caller.TryGetComponent(out ItemManagerComponent items) ? items.GetRewardRechargeMultiplier(GUID) : 1);
 
+    internal double DurationNow => GetCooldownDuration();
     protected double GetCooldownDuration()
     {
         return Caller != null && Caller.TryGetComponent(out StatblockComponent statblock)
-            ? BaseRechargeDuration * statblock.GetStat(StatType.CooldownReduction)
+            ? BaseRechargeDuration * statblock.GetStat(StatType.CooldownReduction) * ((Caller as PlayerCharacter)?.ItemManagerComponent.Recharge ?? 1)
             : BaseRechargeDuration;
     }
 
@@ -232,7 +234,7 @@ public abstract class Ability : BaseCardableObject
         {
             useSucceeded = true;
             var previousCast = GlobalAbilitySpawner?.CurrentCastEffects;
-            if (GlobalAbilitySpawner != null) GlobalAbilitySpawner.CurrentCastEffects = new AbilityCastEffects();
+            if (GlobalAbilitySpawner != null) GlobalAbilitySpawner.CurrentCastEffects = new AbilityCastEffects { Path = new Branch(new ActionBudget { Origin = DisplayName }) };
             try
             {
                 InternalUse();
@@ -388,7 +390,11 @@ public abstract class Ability : BaseCardableObject
             };
         }
         var strike = GlobalAbilitySpawner.SpawnAbilityVolume(stats);
-        if (strike != null) strike.IsMeleeStrike = true;
+        if (strike != null)
+        {
+            strike.IsMeleeStrike = true;
+            player.ItemManagerComponent.Repeat(stats, strike, true);
+        }
     }
 
     protected void ApplyVolumeDamagePreview(AbilityVolumeStats stats)
