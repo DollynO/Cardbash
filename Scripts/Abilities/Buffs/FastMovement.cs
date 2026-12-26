@@ -28,7 +28,7 @@ public class FastMovement : Buff
     {
         if (Target.TryGetComponent<StatblockComponent>(out var statBlock))
         {
-            statBlock.AddModifiers(mod);
+            statBlock.AddTemporary(mod);
         }
     }
 

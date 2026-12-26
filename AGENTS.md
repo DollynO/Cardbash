@@ -39,6 +39,8 @@ instructions for the current task.
   | Dedicated server and lobby lifecycle | `python3 tools/playtest/session_test.py` |
   | Host loss and loading timeouts | `python3 tools/playtest/session_loss_test.py` |
   | General gameplay | `python3 tools/playtest/smoke_test.py` |
+  | Offline balance harness | `sh tools/playtest/ci.sh quick` |
+  | Release isolation | `python3 tools/playtest/run.py audit-release` |
   | Teams and multiplayer departures | `python3 tools/playtest/four_peer_test.py` |
   | Ability combinations | `python3 tools/playtest/combo_test.py` |
   | Arena behavior | `python3 tools/playtest/arena_test.py` |

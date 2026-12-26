@@ -7,6 +7,8 @@
   <ItemGroup>
     <Compile Remove="tools/session-tests/**/*.cs" />
     <Compile Remove="tools/input-tests/**/*.cs" />
+    <Compile Remove="tools/playtest/**/*.cs" />
+    <Compile Remove="addons/cardbash_playtest/**/*.cs;Scripts/Components/Inventory/CombatMetrics.cs" Condition="'$(Configuration)' != 'Debug'" />
     <Folder Include="Scenes\" />
   </ItemGroup>
 </Project>

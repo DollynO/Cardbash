@@ -23,7 +23,7 @@ SHOCK = "25C6FDD0-4499-4F9E-AC8D-0655C6965FD3"
 def setup(match, peers, teams, picks, config):
     command = match.command
     config_path = Path(command(match.host, "ping")["user_data"]) / "card_custom_config.json"
-    config_path.write_text(json.dumps({"abilities": config}))
+    config_path.write_text(json.dumps({"abilities": config, "balance": {"exhaustedPicks": 1}}))
     decks = [{"team": team, "cards": dict.fromkeys(deck, 1)} for team, deck in zip(teams, picks, strict=True)]
     prepare_peers(command, peers, decks, [None] * (len(peers) - 1))
     command(match.host, "start_match", {"cards_per_round": len(picks[0])})
@@ -120,7 +120,7 @@ def check_darkness(match, peers):
     attacker, *enemies = peers
     picks = (CORRUPTION, DARK_EDGE, CORRUPTION, DARK_EDGE, CORRUPTION, DARK_EDGE)
     attacker_id, *targets = setup(match, peers, (0, 1, 1, 1), [picks] * 4, {
-        CORRUPTION: {"cooldown": .1, "params": {"projectileSpeed": 1400, "projectileLifetime": .35}},
+        CORRUPTION: {"cooldown": .1, "params": {"projectileSpeed": 1400, "projectileReach": 490}},
         DARK_EDGE: {"baseAilmentChance": 0, "params": {"blackoutStacks": 1,
                     "rechargeRefundPerStack": 1, "maxRechargeRefund": 1}},
     })
@@ -180,7 +180,7 @@ def check_meteor_and_beam(match, peers):
 def main():
     manager = PlaytestManager()
     try:
-        peers = [manager.launch(headless=True)["instance_id"] for _ in range(4)]
+        peers = [manager.launch(headless=True, seed=39)["instance_id"] for _ in range(4)]
         match = Match(manager.request, *peers[:2])
         check_defense(match, peers[:3])
         check_ice(match, peers)

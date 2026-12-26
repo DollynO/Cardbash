@@ -47,9 +47,9 @@ public class GrapplingHookAbility : ProjectileAbility
     protected override ProjectileSpawnRequest GetProjectileSpawnRequest()
     {
         var request = AimedProjectile(
-            "res://Sprites/Projectiles/fireBallProjectile.png",
+            string.Empty, // The hook scene supplies its own animated sprite.
             ConfigParam("projectileSpeed", 500f),
-            ConfigParam("projectileLifetime", 4f));
+            ConfigParam("projectileReach", 2000f));
         request.Visual.ScenePath = "res://Scenes/Projectiles/GrapplingProjectile.tscn";
         ApplyProjectileConfig(request);
         return request;

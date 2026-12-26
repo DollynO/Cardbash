@@ -3,7 +3,7 @@
   "abilities": {
     "7298DE94-59EE-49DF-9F1A-5DC5794115C3": {
       "displayName": "Flicker",
-      "description": "Blink behind the enemy nearest your cursor within {range:px} of you and slash toward them. You can turn during the {recoveryTime:s} root.",
+      "description": "Blink behind the enemy nearest your cursor within {range:px}, then slash. You cannot move for {recoveryTime:s}.",
       "iconPath": "res://Sprites/SkillIcons/Holy/3_Teleport.png",
       "cooldown": 5,
       "baseDamage": 18,
@@ -24,11 +24,26 @@
       "upgrades": [
         "Landing the slash on an enemy resets Flicker's cooldown.",
         "Move at {recoverySlow:%} reduced speed during recovery."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Physical",
+        "Melee",
+        "Movement",
+        "Primary:Melee",
+        "Instant",
+        "Core",
+        "Teleport",
+        "Strike",
+        "Chargeable",
+        "Position",
+        "Enemy",
+        "Damage"
       ]
     },
     "442C7320-4A2A-4E9D-924F-A099C94F1FB9": {
       "displayName": "Soul Harvest",
-      "description": "Reap enemies with a Darkness sweep. Fragments scatter within {fragmentSpawnRadius:px} of each enemy hit. Collect them within {fragmentLifetime:s} to heal {fragmentHeal} life and gain a soul stack for this round.",
+      "description": "Sweep enemies and collect their fragments to heal {fragmentHeal} health and gain souls.\nFragments scatter within {fragmentSpawnRadius:px} of each enemy hit and last {fragmentLifetime:s}. Each grants one soul for this round.",
       "iconPath": "res://Sprites/SkillIcons/Dark/14_Reaper's_Scythe.png",
       "cooldown": 3.5,
       "baseDamage": 16,
@@ -52,12 +67,23 @@
       "upgrades": [
         "Each collected soul adds {damagePerSoul} base Darkness damage to your sweep.",
         "Every {pulseEvery} fragments collected, pulse for {pulseDamage} Darkness damage within {pulseRadius:px} of the pickup."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Darkness",
+        "Melee",
+        "Primary:Melee",
+        "Instant",
+        "Strike",
+        "Chargeable",
+        "Direction",
+        "Damage"
       ]
     },
     "EE277E3F-A8D2-4AE8-9DE4-01B8158DD000": {
       "behavior": "fireball",
       "displayName": "Fireball",
-      "description": "Launch a fireball at the target.",
+      "description": "Launch a Fire shot where you aim.",
       "iconPath": "res://Sprites/SkillIcons/Fire/7_Fireball.png",
       "cooldown": 2.5,
       "baseDamage": 16,
@@ -65,7 +91,7 @@
       "maxStack": 1,
       "params": {
         "projectileSpeed": 360,
-        "projectileLifetime": 4,
+        "projectileReach": 1440,
         "movementMode": 1,
         "bounceCount": 0,
         "angleOffset": 0,
@@ -83,18 +109,31 @@
       "upgrades": [
         "Store {capacity} charges.",
         "Hits trigger a delayed blast for {explosion}."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Fire",
+        "Projectile",
+        "Primary:Projectile",
+        "Instant",
+        "Core",
+        "DamagingProjectile",
+        "Volley",
+        "Chargeable",
+        "Direction",
+        "Damage"
       ]
     },
     "8E481FBF-DE0A-4673-BDF1-50EE9CC041D4": {
       "displayName": "Ice Arrow",
-      "description": "Fire a piercing arrow that can inflict Frost.",
+      "description": "Fire an arrow that pierces enemies, bounces off walls and can apply Frost.",
       "iconPath": "res://Sprites/SkillIcons/Snow/8_Ice_Arrow.png",
       "cooldown": 5,
       "baseDamage": 25,
       "damageType": 3,
       "params": {
         "projectileSpeed": 750,
-        "projectileLifetime": 3,
+        "projectileReach": 2250,
         "movementMode": 1,
         "bounceCount": 1,
         "angleOffset": 0,
@@ -114,18 +153,34 @@
       "upgrades": [
         "Pierce {extraPierce} additional target.",
         "Successful hits after the first apply an extra Frost stack."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Ice",
+        "Projectile",
+        "Primary:Projectile",
+        "Instant",
+        "Core",
+        "Pierce",
+        "Bounce",
+        "DamagingProjectile",
+        "Volley",
+        "Chargeable",
+        "Direction",
+        "CrowdControl",
+        "Damage"
       ]
     },
     "534F2A0B-3807-41F0-A05A-9955D5EF713B": {
       "displayName": "Grappling Hook",
-      "description": "Hook a target and pull it toward you.",
+      "description": "Pull the first enemy you hook toward you.",
       "iconPath": "res://Sprites/SkillIcons/Metal/17_Magnet.png",
       "cooldown": 6,
       "baseDamage": 0,
       "damageType": 0,
       "params": {
         "projectileSpeed": 650,
-        "projectileLifetime": 1.2,
+        "projectileReach": 780,
         "movementMode": 1,
         "bounceCount": 0,
         "angleOffset": 0,
@@ -140,7 +195,19 @@
         "animationOffsetY": 0
       },
       "maxStack": 1,
-      "baseAilmentChance": 0
+      "baseAilmentChance": 0,
+      "category": "Ability",
+      "tags": [
+        "Physical",
+        "Projectile",
+        "Primary:Utility",
+        "Instant",
+        "Core",
+        "Pull",
+        "Direction",
+        "Enemy",
+        "CrowdControl"
+      ]
     },
     "278888C7-D0EC-49B9-AD64-BFB69C1B8348": {
       "displayName": "Corrupted Bolt",
@@ -152,7 +219,7 @@
       "maxStack": 1,
       "params": {
         "projectileSpeed": 750,
-        "projectileLifetime": 4,
+        "projectileReach": 3000,
         "movementMode": 1,
         "bounceCount": 0,
         "angleOffset": 0,
@@ -171,18 +238,33 @@
       "upgrades": [
         "Corruption deals its first tick on impact.",
         "Corruption transfers its remaining duration to one enemy within {contagionRadius:px} when the target dies. Each application can jump once."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Darkness",
+        "Projectile",
+        "DamageOverTime",
+        "Primary:Projectile",
+        "Instant",
+        "Core",
+        "DamagingProjectile",
+        "Volley",
+        "Chargeable",
+        "Direction",
+        "Debuff",
+        "Damage"
       ]
     },
     "92BE9E82-B796-47D7-A33B-6B048DD49871": {
       "displayName": "Agony",
-      "description": "Apply Agony for {agonyDamage} over {agonyTime} per stack.",
+      "description": "Inflict Agony. Each stack deals {agonyDamage} over {agonyTime}.",
       "iconPath": "res://Sprites/SkillIcons/Dark/7_Black_Label.png",
       "cooldown": 2,
       "baseDamage": 0,
       "damageType": 5,
       "params": {
         "projectileSpeed": 750,
-        "projectileLifetime": 4,
+        "projectileReach": 3000,
         "movementMode": 1,
         "bounceCount": 0,
         "angleOffset": 0,
@@ -204,11 +286,25 @@
       "upgrades": [
         "Apply four stacks per hit.",
         "Spread Agony in a {radiusWildfire:px} area."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Darkness",
+        "Projectile",
+        "DamageOverTime",
+        "Primary:Projectile",
+        "Instant",
+        "DamagingProjectile",
+        "Volley",
+        "Chargeable",
+        "Direction",
+        "Debuff",
+        "Damage"
       ]
     },
     "10633462-9097-41ED-9331-6454F0AEAF93": {
       "displayName": "Orbiting Ice Shard",
-      "description": "Grow orbiting shards that strike on contact.",
+      "description": "Shards grow automatically and break when they hit an enemy.",
       "iconPath": "res://Sprites/SkillIcons/Snow/16_Ice_Ball.png",
       "cooldown": 3,
       "baseDamage": 14,
@@ -217,7 +313,7 @@
       "baseAilmentChance": 0.25,
       "params": {
         "projectileSpeed": 0,
-        "projectileLifetime": -1,
+        "projectileReach": 0,
         "movementMode": 1,
         "bounceCount": 0,
         "angleOffset": 0,
@@ -235,23 +331,35 @@
         "ringRadius": 100,
         "ringScale": 1,
         "recastProjectileSpeed": 750,
-        "recastProjectileLifetime": 4
+        "recastProjectileReach": 3000
       },
       "upgrades": [
         "Hits have {shardChance} ailment chance.",
         "Recast to fire all orbiting shards."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Ice",
+        "Projectile",
+        "Primary:Defense",
+        "Passive",
+        "Core",
+        "Orbit",
+        "Self",
+        "Reactive",
+        "Damage"
       ]
     },
     "F42A4786-A727-48B1-8CE7-9F26A222ED55": {
       "displayName": "Ric-O-Spam",
-      "description": "Fire a ricocheting shot that splits on impact.",
+      "description": "Fire a bouncing shot that splits on walls. It can hit you on the way back.",
       "iconPath": "res://Sprites/SkillIcons/Snow/8_Ice_Arrow.png",
       "cooldown": 4.5,
       "baseDamage": 20,
       "damageType": 0,
       "params": {
         "projectileSpeed": 750,
-        "projectileLifetime": 6,
+        "projectileReach": 4500,
         "movementMode": 1,
         "bounceCount": 2,
         "angleOffset": 0,
@@ -278,18 +386,33 @@
       "upgrades": [
         "Store {capacity} charges.",
         "Each generation gains speed, up to {maxCloneSpeedMultiplier:x}."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Physical",
+        "Projectile",
+        "Primary:Projectile",
+        "Instant",
+        "Core",
+        "Bounce",
+        "Split",
+        "DamagingProjectile",
+        "Volley",
+        "Chargeable",
+        "Direction",
+        "Damage"
       ]
     },
     "A40C5A0A-79D9-4B56-9897-87E61D23B902": {
       "displayName": "Snowball",
-      "description": "Roll a growing snowball that slows on contact.",
+      "description": "Launch a growing snowball. Larger snowballs slow enemies more.",
       "iconPath": "res://Sprites/SkillIcons/Snow/16_Ice_Ball.png",
       "cooldown": 5,
       "baseDamage": 1,
       "damageType": 3,
       "params": {
         "projectileSpeed": 500,
-        "projectileLifetime": 8,
+        "projectileReach": 4000,
         "movementMode": 1,
         "bounceCount": 0,
         "angleOffset": 0,
@@ -309,11 +432,22 @@
       "baseAilmentChance": 0,
       "upgrades": [
         "The snowball grows 20% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Ice",
+        "Projectile",
+        "Primary:Projectile",
+        "Instant",
+        "Growth",
+        "Direction",
+        "Slow",
+        "CrowdControl"
       ]
     },
     "1DD05202-6BE7-489E-9411-CC968BF5BCB5": {
       "displayName": "Fire Slash",
-      "description": "Sweep a fiery arc in front of you.",
+      "description": "Slash a wide arc in front of you.",
       "iconPath": "res://Sprites/SkillIcons/Fire/10_Fire_Tongue.png",
       "cooldown": 4.5,
       "baseDamage": 30,
@@ -333,11 +467,23 @@
       "upgrades": [
         "Hits have {slashChance} ailment chance.",
         "Hits trigger follow-up sweeps."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Fire",
+        "Melee",
+        "Primary:Melee",
+        "Instant",
+        "Core",
+        "Strike",
+        "Chargeable",
+        "Direction",
+        "Damage"
       ]
     },
     "2970A4C5-0C86-4EB2-8CB3-067750622083": {
       "displayName": "Lightning Strike",
-      "description": "Strike in a narrow arc of lightning.",
+      "description": "Strike enemies in a narrow arc ahead of you.",
       "iconPath": "res://Sprites/SkillIcons/Lightning/3_Electric_Boom.png",
       "cooldown": 6,
       "baseDamage": 38,
@@ -362,14 +508,27 @@
       "upgrades": [
         "A hit resets the recharge timer.",
         "Chain to nearby enemies within {chainRange:px}."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Lightning",
+        "Melee",
+        "Area",
+        "Primary:Melee",
+        "Instant",
+        "Core",
+        "Strike",
+        "Chargeable",
+        "Direction",
+        "Damage"
       ]
     },
     "C9BA2A80-C3D3-4EB7-B6E9-92D6020B62CE": {
       "displayName": "Consecrated Slash",
-      "description": "Strike in four directions at once.",
+      "description": "Slash in four directions. Each enemy takes damage once.",
       "iconPath": "res://Sprites/SkillIcons/Holy/11_Holy_Wave.png",
       "cooldown": 5,
-      "baseDamage": 28,
+      "baseDamage": 30,
       "damageType": 6,
       "params": {
         "meleeStrike": 1,
@@ -390,14 +549,26 @@
       "upgrades": [
         "Widen each arc by {extraArcDegrees} degrees.",
         "Hitting an enemy grants you and nearby teammates a shield that absorbs {guardAbsorption} damage for {guardDuration:s}."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Holy",
+        "Melee",
+        "Primary:Melee",
+        "Instant",
+        "Core",
+        "Strike",
+        "Chargeable",
+        "Direction",
+        "Damage"
       ]
     },
     "DC432A01-3394-4AF4-BE1B-9289A4E88268": {
       "displayName": "Poison Jab",
-      "description": "Jab in a short arc that can inflict Poison.",
+      "description": "Stab in front of you for a chance to poison enemies.",
       "iconPath": "res://Sprites/SkillIcons/Poison/20_Poison_Bone.png",
       "cooldown": 4,
-      "baseDamage": 20,
+      "baseDamage": 21,
       "damageType": 1,
       "params": {
         "meleeStrike": 1,
@@ -418,11 +589,24 @@
       "upgrades": [
         "Poisoned targets take {toxicWoundPoisonDamageIncrease:%} more poison damage for {toxicWoundDuration:s}.",
         "Lunge before the jab."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Poison",
+        "Melee",
+        "Primary:Melee",
+        "Instant",
+        "Core",
+        "Strike",
+        "Chargeable",
+        "Direction",
+        "CrowdControl",
+        "Damage"
       ]
     },
     "92DF5DEB-48D7-48A7-B884-9DF358573157": {
       "displayName": "Dark Edge",
-      "description": "Consume darkness effects to power your strike.",
+      "description": "Spend Darkness stacks on enemies you strike to deal extra damage.",
       "iconPath": "res://Sprites/SkillIcons/Dark/10_Dark_Blade.png",
       "cooldown": 3,
       "baseDamage": 8,
@@ -448,14 +632,27 @@
       "upgrades": [
         "Refund {rechargeRefundPerStack:s} of recharge per stack consumed, up to {maxRechargeRefund:s} per cast.",
         "Consuming at least {blackoutStacks} stacks spreads brief Darkness in a {blackoutRadius:px} radius."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Darkness",
+        "Melee",
+        "Primary:Melee",
+        "Instant",
+        "Core",
+        "Strike",
+        "Chargeable",
+        "Direction",
+        "Debuff",
+        "Damage"
       ]
     },
     "61B5DDB4-A447-4942-87F9-BBF93C3E125A": {
       "displayName": "Shatter Strike",
-      "description": "Shatter Frost stacks for a stronger ice hit.",
+      "description": "Spend Frost stacks on enemies you hit to deal extra damage.",
       "iconPath": "res://Sprites/SkillIcons/Snow/18_Ice_Sword.png",
       "cooldown": 5,
-      "baseDamage": 25,
+      "baseDamage": 27,
       "damageType": 3,
       "baseAilmentChance": 0.25,
       "params": {
@@ -477,11 +674,24 @@
       "upgrades": [
         "Shattering Frost applies a stack of Frost to other enemies within {splinterRadius:px}.",
         "Consuming at least {deepFreezeStacks} stacks roots the target for {deepFreezeDuration:s}."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Ice",
+        "Melee",
+        "Primary:Melee",
+        "Instant",
+        "Core",
+        "Strike",
+        "Chargeable",
+        "Direction",
+        "CrowdControl",
+        "Damage"
       ]
     },
     "4355909D-53F8-42E5-8E03-3647FEC6E8B5": {
       "displayName": "Plagueburst",
-      "description": "Detonate Corruption and Agony stacks.",
+      "description": "Consume Agony and Corruption on enemies you strike to cause an explosion.",
       "iconPath": "res://Sprites/SkillIcons/Dark/15_Rod_of_Darkness.png",
       "cooldown": 4.5,
       "baseDamage": 8,
@@ -491,7 +701,7 @@
         "radius": 220,
         "angle": 90,
         "angleOffset": 0,
-        "activationTime": 1,
+        "activationTime": 0.9,
         "duration": 0,
         "tickInterval": 0.5,
         "shapeUpdateInterval": 0.016,
@@ -505,11 +715,25 @@
       "upgrades": [
         "Spread consumed debuffs within {contagionRadius:px}.",
         "Double damage when both debuffs are consumed."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Darkness",
+        "Melee",
+        "DamageOverTime",
+        "Area",
+        "Primary:Melee",
+        "Instant",
+        "Detonation",
+        "Strike",
+        "Chargeable",
+        "Direction",
+        "Damage"
       ]
     },
     "ECD03AF9-850B-457C-A799-2D9E99D29B7F": {
       "displayName": "Blink",
-      "description": "Teleport toward your aim point.",
+      "description": "Teleport to the point you aim at, up to {range:px} away.",
       "iconPath": "res://Sprites/SkillIcons/Lightning/9_Lightning_Strike.png",
       "cooldown": 5,
       "baseDamage": 0,
@@ -529,11 +753,21 @@
       "baseAilmentChance": 0,
       "upgrades": [
         "Leave a targetable afterimage for {afterimageDuration:s}."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Lightning",
+        "Movement",
+        "Primary:Utility",
+        "Instant",
+        "Core",
+        "Teleport",
+        "Position"
       ]
     },
     "B807C6E2-0061-4081-910B-1EB05891E500": {
       "displayName": "Escape Jump",
-      "description": "Leap backward, away from your aim point.",
+      "description": "Jump away from your cursor and knock nearby enemies back.",
       "iconPath": "res://Sprites/SkillIcons/Metal/17_Magnet.png",
       "cooldown": 4,
       "baseDamage": 0,
@@ -551,11 +785,19 @@
       "upgrades": [
         "Leave smoke for {smokeDuration:s} that slows by {smokeSlow:%}.",
         "Boost your next attack after jumping."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Physical",
+        "Movement",
+        "Primary:Utility",
+        "Instant",
+        "Direction"
       ]
     },
     "51741359-9A12-439B-99DA-5527407ACC71": {
       "displayName": "Stealth walk",
-      "description": "Vanish for {stealthDuration:s}. Using another ability reveals you.",
+      "description": "Vanish for {stealthDuration:s} and gain {baseMovementIncrease:%} movement speed. Using another ability reveals you.",
       "iconPath": "res://Sprites/SkillIcons/Dark/16_Shadow.png",
       "cooldown": 9,
       "baseDamage": 0,
@@ -563,18 +805,30 @@
       "params": {
         "stealthDuration": 4.5,
         "movementDuration": 4.5,
-        "movementIncrease": 0.2
+        "movementIncrease": 0.2,
+        "baseMovementIncrease": 0.1
       },
       "maxStack": 1,
       "baseAilmentChance": 0,
       "upgrades": [
-        "Gain {movementIncrease:%} move speed for {movementDuration:s}.",
+        "Increase the speed bonus to {movementIncrease:%} for {movementDuration:s}.",
         "Stay hidden when damaged."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Darkness",
+        "Movement",
+        "Primary:Utility",
+        "Instant",
+        "Core",
+        "Stealth",
+        "Self",
+        "Buff"
       ]
     },
     "C19D6DD4-E8D5-488B-A89C-58A20211BA26": {
       "displayName": "Aegis",
-      "description": "Grow shields that block incoming projectiles.",
+      "description": "Automatically build shields that block incoming projectiles.",
       "iconPath": "res://Sprites/SkillIcons/Holy/15_Holy_Shield.png",
       "cooldown": 6,
       "baseDamage": 0,
@@ -594,11 +848,21 @@
       "upgrades": [
         "Blocking a projectile grants {surgeDamageBonus:%} damage for {surgeDuration:s}.",
         "Spend shield charges to block projectiles for teammates within {sharedGuardRadius:px}."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Holy",
+        "Primary:Defense",
+        "Passive",
+        "Core",
+        "Shielding",
+        "Self",
+        "Reactive"
       ]
     },
     "F760C46C-28B3-4F34-929B-7F140EB9C683": {
       "displayName": "Charging Beam",
-      "description": "Hold to channel a beam. Shock stacks amplify its damage up to {shockStackCap} stacks at base tier.",
+      "description": "Hold to fire a Lightning beam. Each Shock stack increases damage, up to {shockStackCap} stacks.",
       "iconPath": "res://Sprites/SkillIcons/Snow/11_Ice_Ray.png",
       "cooldown": 4,
       "baseDamage": 6,
@@ -626,11 +890,20 @@
       "upgrades": [
         "A hit releases a burst at each new {shockAoeStackInterval}-stack Shock milestone.",
         "Raise the Shock cap to {shockStackCapTier3} and retain your Shock for {shockDurationTier3:s}. Each stack above the base cap adds {damagePerStackAboveCap:%} base beam damage."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Lightning",
+        "Primary:Ray",
+        "Channeled",
+        "Core",
+        "Direction",
+        "Damage"
       ]
     },
     "CAE877D4-799B-46E7-9BAA-79A7635299C9": {
       "displayName": "Meteor",
-      "description": "Spend all stored charges. The first meteor hits your aim point. Others land randomly around it. A larger area of effect widens the spread.",
+      "description": "Spend all charges to rain meteors around your target. The first lands on target.\nThe others scatter randomly. Area bonuses widen the spread.",
       "iconPath": "res://Sprites/SkillIcons/Fire/1_Meteorite.png",
       "cooldown": 4,
       "baseDamage": 20,
@@ -654,11 +927,21 @@
       "upgrades": [
         "Store {extraMeteorCharges} additional meteor charges.",
         "Impacts leave Scorched Ground for {scorchDuration:s}, dealing {scorchDamagePerSecond} damage per second. Overlapping patches share their damage ticks."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Fire",
+        "Area",
+        "Primary:AoE",
+        "Instant",
+        "Core",
+        "Position",
+        "Damage"
       ]
     },
     "4E0183B5-C1E9-4A46-9970-8FDD7BEE7C26": {
       "displayName": "IceStorm",
-      "description": "Create a storm that deals damage over time.",
+      "description": "Summon a storm that repeatedly damages enemies inside it.",
       "iconPath": "res://Sprites/SkillIcons/Snow/10_Frost_Whirlwind.png",
       "cooldown": 6,
       "baseDamage": 10,
@@ -681,436 +964,1995 @@
       "upgrades": [
         "Raise ailment chance to {stormChance}.",
         "Consume {freezeStacks} or more Frost stacks to stun for {stunDuration:s}."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Ice",
+        "Area",
+        "Primary:AoE",
+        "Instant",
+        "Core",
+        "Position",
+        "CrowdControl",
+        "Damage"
+      ]
+    },
+    "81164901-B4A7-5287-BFAF-CC74D4A5C39C": {
+      "displayName": "Siege Line",
+      "behavior": "elemental",
+      "description": "Mark a line, then hit every enemy along it.",
+      "iconPath": "res://Sprites/SkillIcons/Holy/3_Teleport.png",
+      "cooldown": 3,
+      "baseDamage": 30,
+      "damageType": 0,
+      "maxStack": 1,
+      "baseAilmentChance": 0.1,
+      "params": {
+        "range": 800,
+        "activationTime": 0.2,
+        "power": 0.3,
+        "width": 48
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Physical",
+        "Ray",
+        "Primary:Ray",
+        "Instant",
+        "Core",
+        "Direction",
+        "Pierce",
+        "Damage"
+      ]
+    },
+    "492ACEB0-8AF9-53F4-BDE5-CA71235008A3": {
+      "displayName": "Ground Slam",
+      "behavior": "elemental",
+      "description": "Slam the ground around you and push enemies away.",
+      "iconPath": "res://Sprites/SkillIcons/Holy/3_Teleport.png",
+      "cooldown": 6,
+      "baseDamage": 30,
+      "damageType": 0,
+      "maxStack": 1,
+      "baseAilmentChance": 0.1,
+      "params": {
+        "radius": 115,
+        "activationTime": 0.2,
+        "power": 0.3,
+        "force": 500
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Physical",
+        "AoE",
+        "Primary:AoE",
+        "Instant",
+        "Core",
+        "Self",
+        "CrowdControl",
+        "Damage"
+      ]
+    },
+    "05EC07EC-8024-5C19-A2BD-5E848701B2DB": {
+      "displayName": "Brace",
+      "behavior": "elemental",
+      "description": "For {duration:s}, take {power:%} less damage from the front and resist pushes and pulls.",
+      "iconPath": "res://Sprites/SkillIcons/Holy/3_Teleport.png",
+      "cooldown": 6,
+      "baseDamage": 0,
+      "damageType": 0,
+      "maxStack": 1,
+      "baseAilmentChance": 0,
+      "params": {
+        "radius": 115,
+        "duration": 3,
+        "interval": 0.4,
+        "power": 0.3
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Physical",
+        "Defense",
+        "Primary:Defense",
+        "Instant",
+        "Core",
+        "Self",
+        "Buff"
+      ]
+    },
+    "82CBB8FE-5DCE-59DC-9FF0-175F8EEAA798": {
+      "displayName": "Heat Ray",
+      "behavior": "elemental",
+      "description": "Scorch a line. Each consecutive hit on the same enemy deals more damage.",
+      "iconPath": "res://Sprites/SkillIcons/Fire/7_Fireball.png",
+      "cooldown": 3,
+      "baseDamage": 18,
+      "damageType": 2,
+      "maxStack": 1,
+      "baseAilmentChance": 0.35,
+      "params": {
+        "range": 525,
+        "activationTime": 0.2,
+        "duration": 3,
+        "interval": 0.4,
+        "power": 0.3,
+        "width": 48
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Fire",
+        "Ray",
+        "Primary:Ray",
+        "Instant",
+        "Core",
+        "Direction",
+        "Pierce",
+        "Damage"
+      ]
+    },
+    "49031CAA-2098-5D4B-A5DE-42C93EE407A7": {
+      "displayName": "Firewall",
+      "behavior": "elemental",
+      "description": "Create a line of fire for {duration:s}. Enemies can cross it, but it burns them.",
+      "iconPath": "res://Sprites/SkillIcons/Fire/7_Fireball.png",
+      "cooldown": 6,
+      "baseDamage": 18,
+      "damageType": 2,
+      "maxStack": 1,
+      "baseAilmentChance": 0.35,
+      "params": {
+        "range": 525,
+        "radius": 115,
+        "activationTime": 0.2,
+        "duration": 3,
+        "interval": 0.4,
+        "power": 0.3,
+        "width": 48
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Fire",
+        "Utility",
+        "Primary:Utility",
+        "Instant",
+        "Core",
+        "AreaDenial",
+        "Position",
+        "Damage"
+      ]
+    },
+    "593BD596-630E-5FEC-99E3-5C08A4C44EE2": {
+      "displayName": "Cinder Guard",
+      "behavior": "elemental",
+      "description": "Block the next hit within {duration:s} and set nearby enemies on fire.",
+      "iconPath": "res://Sprites/SkillIcons/Fire/7_Fireball.png",
+      "cooldown": 6,
+      "baseDamage": 0,
+      "damageType": 2,
+      "maxStack": 1,
+      "baseAilmentChance": 0,
+      "params": {
+        "radius": 115,
+        "duration": 3,
+        "interval": 0.4,
+        "power": 0.3
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Fire",
+        "Defense",
+        "Primary:Defense",
+        "Instant",
+        "Core",
+        "Self",
+        "Counter",
+        "Damage"
+      ]
+    },
+    "64D6C003-189A-52CD-BE6A-F23756B4D3D9": {
+      "displayName": "Frost Ray",
+      "behavior": "elemental",
+      "description": "Repeatedly slow enemies along a line. After {freezeHits} hits, freeze them for {freezeDuration:s}.",
+      "iconPath": "res://Sprites/SkillIcons/Snow/8_Ice_Arrow.png",
+      "cooldown": 3,
+      "baseDamage": 14,
+      "damageType": 3,
+      "maxStack": 1,
+      "baseAilmentChance": 0.65,
+      "params": {
+        "range": 525,
+        "activationTime": 0.2,
+        "duration": 3,
+        "interval": 0.4,
+        "power": 0.3,
+        "width": 48,
+        "freezeDuration": 0.5,
+        "freezeHits": 3
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Ice",
+        "Ray",
+        "Primary:Ray",
+        "Instant",
+        "Core",
+        "Direction",
+        "CrowdControl",
+        "Pierce",
+        "Damage"
+      ]
+    },
+    "B6326CC6-AEFC-5CEB-92B2-BB76720C1B42": {
+      "displayName": "Ice Wall",
+      "behavior": "elemental",
+      "description": "Block enemy shots with a wall of ice for {duration:s}. Players can walk through it.",
+      "iconPath": "res://Sprites/SkillIcons/Snow/8_Ice_Arrow.png",
+      "cooldown": 6,
+      "baseDamage": 0,
+      "damageType": 3,
+      "maxStack": 1,
+      "baseAilmentChance": 0,
+      "params": {
+        "range": 525,
+        "radius": 115,
+        "activationTime": 0.2,
+        "duration": 3,
+        "interval": 0.4,
+        "power": 0.3,
+        "width": 48
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Ice",
+        "Utility",
+        "Primary:Utility",
+        "Instant",
+        "Core",
+        "Position"
+      ]
+    },
+    "A52C8FC1-5D52-5DD3-9F87-0B5CD446F11A": {
+      "displayName": "Spark Bolt",
+      "behavior": "elemental",
+      "description": "Fire a fast Lightning bolt with +{criticalChance:%} crit chance.",
+      "iconPath": "res://Sprites/SkillIcons/Lightning/3_Electric_Boom.png",
+      "cooldown": 3,
+      "baseDamage": 11,
+      "damageType": 4,
+      "maxStack": 1,
+      "baseAilmentChance": 0.1,
+      "params": {
+        "power": 0.3,
+        "projectileSpeed": 720,
+        "projectileReach": 850,
+        "criticalChance": 0.4
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Lightning",
+        "Projectile",
+        "Primary:Projectile",
+        "Instant",
+        "Core",
+        "DamagingProjectile",
+        "Volley",
+        "Chargeable",
+        "Direction",
+        "Damage"
+      ]
+    },
+    "79793CA3-0BE1-5ABE-9703-7D144DA7B81C": {
+      "displayName": "Thunder Field",
+      "behavior": "elemental",
+      "description": "Mark {points} spots around your aim point. Each lightning strike can crit independently.",
+      "iconPath": "res://Sprites/SkillIcons/Lightning/3_Electric_Boom.png",
+      "cooldown": 6,
+      "baseDamage": 11,
+      "damageType": 4,
+      "maxStack": 1,
+      "baseAilmentChance": 0.1,
+      "params": {
+        "range": 850,
+        "radius": 115,
+        "activationTime": 0.2,
+        "power": 0.3,
+        "points": 5
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Lightning",
+        "AoE",
+        "Primary:AoE",
+        "Instant",
+        "Core",
+        "Position",
+        "Damage"
+      ]
+    },
+    "EB2EF90E-E9EB-57BC-BCC4-53F12244D881": {
+      "displayName": "Static Guard",
+      "behavior": "elemental",
+      "description": "Dodge the next hit within {duration:s} and zap the attacker.",
+      "iconPath": "res://Sprites/SkillIcons/Lightning/3_Electric_Boom.png",
+      "cooldown": 6,
+      "baseDamage": 11,
+      "damageType": 4,
+      "maxStack": 1,
+      "baseAilmentChance": 0,
+      "params": {
+        "radius": 115,
+        "duration": 3,
+        "interval": 0.4,
+        "power": 0.3
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Lightning",
+        "Defense",
+        "Primary:Defense",
+        "Instant",
+        "Core",
+        "Self",
+        "Counter",
+        "Damage"
+      ]
+    },
+    "378F1968-8190-5984-A4C9-7517BC78A80B": {
+      "displayName": "Venom Dart",
+      "behavior": "elemental",
+      "description": "Fire a dart that makes its target deal {power:%} less damage for {duration:s}.",
+      "iconPath": "res://Sprites/SkillIcons/Poison/20_Poison_Bone.png",
+      "cooldown": 3,
+      "baseDamage": 14,
+      "damageType": 1,
+      "maxStack": 1,
+      "baseAilmentChance": 0.65,
+      "params": {
+        "duration": 3,
+        "power": 0.3,
+        "projectileSpeed": 580,
+        "projectileReach": 350
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Poison",
+        "Projectile",
+        "Primary:Projectile",
+        "Instant",
+        "Core",
+        "DamagingProjectile",
+        "Volley",
+        "Chargeable",
+        "Direction",
+        "Debuff",
+        "Damage"
+      ]
+    },
+    "48FA8A9B-3DEE-5BC0-ADD0-DA8690614E77": {
+      "displayName": "Acid Jet",
+      "behavior": "elemental",
+      "description": "Spray acid in a line. Enemies lose {power:%} armor for {duration:s}.",
+      "iconPath": "res://Sprites/SkillIcons/Poison/20_Poison_Bone.png",
+      "cooldown": 3,
+      "baseDamage": 14,
+      "damageType": 1,
+      "maxStack": 1,
+      "baseAilmentChance": 0.65,
+      "params": {
+        "range": 350,
+        "activationTime": 0.2,
+        "duration": 3,
+        "interval": 0.4,
+        "power": 0.3,
+        "width": 48
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Poison",
+        "Ray",
+        "Primary:Ray",
+        "Instant",
+        "Core",
+        "Direction",
+        "Debuff",
+        "Pierce",
+        "Damage"
+      ]
+    },
+    "EFD46A7F-2703-5D9F-96D5-07C3C728B909": {
+      "displayName": "Spore Burst",
+      "behavior": "elemental",
+      "description": "Burst spores at your aim point. Enemies deal {power:%} less damage for {duration:s}.",
+      "iconPath": "res://Sprites/SkillIcons/Poison/20_Poison_Bone.png",
+      "cooldown": 6,
+      "baseDamage": 14,
+      "damageType": 1,
+      "maxStack": 1,
+      "baseAilmentChance": 0.65,
+      "params": {
+        "range": 350,
+        "radius": 115,
+        "activationTime": 0.2,
+        "duration": 3,
+        "power": 0.3
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Poison",
+        "AoE",
+        "Primary:AoE",
+        "Instant",
+        "Core",
+        "Position",
+        "Debuff",
+        "Damage"
+      ]
+    },
+    "8BA5D3EF-7927-5CD2-B068-AFD115247081": {
+      "displayName": "Toxic Cloud",
+      "behavior": "elemental",
+      "description": "Leave a poisonous cloud for {duration:s}. Enemies inside keep gaining Poison stacks.",
+      "iconPath": "res://Sprites/SkillIcons/Poison/20_Poison_Bone.png",
+      "cooldown": 6,
+      "baseDamage": 14,
+      "damageType": 1,
+      "maxStack": 1,
+      "baseAilmentChance": 0.65,
+      "params": {
+        "range": 350,
+        "radius": 115,
+        "activationTime": 0.2,
+        "duration": 3,
+        "interval": 0.4,
+        "power": 0.3
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Poison",
+        "Utility",
+        "Primary:Utility",
+        "Instant",
+        "Core",
+        "AreaDenial",
+        "Position",
+        "Damage"
+      ]
+    },
+    "C27F8788-41F4-584D-A8BB-C9D923E06A47": {
+      "displayName": "Antitoxin",
+      "behavior": "elemental",
+      "description": "Remove Poison and block new enemy debuffs for {duration:s}.",
+      "iconPath": "res://Sprites/SkillIcons/Poison/20_Poison_Bone.png",
+      "cooldown": 6,
+      "baseDamage": 0,
+      "damageType": 1,
+      "maxStack": 1,
+      "baseAilmentChance": 0,
+      "params": {
+        "radius": 115,
+        "duration": 3,
+        "interval": 0.4,
+        "power": 0.3
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Poison",
+        "Defense",
+        "Primary:Defense",
+        "Instant",
+        "Core",
+        "Self",
+        "Buff"
+      ]
+    },
+    "BC0B8E6B-3D6D-595B-9025-87989DF32A95": {
+      "displayName": "Wither Ray",
+      "behavior": "elemental",
+      "description": "Hit enemies along a line and reduce their healing by {power:%} for {duration:s}.",
+      "iconPath": "res://Sprites/SkillIcons/Dark/14_Reaper's_Scythe.png",
+      "cooldown": 3,
+      "baseDamage": 16,
+      "damageType": 5,
+      "maxStack": 1,
+      "baseAilmentChance": 0.65,
+      "params": {
+        "range": 760,
+        "activationTime": 0.2,
+        "duration": 3,
+        "power": 0.3,
+        "width": 48
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Darkness",
+        "Ray",
+        "Primary:Ray",
+        "Instant",
+        "Core",
+        "Direction",
+        "Debuff",
+        "Pierce",
+        "Damage"
+      ]
+    },
+    "A6753EC0-F3B9-533B-8DA3-CDEA2120189E": {
+      "displayName": "Eclipse",
+      "behavior": "elemental",
+      "description": "Curse enemies in a circle. They deal {power:%} less damage for {duration:s}.",
+      "iconPath": "res://Sprites/SkillIcons/Dark/14_Reaper's_Scythe.png",
+      "cooldown": 6,
+      "baseDamage": 16,
+      "damageType": 5,
+      "maxStack": 1,
+      "baseAilmentChance": 0.65,
+      "params": {
+        "range": 760,
+        "radius": 115,
+        "activationTime": 0.2,
+        "duration": 3,
+        "power": 0.3
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Darkness",
+        "AoE",
+        "Primary:AoE",
+        "Instant",
+        "Core",
+        "Curse",
+        "Position",
+        "Debuff",
+        "Damage"
+      ]
+    },
+    "D8B72B5E-4246-5EC2-807D-CFED2AEBED5F": {
+      "displayName": "Shadow Veil",
+      "behavior": "elemental",
+      "description": "Take {power:%} less damage for {duration:s}. Enemies that hit you deal less damage for 2 seconds.",
+      "iconPath": "res://Sprites/SkillIcons/Dark/14_Reaper's_Scythe.png",
+      "cooldown": 6,
+      "baseDamage": 0,
+      "damageType": 5,
+      "maxStack": 1,
+      "baseAilmentChance": 0,
+      "params": {
+        "radius": 115,
+        "duration": 3,
+        "interval": 0.4,
+        "power": 0.3
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Darkness",
+        "Defense",
+        "Primary:Defense",
+        "Instant",
+        "Core",
+        "Self",
+        "Buff"
+      ]
+    },
+    "E61AD2AF-ACA7-5286-AA2E-286D28C90C39": {
+      "displayName": "Radiant Lance",
+      "behavior": "elemental",
+      "description": "Hit an enemy with a Holy shot to gain a shield.",
+      "iconPath": "res://Sprites/SkillIcons/Holy/11_Holy_Wave.png",
+      "cooldown": 3,
+      "baseDamage": 16,
+      "damageType": 6,
+      "maxStack": 1,
+      "baseAilmentChance": 0.1,
+      "params": {
+        "power": 0.3,
+        "projectileSpeed": 410,
+        "projectileReach": 750
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Holy",
+        "Projectile",
+        "Primary:Projectile",
+        "Instant",
+        "Core",
+        "DamagingProjectile",
+        "Volley",
+        "Chargeable",
+        "Direction",
+        "Shielding",
+        "Damage"
+      ]
+    },
+    "5440EF64-F0C6-5E67-9095-26F7CC78E24A": {
+      "displayName": "Dawn Ray",
+      "behavior": "elemental",
+      "description": "Hit enemies along a line to gain {power:%} more damage for {duration:s}.",
+      "iconPath": "res://Sprites/SkillIcons/Holy/11_Holy_Wave.png",
+      "cooldown": 3,
+      "baseDamage": 16,
+      "damageType": 6,
+      "maxStack": 1,
+      "baseAilmentChance": 0.1,
+      "params": {
+        "range": 750,
+        "activationTime": 0.2,
+        "duration": 3,
+        "power": 0.3,
+        "width": 48
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Holy",
+        "Ray",
+        "Primary:Ray",
+        "Instant",
+        "Core",
+        "Direction",
+        "Buff",
+        "Pierce",
+        "Damage"
+      ]
+    },
+    "BDE3F3F9-4CBE-5B13-93C8-B2EBC2F4280B": {
+      "displayName": "Sanctuary",
+      "behavior": "elemental",
+      "description": "Create a circle that heals allies and damages enemies for {duration:s}.",
+      "iconPath": "res://Sprites/SkillIcons/Holy/11_Holy_Wave.png",
+      "cooldown": 6,
+      "baseDamage": 16,
+      "damageType": 6,
+      "maxStack": 1,
+      "baseAilmentChance": 0.1,
+      "params": {
+        "range": 750,
+        "radius": 115,
+        "activationTime": 0.2,
+        "duration": 3,
+        "interval": 0.4,
+        "power": 0.3
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Holy",
+        "AoE",
+        "Primary:AoE",
+        "Instant",
+        "Core",
+        "Healing",
+        "Position",
+        "Damage"
+      ]
+    },
+    "4BECFF63-EECD-52A6-9C05-28D3ECC92ED3": {
+      "displayName": "Mend",
+      "behavior": "elemental",
+      "description": "Restore {heal} health to the ally nearest your aim point, or yourself if no ally is nearby.",
+      "iconPath": "res://Sprites/SkillIcons/Holy/11_Holy_Wave.png",
+      "cooldown": 6,
+      "baseDamage": 0,
+      "damageType": 6,
+      "maxStack": 1,
+      "baseAilmentChance": 0,
+      "params": {
+        "range": 750,
+        "radius": 115,
+        "power": 0.3,
+        "heal": 22
+      },
+      "upgrades": [
+        "Store one additional charge.",
+        "Recharge 25% faster."
+      ],
+      "category": "Ability",
+      "tags": [
+        "Holy",
+        "Utility",
+        "Primary:Utility",
+        "Instant",
+        "Core",
+        "Healing",
+        "Ally"
       ]
     }
   },
   "items": {
-    "68750F61-F896-4979-B9CB-AD866B163392": {
-      "displayName": "Echo Hammer",
-      "description": "Melee strikes leave an imprint. Each copy repeats the strike once, {repeatInterval}s apart, for {damageFraction:%} base damage.",
-      "iconPath": "res://Sprites/SkillIcons/Metal/9_Hammer.png",
-      "params": {
-        "repeatInterval": 0.4,
-        "damageFractionPointsPerPercent": 0.4
-      }
-    },
     "767EC900-7E42-41EB-B102-FCE26E4F91A1": {
       "displayName": "Storm Spool",
-      "description": "Store a spark every {sparkDistance} px traveled, up to one per copy. Your next melee hit on an enemy spends all sparks for {sparkDamage} Lightning damage each.",
+      "description": "Move {sparkDistance:px} to store a spark. Your next melee hit adds {sparkDamage} Lightning per spark.\nStore one spark per copy. A melee hit spends them all.",
       "iconPath": "res://Sprites/SkillIcons/Lightning/2_Ball_Lightning.png",
       "params": {
         "sparkDistance": 250,
         "sparkDamagePointsPerUnit": 2.0
-      }
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "Movement",
+        "Lightning"
+      ]
     },
     "2F6AC492-94C1-5A06-9A50-483327C3FBFD": {
       "displayName": "Glass Cannon",
-      "description": "Keystone · Outgoing damage ×2.5ⁿ. Maximum life ×0.5ⁿ.",
+      "description": "Deal {power:x} damage, but keep only {life:%} of your maximum health.",
       "iconPath": "res://Sprites/SkillIcons/Blood/10_Heartbreak.png",
       "params": {
-        "power": 2.5
-      }
+        "power": 1.8,
+        "life": 0.6
+      },
+      "category": "Keystone",
+      "tags": [
+        "Damage",
+        "MaximumLife"
+      ]
     },
     "28A4B3A4-B177-5811-A3A4-189A643E84A9": {
       "displayName": "One Punch",
-      "description": "Keystone · Direct damage ×4ⁿ. Recharge time ×2.5ⁿ.",
+      "description": "Your attacks hit for {power:x} damage. Abilities take {recharge:x} as long to recharge.",
       "iconPath": "res://Sprites/SkillIcons/Metal/1_Iron_Fist.png",
       "params": {
-        "power": 4.0
-      }
+        "power": 4.0,
+        "recharge": 2.5
+      },
+      "category": "Keystone",
+      "tags": [
+        "Damage",
+        "Cooldown"
+      ]
     },
     "F08CF10C-D8B8-5B14-8E9E-64A19C8E3487": {
       "displayName": "Machine Gun",
-      "description": "Keystone · Direct damage ×0.4ⁿ. Recharge time ×0.25ⁿ.",
+      "description": "Your attacks deal {power:%} of their usual hit damage. Abilities recharge in {recharge:%} of the usual time.",
       "iconPath": "res://Sprites/SkillIcons/Lightning/10_Electric_Arrows.png",
       "params": {
-        "power": 0.4
-      }
+        "power": 0.5,
+        "recharge": 0.4
+      },
+      "category": "Keystone",
+      "tags": [
+        "Damage",
+        "Cooldown"
+      ]
     },
     "DAF6FDC2-AE95-5724-B2BF-FF1AA5D6A18F": {
       "displayName": "Living Titan",
-      "description": "Keystone · +200% life and +75% size per copy. Speed ×0.7ⁿ.",
+      "description": "+{power:%} maximum health and +75% size. Move at {speed:%} of normal speed.",
       "iconPath": "res://Sprites/SkillIcons/Earth/8_Stone_Golem.png",
       "params": {
-        "power": 2.0
-      }
-    },
-    "B33C50D8-631B-5E0D-8631-35556239D885": {
-      "displayName": "Titanic Strength",
-      "description": "Melee adds floor(max life / 10) per copy.",
-      "iconPath": "res://Sprites/SkillIcons/Earth/9_Stone_Fist.png",
-      "params": {
-        "power": 10.0
-      }
+        "power": 1,
+        "speed": 0.6
+      },
+      "category": "Keystone",
+      "tags": [
+        "MaximumLife",
+        "Movement"
+      ]
     },
     "1FE64022-2A83-574A-9D5B-0E2E22C0CABF": {
       "displayName": "Giant's Reach",
-      "description": "Add excess size to melee and area radius per copy.",
+      "description": "Growing larger also extends your melee reach and the radius of area attacks.",
       "iconPath": "res://Sprites/SkillIcons/Metal/13_Spear.png",
       "params": {
         "power": 1.0
-      }
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "Melee",
+        "Area"
+      ]
     },
     "39CAE1A8-C47C-5432-BDB0-BE1AEE0B0D31": {
       "displayName": "Immortal Flesh",
-      "description": "Regenerate 8% max life/s per copy. Disables lifesteal.",
+      "description": "Heal {power:%} of maximum health each second. Lose all armor and energy shield.",
       "iconPath": "res://Sprites/SkillIcons/Blood/14_DNA.png",
       "params": {
-        "power": 0.08
-      }
-    },
-    "23AB3A2A-A5B3-5DF8-912A-3FC759474163": {
-      "displayName": "Thorn King",
-      "description": "Reflect 50% of direct enemy HP loss per copy as physical.",
-      "iconPath": "res://Sprites/SkillIcons/Blood/2_Bloody_Thorns.png",
-      "params": {
-        "power": 0.5
-      }
+        "power": 0.01
+      },
+      "category": "Keystone",
+      "tags": [
+        "Regeneration",
+        "Armor",
+        "EnergyShield"
+      ]
     },
     "E384F990-2B0A-5AEC-8896-0096F683F45A": {
       "displayName": "Giant Slayer",
-      "description": "Direct hits add 8% target max life as physical per copy.",
+      "description": "Hits deal extra Physical damage equal to {power:%} of the enemy’s maximum health.",
       "iconPath": "res://Sprites/SkillIcons/Earth/12_Stone_Ax.png",
       "params": {
         "power": 0.08
-      }
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "Physical",
+        "MaximumLife"
+      ]
     },
     "417E77FF-2092-5332-9B16-6718673A5E1F": {
       "displayName": "Hardened Skin",
-      "description": "Prevent 8 damage after mitigation per direct enemy hit per copy.",
+      "description": "Take {power} less damage from each enemy hit after defenses. Does not reduce ongoing damage.",
       "iconPath": "res://Sprites/SkillIcons/Earth/10_Stone_Block.png",
       "params": {
         "power": 8.0
-      }
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "OnDamageTaken"
+      ]
     },
     "E7071429-BEB9-54F3-BD57-B146A95F747E": {
       "displayName": "Multishot",
-      "description": "Add two shots per copy to each offensive projectile volley. Excludes hooks, orbitals and channels.",
+      "description": "Fire one extra shot. Each shot and its ongoing damage deal {power:%} of normal damage.",
       "iconPath": "res://Sprites/SkillIcons/Fire/14_Fiery_Arrows.png",
       "params": {
-        "power": 2.0
-      }
+        "power": 0.75
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "Projectile",
+        "OnCast"
+      ]
     },
     "8D7B46B7-30DE-5DBA-A838-23924438C5D3": {
       "displayName": "Spell Overload",
-      "description": "Keystone · Repeat manual attacks once at half damage, plus one repeat per two extra copies. Repeats occur every 0.2s. Includes projectile attacks, melee and targeted areas. Excludes hooks, orbitals and channels.",
+      "description": "Repeat your attack once at half damage. Every two extra copies add another repeat.",
       "iconPath": "res://Sprites/SkillIcons/Lightning/12_Lightning_Hurricane.png",
       "params": {
         "power": 0.5
-      }
+      },
+      "category": "Keystone",
+      "tags": [
+        "OnCast"
+      ]
     },
     "5D438228-9F29-5971-9FCA-F6CB8A5F0491": {
       "displayName": "Recursive Ammunition",
-      "description": "First damaging enemy impact splits into two half damage shots at ±25°. 2 + n generations.",
+      "description": "Shots split on hit into two half-damage shots, up to three times.\nEach extra copy allows one more split.",
       "iconPath": "res://Sprites/SkillIcons/Metal/18_Shurikens.png",
       "params": {
         "power": 2.0
-      }
-    },
-    "C0A0FFAF-F886-511F-B87A-5BEC4AB91A43": {
-      "displayName": "Combustion",
-      "description": "Direct hits explode for 30% HP lost per copy as Fire in radius 80.",
-      "iconPath": "res://Sprites/SkillIcons/Fire/18_Explosion.png",
-      "params": {
-        "power": 0.3
-      }
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "Projectile",
+        "OnHit"
+      ]
     },
     "59C609BC-7151-5395-A2A5-AEA682AC64FA": {
       "displayName": "Infernal Core",
-      "description": "Explosions apply Burn. Each extra copy adds 50% Burn damage.",
+      "description": "Explosions set enemies on fire. Each extra copy adds {power:%} Burn damage.",
       "iconPath": "res://Sprites/SkillIcons/Fire/19_Ignition.png",
       "params": {
         "power": 0.5
-      }
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "Fire",
+        "Ailment"
+      ]
     },
     "409C4DE2-EB2F-5530-9526-B0D47D90DE3A": {
       "displayName": "Flamespit",
-      "description": "Burn ticks have 1 − 0.7ⁿ chance to shoot a 10 Fire bolt at another foe within 450 or from you at the victim.",
+      "description": "Each Burn tick has a {power:inverse} chance to launch a 10 damage Fire bolt. Extra copies improve the odds.",
       "iconPath": "res://Sprites/SkillIcons/Fire/10_Fire_Tongue.png",
       "params": {
         "power": 0.7
-      }
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "Fire",
+        "Projectile"
+      ]
     },
     "C13708BE-7B35-54F7-A6C4-3885F42DF8EA": {
       "displayName": "Conductor",
-      "description": "Projectile hits arc to one more foe per copy within 200 per jump for half previous HP loss as Lightning.",
+      "description": "Shots arc to one more enemy per copy within 200 px.\nEach jump deals {power:%} of the previous health loss as Lightning damage.",
       "iconPath": "res://Sprites/SkillIcons/Lightning/17_Lightning_Chain.png",
       "params": {
         "power": 0.5
-      }
+      },
+      "category": "Keystone",
+      "tags": [
+        "Lightning",
+        "Projectile"
+      ]
     },
     "E3EA325D-DDBA-53B0-AE0A-1E4B8263141C": {
       "displayName": "Petrified Blood",
-      "description": "Keystone · Take 0.25ⁿ of direct enemy damage now. Bleed the rest over 6s in 12 lethal payments.",
+      "description": "Take {power:%} of each enemy hit now. Lose the rest over 6 seconds. This can kill you.",
       "iconPath": "res://Sprites/SkillIcons/Blood/12_Crystallization_of_Blood.png",
       "params": {
         "power": 0.25
-      }
+      },
+      "category": "Keystone",
+      "tags": [
+        "OnDamageTaken",
+        "DamageOverTime"
+      ]
     },
     "2B867BC3-9FE8-5050-BB68-1A2160ABF829": {
       "displayName": "Frenzy",
-      "description": "Taking direct enemy damage grants +10% recharge rate per copy for 3s. Stacks five times.",
+      "description": "When an enemy hit costs you health, recharge {power:%} faster for 3 seconds. Stacks up to five times.",
       "iconPath": "res://Sprites/SkillIcons/Blood/17_Bloody_Blow.png",
       "params": {
         "power": 0.1
-      }
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "OnDamageTaken",
+        "Cooldown"
+      ]
     },
     "5FC764B1-A97C-55B8-980E-81D7846AED83": {
       "displayName": "Pain to Power",
-      "description": "Every 10 HP lost to enemies advances active recharges by 0.25s per copy.",
+      "description": "For every 10 health lost to enemies, reduce active cooldowns by {power:s}.",
       "iconPath": "res://Sprites/SkillIcons/Blood/11_Bloody_Dose.png",
       "params": {
         "power": 0.25
-      }
-    },
-    "1571BAF1-D1B5-5243-B7AE-1A1C86B16F6A": {
-      "displayName": "Bloodlust",
-      "description": "Gain 20% lifesteal per copy.",
-      "iconPath": "res://Sprites/SkillIcons/Blood/13_Vampirism.png",
-      "params": {
-        "power": 0.2
-      }
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "OnLifeLost",
+        "Cooldown"
+      ]
     },
     "D493C3AB-ABE7-5686-9175-18526C4A84B2": {
       "displayName": "Blood Nova",
-      "description": "Pulse for physical damage equal to healing received per copy in radius 140.",
+      "description": "Healing releases a Physical blast for {lifeFraction:%} of your maximum health. Can trigger once every {interval:s}.",
       "iconPath": "res://Sprites/SkillIcons/Blood/18_Bloody_Explosion.png",
       "params": {
-        "power": 1.0
-      }
+        "interval": 1,
+        "radius": 140,
+        "lifeFraction": 0.12
+      },
+      "category": "Keystone",
+      "tags": [
+        "OnHeal",
+        "MaximumLife",
+        "Area"
+      ]
     },
     "CB0FB4D4-7ED8-55DD-9FAC-EE696CBD26C5": {
       "displayName": "Overflow",
-      "description": "Gain 5s absorption equal to excess healing per copy.",
+      "description": "Turn excess healing into a shield that lasts 5 seconds.",
       "iconPath": "res://Sprites/SkillIcons/Blood/5_Bloody_Barrier.png",
       "params": {
         "power": 1.0
-      }
+      },
+      "category": "Keystone",
+      "tags": [
+        "OnOverheal",
+        "Barrier"
+      ]
     },
     "C3CB7267-E053-556D-BCDC-A5378748EE50": {
       "displayName": "Residual Energy",
-      "description": "Advance recharge by 3% per debuff stack spent per copy.",
+      "description": "Each debuff stack you consume cuts active cooldowns by {power:%} of their full duration.",
       "iconPath": "res://Sprites/SkillIcons/Lightning/2_Ball_Lightning.png",
       "params": {
         "power": 0.03
-      }
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "Cooldown",
+        "Ailment"
+      ]
     },
     "27C63A43-1D03-540A-A90B-10A243D35785": {
       "displayName": "Aftershock",
-      "description": "Dash, leap or teleport leaves a radius 100 explosion after 0.3s for 18 Fire per copy.",
+      "description": "Dashing, jumping or teleporting leaves a blast that deals {power} Fire damage after 0.3 seconds.",
       "iconPath": "res://Sprites/SkillIcons/Fire/13_Volcano.png",
       "params": {
         "power": 18.0
-      }
-    },
-    "721DD58C-0F63-40B5-A630-D8462ECE6F64": {
-      "displayName": "Crooked Quiver",
-      "description": "Every third projectile cast fires a pair of side shots per copy. Each pair spreads wider and deals {damageFraction:%} base damage on impact.",
-      "iconPath": "res://Sprites/SkillIcons/Earth/4_Stone_Arrows.png",
-      "params": {
-        "spreadDegrees": 12,
-        "damageFractionPointsPerPercent": 0.5
-      }
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "Movement",
+        "Fire",
+        "Area"
+      ]
     },
     "798BBD60-2903-41B1-927F-06A27007B282": {
       "displayName": "Chest Armor",
-      "description": "Gain {statIncrease} armor.",
+      "description": "+{statIncrease} armor against Physical and Poison damage.",
       "iconPath": "res://Sprites/Items/ArmorItem.png",
       "params": {
-        "statIncreasePointsPerUnit": 0.2
-      }
+        "statIncreasePointsPerUnit": 0.3333333333333333
+      },
+      "category": "Stat",
+      "tags": [
+        "Armor"
+      ]
     },
     "3DB74D75-0CDD-4B69-B38C-337ED4CD0A42": {
       "displayName": "EnergyCore",
-      "description": "Gain {statIncrease} energy shield.",
+      "description": "+{statIncrease} energy shield against Fire, Ice and Lightning damage.",
       "iconPath": "res://Sprites/Items/EnergyCore.png",
       "params": {
-        "statIncreasePointsPerUnit": 0.2
-      }
+        "statIncreasePointsPerUnit": 0.3333333333333333
+      },
+      "category": "Stat",
+      "tags": [
+        "EnergyShield"
+      ]
     },
     "F1FCB766-E974-464D-9FA1-BB6506156E08": {
       "displayName": "Life Armour",
-      "description": "Gain {statIncrease} maximum life.",
+      "description": "+{lifeIncrease:%} maximum health.",
       "iconPath": "res://Sprites/Items/life_armour.png",
       "params": {
-        "statIncreasePointsPerUnit": 0.5
-      }
+        "lifeIncreasePointsPerPercent": 0.8
+      },
+      "category": "Stat",
+      "tags": [
+        "MaximumLife"
+      ]
     },
     "D9ED349D-1774-406D-9565-E419C70A1F53": {
       "displayName": "Shaman Puppet",
-      "description": "Gain {ailmentChance:%} global ailment chance.",
+      "description": "+{ailmentChance:%} chance to apply ailments.",
       "iconPath": "res://Sprites/Items/shaman_puppet.png",
       "params": {
         "ailmentChancePointsPerPercent": 0.5
-      }
+      },
+      "category": "Stat",
+      "tags": [
+        "Ailment"
+      ]
     },
     "166D1A7F-8322-420F-A0A8-EC8DBE9FFA54": {
       "displayName": "Crit Dagger",
-      "description": "Gain {statIncrease:pct} critical chance.",
+      "description": "+{statIncrease:pct} crit chance.",
       "iconPath": "res://Sprites/Items/CritDagger.png",
       "params": {
-        "statIncreasePointsPerUnit": 1
-      }
+        "statIncreasePointsPerUnit": 0.8333333333333334
+      },
+      "category": "Stat",
+      "tags": [
+        "Critical"
+      ]
     },
     "E852D4A6-1630-4548-A23F-8570F21E41704": {
       "displayName": "Swift Boots",
-      "description": "Gain {statIncrease:pct} movement speed.",
+      "description": "+{statIncrease:pct} movement speed.",
       "iconPath": "res://Sprites/Items/SwiftBoots.png",
       "params": {
-        "statIncreasePointsPerUnit": 0.5
-      }
+        "statIncreasePointsPerUnit": 0.6666666666666666
+      },
+      "category": "Stat",
+      "tags": [
+        "Movement",
+        "MovementSpeed"
+      ]
     },
     "8B005B38-934B-455F-BC82-404D7A8E4B95": {
       "displayName": "Darkness Orb",
-      "description": "Gain {damageModifier:Darkness} damage.",
+      "description": "+{damageModifier:Darkness} damage.",
       "iconPath": "res://Sprites/Items/darkness_orb.png",
       "params": {
-        "damageModifierPointsPerPercent": 0.5
-      }
+        "damageModifierPointsPerPercent": 0.4
+      },
+      "category": "Stat",
+      "tags": [
+        "Darkness",
+        "Damage"
+      ]
     },
     "7C413FE5-8AA4-4BAE-B7DE-134EB160DFCB": {
       "displayName": "Fire Orb",
-      "description": "Gain {damageModifier:Fire} damage.",
+      "description": "+{damageModifier:Fire} damage.",
       "iconPath": "res://Sprites/Items/fire_orb.png",
       "params": {
-        "damageModifierPointsPerPercent": 0.5
-      }
+        "damageModifierPointsPerPercent": 0.4
+      },
+      "category": "Stat",
+      "tags": [
+        "Fire",
+        "Damage"
+      ]
     },
     "24168D82-FCF4-4EBE-BB9E-CD6F377C2D95": {
       "displayName": "Holy Orb",
-      "description": "Gain {damageModifier:Holy} damage.",
+      "description": "+{damageModifier:Holy} damage.",
       "iconPath": "res://Sprites/Items/holy_orb.png",
       "params": {
-        "damageModifierPointsPerPercent": 0.5
-      }
+        "damageModifierPointsPerPercent": 0.4
+      },
+      "category": "Stat",
+      "tags": [
+        "Holy",
+        "Damage"
+      ]
     },
     "794C949A-0F0D-4DB4-8FB4-EED63B388E5F": {
       "displayName": "Ice Orb",
-      "description": "Gain {damageModifier:Ice} damage.",
+      "description": "+{damageModifier:Ice} damage.",
       "iconPath": "res://Sprites/Items/ice_orb.png",
       "params": {
-        "damageModifierPointsPerPercent": 0.5
-      }
+        "damageModifierPointsPerPercent": 0.4
+      },
+      "category": "Stat",
+      "tags": [
+        "Ice",
+        "Damage"
+      ]
     },
     "80EF0A7B-D41C-4E07-AFF9-97578ABB48B0": {
       "displayName": "Lightning Orb",
-      "description": "Gain {damageModifier:Lightning} damage.",
+      "description": "+{damageModifier:Lightning} damage.",
       "iconPath": "res://Sprites/Items/lightning_orb.png",
       "params": {
-        "damageModifierPointsPerPercent": 0.5
-      }
+        "damageModifierPointsPerPercent": 0.4
+      },
+      "category": "Stat",
+      "tags": [
+        "Lightning",
+        "Damage"
+      ]
     },
     "1E6D23C1-02C5-4F0C-B73A-1BF56986C72F": {
       "displayName": "Physical Orb",
-      "description": "Gain {damageModifier:Physical} damage.",
+      "description": "+{damageModifier:Physical} damage.",
       "iconPath": "res://Sprites/Items/physical_orb.png",
       "params": {
-        "damageModifierPointsPerPercent": 0.5
-      }
+        "damageModifierPointsPerPercent": 0.4
+      },
+      "category": "Stat",
+      "tags": [
+        "Physical",
+        "Damage"
+      ]
     },
     "67868616-1BC8-4C53-A8DE-2C9BFA16E719": {
       "displayName": "Poison Orb",
-      "description": "Gain {damageModifier:Poison} damage.",
+      "description": "+{damageModifier:Poison} damage.",
       "iconPath": "res://Sprites/Items/poison_orb.png",
       "params": {
-        "damageModifierPointsPerPercent": 0.5
-      }
+        "damageModifierPointsPerPercent": 0.4
+      },
+      "category": "Stat",
+      "tags": [
+        "Poison",
+        "Damage"
+      ]
     },
     "DC0A184A-8936-497E-BE0D-9EB3922A51AE": {
       "displayName": "Fire frost converter",
-      "description": "Converts {conversion:pct} of {Fire} damage into {Ice} damage.",
+      "description": "Convert {conversion:pct} of {Fire} damage to {Ice}.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FireFrost.png",
       "params": {
         "conversionPointsPerUnit": 0.2
-      }
+      },
+      "category": "Stat",
+      "tags": [
+        "Conversion",
+        "From:Fire",
+        "To:Ice"
+      ]
     },
     "A09EFD9E-42B1-4D38-A6A2-61D79604D1E1": {
       "displayName": "Fire lightning converter",
-      "description": "Converts {conversion:pct} of {Fire} damage into {Lightning} damage.",
+      "description": "Convert {conversion:pct} of {Fire} damage to {Lightning}.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FireLightning.png",
       "params": {
         "conversionPointsPerUnit": 0.2
-      }
+      },
+      "category": "Stat",
+      "tags": [
+        "Conversion",
+        "From:Fire",
+        "To:Lightning"
+      ]
     },
     "776192BB-6C76-4C32-B83A-7EF989F9DA23": {
       "displayName": "Frost fire converter",
-      "description": "Converts {conversion:pct} of {Ice} damage into {Fire} damage.",
+      "description": "Convert {conversion:pct} of {Ice} damage to {Fire}.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FrostFire.png",
       "params": {
         "conversionPointsPerUnit": 0.2
-      }
+      },
+      "category": "Stat",
+      "tags": [
+        "Conversion",
+        "From:Ice",
+        "To:Fire"
+      ]
     },
     "80E87A43-974B-4898-BFE8-8E01406D7C63": {
       "displayName": "Frost lightning converter",
-      "description": "Converts {conversion:pct} of {Ice} damage into {Lightning} damage.",
+      "description": "Convert {conversion:pct} of {Ice} damage to {Lightning}.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FrostLightning.png",
       "params": {
         "conversionPointsPerUnit": 0.2
-      }
+      },
+      "category": "Stat",
+      "tags": [
+        "Conversion",
+        "From:Ice",
+        "To:Lightning"
+      ]
     },
     "0A47CB26-57EA-4FD5-8E55-18504072EA0B": {
       "displayName": "Lightning frost converter",
-      "description": "Converts {conversion:pct} of {Lightning} damage into {Ice} damage.",
+      "description": "Convert {conversion:pct} of {Lightning} damage to {Ice}.",
       "iconPath": "res://Sprites/Items/DMG_Converter_LightningFrost.png",
       "params": {
         "conversionPointsPerUnit": 0.2
-      }
+      },
+      "category": "Stat",
+      "tags": [
+        "Conversion",
+        "From:Lightning",
+        "To:Ice"
+      ]
     },
     "13A59827-B8D4-41AB-81F9-E9ECEFF76092": {
       "displayName": "Lightning fire converter",
-      "description": "Converts {conversion:pct} of {Lightning} damage into {Fire} damage.",
+      "description": "Convert {conversion:pct} of {Lightning} damage to {Fire}.",
       "iconPath": "res://Sprites/Items/DMG_Converter_LightningFire.png",
       "params": {
         "conversionPointsPerUnit": 0.2
-      }
+      },
+      "category": "Stat",
+      "tags": [
+        "Conversion",
+        "From:Lightning",
+        "To:Fire"
+      ]
     },
     "FCD60C75-10C3-403B-8908-B7F10C172EBD": {
       "displayName": "Fire darkness converter",
-      "description": "Converts {conversion:pct} of {Fire} damage into {Darkness} damage.",
+      "description": "Convert {conversion:pct} of {Fire} damage to {Darkness}.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FireDarkness.png",
       "params": {
         "conversionPointsPerUnit": 0.2
-      }
+      },
+      "category": "Stat",
+      "tags": [
+        "Conversion",
+        "From:Fire",
+        "To:Darkness"
+      ]
     },
     "0F1428E4-8C1B-414D-A15F-E5C01C60B97B": {
       "displayName": "Fire holy converter",
-      "description": "Converts {conversion:pct} of {Fire} damage into {Holy} damage.",
+      "description": "Convert {conversion:pct} of {Fire} damage to {Holy}.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FireHoly.png",
       "params": {
         "conversionPointsPerUnit": 0.2
-      }
+      },
+      "category": "Stat",
+      "tags": [
+        "Conversion",
+        "From:Fire",
+        "To:Holy"
+      ]
     },
     "4689C803-2434-405F-8852-40C3F777D395": {
       "displayName": "Frost darkness converter",
-      "description": "Converts {conversion:pct} of {Ice} damage into {Darkness} damage.",
+      "description": "Convert {conversion:pct} of {Ice} damage to {Darkness}.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FrostDarkness.png",
       "params": {
         "conversionPointsPerUnit": 0.2
-      }
+      },
+      "category": "Stat",
+      "tags": [
+        "Conversion",
+        "From:Ice",
+        "To:Darkness"
+      ]
     },
     "6261C25A-232F-4E48-9BB6-38B4320B55C6": {
       "displayName": "Frost holy converter",
-      "description": "Converts {conversion:pct} of {Ice} damage into {Holy} damage.",
+      "description": "Convert {conversion:pct} of {Ice} damage to {Holy}.",
       "iconPath": "res://Sprites/Items/DMG_Converter_FrostHoly.png",
       "params": {
         "conversionPointsPerUnit": 0.2
-      }
+      },
+      "category": "Stat",
+      "tags": [
+        "Conversion",
+        "From:Ice",
+        "To:Holy"
+      ]
     },
     "38941EC6-DD59-40A3-9F4F-CE9CFA3ED0B2": {
       "displayName": "Lightning darkness converter",
-      "description": "Converts {conversion:pct} of {Lightning} damage into {Darkness} damage.",
+      "description": "Convert {conversion:pct} of {Lightning} damage to {Darkness}.",
       "iconPath": "res://Sprites/Items/DMG_Converter_LightningDarkness.png",
       "params": {
         "conversionPointsPerUnit": 0.2
-      }
+      },
+      "category": "Stat",
+      "tags": [
+        "Conversion",
+        "From:Lightning",
+        "To:Darkness"
+      ]
     },
     "1E0FC7DC-FE75-4452-ABAA-58E99E45337A": {
       "displayName": "Lightning holy converter",
-      "description": "Converts {conversion:pct} of {Lightning} damage into {Holy} damage.",
+      "description": "Convert {conversion:pct} of {Lightning} damage to {Holy}.",
       "iconPath": "res://Sprites/Items/DMG_Converter_LightningHoly.png",
       "params": {
         "conversionPointsPerUnit": 0.2
-      }
+      },
+      "category": "Stat",
+      "tags": [
+        "Conversion",
+        "From:Lightning",
+        "To:Holy"
+      ]
+    },
+    "3D5D864A-777A-5989-AB5D-A7A260550900": {
+      "displayName": "Global Damage",
+      "description": "+{amount:%} damage of all types.",
+      "iconPath": "res://Sprites/SkillIcons/Metal/5_Sword.png",
+      "params": {
+        "amountPointsPerPercent": 0.6666666666666666
+      },
+      "category": "Stat",
+      "tags": [
+        "Damage"
+      ]
+    },
+    "985087F2-1855-5C1C-9954-9951541F7A0E": {
+      "displayName": "Crit Bonus",
+      "description": "Each crit adds {amount:%} of the hit’s normal damage.\nAbove 100% crit chance, one hit can crit more than once.",
+      "iconPath": "res://Sprites/SkillIcons/Metal/11_Cleaver.png",
+      "params": {
+        "amountPointsPerPercent": 0.2
+      },
+      "category": "Stat",
+      "tags": [
+        "Critical",
+        "CritBonus"
+      ]
+    },
+    "17A6A76E-B570-5B5E-8934-DC2185399DF1": {
+      "displayName": "Cooldown Reduction",
+      "description": "Abilities take {amount:%} less time to recharge.",
+      "iconPath": "res://Sprites/SkillIcons/Holy/8_Flash.png",
+      "params": {
+        "amountPointsPerPercent": 0.8333333333333334
+      },
+      "category": "Stat",
+      "tags": [
+        "CooldownReduction"
+      ]
+    },
+    "9CE642B0-D02B-5595-A64C-6844A6DDCFD1": {
+      "displayName": "Area",
+      "description": "+{amount:%} area for circles and pulses.",
+      "iconPath": "res://Sprites/SkillIcons/Fire/5_Ring_of_fire.png",
+      "params": {
+        "amountPointsPerPercent": 0.2857142857142857
+      },
+      "category": "Stat",
+      "tags": [
+        "Area",
+        "Size"
+      ]
+    },
+    "B650FEF9-109A-55DA-A1CD-13E59E26BA34": {
+      "displayName": "Projectile Speed",
+      "description": "+{amount:%} projectile speed.",
+      "iconPath": "res://Sprites/SkillIcons/Fire/6_Fiery_Arrow.png",
+      "params": {
+        "amountPointsPerPercent": 0.30303030303030304
+      },
+      "category": "Stat",
+      "tags": [
+        "ProjectileSpeed"
+      ]
+    },
+    "7688640C-D949-58E0-AC6F-F8932F79C097": {
+      "displayName": "Ailment Damage",
+      "description": "Ailments deal {amount:%} more damage.",
+      "iconPath": "res://Sprites/SkillIcons/Poison/17_Poison_Sword.png",
+      "params": {
+        "amountPointsPerPercent": 0.3333333333333333
+      },
+      "category": "Stat",
+      "tags": [
+        "AilmentDamage"
+      ]
+    },
+    "0AEE73B9-8925-527C-92B5-A2BB3C45DB05": {
+      "displayName": "Ailment Duration",
+      "description": "Ailments last {amount:%} longer.",
+      "iconPath": "res://Sprites/SkillIcons/Poison/1_Poisonous_Web.png",
+      "params": {
+        "amountPointsPerPercent": 0.2857142857142857
+      },
+      "category": "Stat",
+      "tags": [
+        "AilmentDuration"
+      ]
+    },
+    "B9DEE20C-3901-5768-91AF-A3F76E185AED": {
+      "displayName": "Lifesteal",
+      "description": "Heal for {amount:%} of the health your enemies lose to your damage.",
+      "iconPath": "res://Sprites/SkillIcons/Blood/15_Bloodsucker.png",
+      "params": {
+        "amountPointsPerPercent": 1.25
+      },
+      "category": "Stat",
+      "tags": [
+        "Lifesteal"
+      ]
+    },
+    "66BC33FB-6164-5F91-94E4-C3D65DCF8F19": {
+      "displayName": "Healing",
+      "description": "Receive {amount:%} more healing.",
+      "iconPath": "res://Sprites/SkillIcons/Holy/18_Treatment.png",
+      "params": {
+        "amountPointsPerPercent": 0.3333333333333333
+      },
+      "category": "Stat",
+      "tags": [
+        "Healing"
+      ]
+    },
+    "6DE5EA34-811D-50A2-B73C-F0E8DB92CA93": {
+      "displayName": "Regeneration",
+      "description": "Regenerate {amount:%} more health. If you have no regeneration, start from 1% of maximum health per second.",
+      "iconPath": "res://Sprites/SkillIcons/Holy/12_Holy_Feather.png",
+      "params": {
+        "amountPointsPerPercent": 0.3333333333333333
+      },
+      "category": "Stat",
+      "tags": [
+        "Regeneration"
+      ]
+    },
+    "00D48559-CD2B-56DB-B1BF-56DCA7AADFF7": {
+      "displayName": "Barrier",
+      "description": "Shields absorb {amount:%} more damage.",
+      "iconPath": "res://Sprites/SkillIcons/Lightning/13_Electric_Barrier.png",
+      "params": {
+        "amountPointsPerPercent": 0.3333333333333333
+      },
+      "category": "Stat",
+      "tags": [
+        "Barrier"
+      ]
+    },
+    "44D9F83D-30B2-5461-B867-D1B4EE724D6A": {
+      "displayName": "Knockback",
+      "description": "Escape Jump pushes enemies back {amount:%} harder.",
+      "iconPath": "res://Sprites/SkillIcons/Lightning/14_Electric_Hammer.png",
+      "params": {
+        "amountPointsPerPercent": 0.2857142857142857
+      },
+      "category": "Stat",
+      "tags": [
+        "Knockback"
+      ]
+    },
+    "9A7B13B4-05F1-508C-A99C-751D0C4EEE28": {
+      "displayName": "Projectile Size",
+      "description": "Projectiles are {amount:%} larger.",
+      "iconPath": "res://Sprites/SkillIcons/Holy/5_Holy_ball.png",
+      "params": {
+        "amountPointsPerPercent": 0.4
+      },
+      "category": "Stat",
+      "tags": [
+        "ProjectileSize"
+      ]
+    },
+    "9797025C-8173-57FD-9922-13EBC193EA7B": {
+      "displayName": "Buff Duration",
+      "description": "Buffs you give yourself last {amount:%} longer.",
+      "iconPath": "res://Sprites/SkillIcons/Holy/6_Holy_Vortex.png",
+      "params": {
+        "amountPointsPerPercent": 0.3333333333333333
+      },
+      "category": "Stat",
+      "tags": [
+        "BuffDuration"
+      ]
+    },
+    "B06CCBC4-3C43-5EC3-B31D-003AD8A51248": {
+      "displayName": "Living Fortress",
+      "description": "Melee hits deal extra Physical damage equal to {power:%} of your armor.",
+      "iconPath": "res://Sprites/SkillIcons/Earth/7_Stone_Wall.png",
+      "params": {
+        "power": 0.15
+      },
+      "category": "Keystone",
+      "tags": [
+        "Armor",
+        "Melee"
+      ]
+    },
+    "7F2E5528-1109-5AFE-88A4-5A5EC89CA375": {
+      "displayName": "Arcane Conductor",
+      "description": "Hits deal extra Lightning damage equal to {power:%} of your energy shield.",
+      "iconPath": "res://Sprites/SkillIcons/Lightning/20_Electrical_Shield.png",
+      "params": {
+        "power": 0.15
+      },
+      "category": "Keystone",
+      "tags": [
+        "EnergyShield",
+        "Lightning"
+      ]
+    },
+    "24FE96F4-AD31-501B-940B-6C0DEB84412B": {
+      "displayName": "Explosive Hits",
+      "description": "Damaging an enemy causes a Fire blast within {radius:px}. It deals {power:%} of that damage before defenses.",
+      "iconPath": "res://Sprites/SkillIcons/Lightning/18_Explosion.png",
+      "params": {
+        "power": 0.3,
+        "radius": 100,
+        "chance": 1,
+        "policy": 0,
+        "interval": 0,
+        "basis": 1,
+        "action": 0,
+        "proc": 1,
+        "inherit": 1
+      },
+      "category": "Keystone",
+      "tags": [
+        "OnHit",
+        "Area",
+        "Fire"
+      ],
+      "behavior": "reaction"
+    },
+    "425A6F69-6CF4-5E49-B1A8-45FC05F1FF6F": {
+      "displayName": "Critical Cascade",
+      "description": "Critical hits cause a Fire blast for {power:%} of the hit’s damage before defenses.",
+      "iconPath": "res://Sprites/SkillIcons/Holy/20_Holy_Explosion.png",
+      "params": {
+        "power": 0.3,
+        "radius": 100,
+        "chance": 1,
+        "policy": 0,
+        "interval": 0,
+        "basis": 1,
+        "action": 0,
+        "proc": 1,
+        "inherit": 1
+      },
+      "category": "Keystone",
+      "tags": [
+        "OnCriticalHit",
+        "Area",
+        "Fire"
+      ],
+      "behavior": "reaction"
+    },
+    "B7C16597-E464-52F2-B130-450617C594D0": {
+      "displayName": "Thorns",
+      "description": "When an enemy hits you, return {reflect:%} of the health lost plus {power:%} of your armor as Physical damage.",
+      "iconPath": "res://Sprites/SkillIcons/Earth/1_Stone_Thorns.png",
+      "params": {
+        "power": 0.25,
+        "reflect": 0.5
+      },
+      "category": "Keystone",
+      "tags": [
+        "OnDamageTaken",
+        "Armor"
+      ]
+    },
+    "768F3038-70B0-50B4-AB6D-19C5573F38BF": {
+      "displayName": "Blood Magic",
+      "description": "Abilities recharge in {power:%} of the usual time. Each cast costs {cost:%} of maximum health.",
+      "iconPath": "res://Sprites/SkillIcons/Dark/2_Dark_Pentagram.png",
+      "params": {
+        "power": 0.5,
+        "cost": 0.08
+      },
+      "category": "Keystone",
+      "tags": [
+        "OnCast",
+        "Cooldown"
+      ]
+    },
+    "AE1DDCE2-8F1F-56D7-B97C-D79DC36A81EF": {
+      "displayName": "Shotgun",
+      "description": "Fire {shots} extra shots. Shots travel {power:%} of their usual distance.",
+      "iconPath": "res://Sprites/SkillIcons/Metal/12_Rain_of_spike.png",
+      "params": {
+        "power": 0.65,
+        "shots": 2
+      },
+      "category": "Keystone",
+      "tags": [
+        "Projectile",
+        "OnCast"
+      ]
+    },
+    "FC9AC4FD-2B2F-5B24-B9D0-D77A30DFBFE0": {
+      "displayName": "Endless Agony",
+      "description": "Ongoing damage can stack without limit. Each tick deals {power:%} of normal damage.",
+      "iconPath": "res://Sprites/SkillIcons/Poison/14_Poison_Fog.png",
+      "params": {
+        "power": 0.43
+      },
+      "category": "Keystone",
+      "tags": [
+        "DamageOverTime"
+      ]
+    },
+    "36FEF3F1-4C71-5353-AB1F-3B0B2CC33829": {
+      "displayName": "Kinetic Impact",
+      "description": "After moving {distance:px}, your next hit adds Physical damage equal to {power:%} of your movement speed.",
+      "iconPath": "res://Sprites/SkillIcons/Holy/16_Overmoving.png",
+      "params": {
+        "power": 0.05,
+        "distance": 100
+      },
+      "category": "Keystone",
+      "tags": [
+        "Movement",
+        "Physical"
+      ]
+    },
+    "1F01F16F-02EF-5BDB-823B-6EF5ED861714": {
+      "displayName": "Movement Trails",
+      "description": "Every {distance:px} you move, release a pulse that deals {power} Fire damage.",
+      "iconPath": "res://Sprites/SkillIcons/Blood/20Bloody_Trail.png",
+      "params": {
+        "power": 10,
+        "distance": 60,
+        "radius": 70
+      },
+      "category": "Keystone",
+      "tags": [
+        "Movement",
+        "Fire"
+      ]
+    },
+    "F4ECBBC2-7428-5DEF-9436-C62A05AD1432": {
+      "displayName": "Execution Pyre",
+      "description": "Killing an enemy causes a Fire blast for {power:%} of the killing blow’s damage before defenses.",
+      "iconPath": "res://Sprites/SkillIcons/Dark/13_Death.png",
+      "params": {
+        "power": 0.6,
+        "radius": 100,
+        "chance": 1,
+        "policy": 0,
+        "interval": 0,
+        "basis": 1,
+        "action": 0,
+        "proc": 1,
+        "inherit": 1
+      },
+      "category": "Keystone",
+      "tags": [
+        "OnKill",
+        "Area",
+        "Fire"
+      ],
+      "behavior": "reaction"
+    },
+    "625048F7-3466-510D-B53A-196DE1F0CF49": {
+      "displayName": "Hemomancer",
+      "description": "Deal more damage as your health falls, up to +{power:%}.",
+      "iconPath": "res://Sprites/SkillIcons/Blood/6_Bloody_Sword.png",
+      "params": {
+        "power": 1
+      },
+      "category": "Keystone",
+      "tags": [
+        "MaximumLife",
+        "Damage"
+      ]
+    },
+    "E6196527-5BC1-572F-996B-68EE896423F4": {
+      "displayName": "Juggernaut",
+      "description": "Multiply armor by {power}. Move at {speed:%} of normal speed.",
+      "iconPath": "res://Sprites/SkillIcons/Earth/5_Stone_Shield.png",
+      "params": {
+        "power": 2,
+        "speed": 0.7
+      },
+      "category": "Keystone",
+      "tags": [
+        "Armor",
+        "Movement"
+      ]
+    },
+    "F9C6CB84-B53A-5BB4-A1EB-FE304E4C2BD8": {
+      "displayName": "Unstable Power",
+      "description": "Crits add {power:%} of normal hit damage. Other hits deal {normal:%} of normal damage.",
+      "iconPath": "res://Sprites/SkillIcons/Lightning/6_Electricshock.png",
+      "params": {
+        "power": 2,
+        "normal": 0.6
+      },
+      "category": "Keystone",
+      "tags": [
+        "Critical"
+      ]
+    },
+    "2E4699AA-C2A9-5629-967C-64A6A33D6A6F": {
+      "displayName": "Returning Projectiles",
+      "description": "Shots turn back halfway through their range and return {power:%} faster.",
+      "iconPath": "res://Sprites/SkillIcons/Metal/8_Fan_of_Blades.png",
+      "params": {
+        "power": 0.2
+      },
+      "category": "Keystone",
+      "tags": [
+        "Projectile"
+      ]
+    },
+    "9CECD912-CF1E-5734-B001-6630CA59FA6C": {
+      "displayName": "Ailment Spread",
+      "description": "Applying an ailment spreads it to another enemy within {power:px}.",
+      "iconPath": "res://Sprites/SkillIcons/Poison/19_Infection.png",
+      "params": {
+        "power": 150
+      },
+      "category": "Keystone",
+      "tags": [
+        "OnAilmentApplied"
+      ]
+    },
+    "363D4D46-A519-555F-8DAB-1FCC019DBCF9": {
+      "displayName": "Plague Engine",
+      "description": "When ongoing damage ends, a Fire blast deals {power:%} of the total damage it caused.",
+      "iconPath": "res://Sprites/SkillIcons/Poison/12_Poison_Tornado.png",
+      "params": {
+        "power": 0.3,
+        "radius": 120
+      },
+      "category": "Keystone",
+      "tags": [
+        "OnAilmentExpired",
+        "Area"
+      ]
+    },
+    "111F5B16-8FF8-53F7-8381-D1D8AD98CB6B": {
+      "displayName": "Deflection",
+      "description": "Choose a melee ability. It sends enemy shots back along your aim with {power:%} damage and durability.",
+      "iconPath": "res://Sprites/SkillIcons/Metal/9_Hammer.png",
+      "params": {
+        "power": 0.5
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "Melee",
+        "OnDeflection"
+      ]
+    },
+    "E475B1BA-5991-5CB1-8790-8BA935AABD12": {
+      "displayName": "Relentless",
+      "description": "Each enemy struck in melee cuts your movement cooldowns by {power:s}.",
+      "iconPath": "res://Sprites/Items/SwiftBoots.png",
+      "params": {
+        "power": 0.25
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "Melee",
+        "OnHit",
+        "Recharge"
+      ]
+    },
+    "DCDBC2D9-FC77-54DA-9E5D-0D95EBAD4764": {
+      "displayName": "Rage",
+      "description": "Destroy an enemy shot to gain {power:%} movement speed for {duration:s}. Each new stack refreshes them all.",
+      "iconPath": "res://Sprites/SkillIcons/Earth/8_Stone_Golem.png",
+      "params": {
+        "power": 0.02,
+        "duration": 2
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "OnProjectileDestroyed",
+        "MovementSpeed"
+      ]
+    },
+    "66E13CCB-1D0F-5EF4-8EA0-7123D6A150C8": {
+      "displayName": "Shockwave",
+      "description": "Each melee swing sends a wave {reach:px} forward for {power:%} of the swing’s damage.",
+      "iconPath": "res://Sprites/SkillIcons/Metal/9_Hammer.png",
+      "params": {
+        "power": 0.3,
+        "speed": 550,
+        "reach": 450
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "Melee",
+        "OnMeleeStrike"
+      ]
+    },
+    "3C4D3896-1652-564D-BC0D-6CF0C75E4690": {
+      "displayName": "Power Attack",
+      "description": "Choose a melee ability. Hold for up to {seconds:s} to gain up to +{power:%} damage and +{range:%} reach.",
+      "iconPath": "res://Sprites/SkillIcons/Earth/9_Stone_Fist.png",
+      "params": {
+        "power": 1,
+        "range": 0.5,
+        "seconds": 1
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "Melee",
+        "Damage",
+        "Range",
+        "OnCast"
+      ]
+    },
+    "3A9E1541-CF2B-5AC4-9A18-8137FE740BB5": {
+      "displayName": "High Caliber",
+      "description": "Shots deal {power:x} damage. Projectile attacks take {recharge:x} as long to recharge.",
+      "iconPath": "res://Sprites/SkillIcons/Fire/14_Fiery_Arrows.png",
+      "params": {
+        "power": 1.5,
+        "recharge": 1.3
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "Projectile",
+        "Damage",
+        "OnCast"
+      ]
+    },
+    "46F237D3-D089-5E01-9448-4519027375EB": {
+      "displayName": "Railgun",
+      "description": "Choose a projectile ability. Hold for up to {seconds:s} to gain up to +{power:%} shot speed and durability.",
+      "iconPath": "res://Sprites/SkillIcons/Fire/6_Fiery_Arrow.png",
+      "params": {
+        "power": 1,
+        "seconds": 1
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "Projectile",
+        "ProjectileSpeed",
+        "Durability",
+        "OnCast"
+      ]
+    },
+    "A0D4124D-53C8-5F2F-B681-B9BCF4E7D667": {
+      "displayName": "Compression",
+      "description": "Fire one shot. Each extra shot you give up adds {power:%} damage, {durability:%} durability and {size:%} size.",
+      "iconPath": "res://Sprites/SkillIcons/Metal/12_Rain_of_spike.png",
+      "params": {
+        "power": 0.3,
+        "size": 0.2,
+        "durability": 0.2
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "Projectile",
+        "Damage",
+        "Durability",
+        "Size",
+        "OnCast"
+      ]
+    },
+    "00A64B72-3E25-53F0-8534-5DAC8DF99A00": {
+      "displayName": "Gravity",
+      "description": "Shots pull nearby enemies. Bigger shots reach farther and tougher shots pull harder.\nBase pull range is {radius:px}. Area bonuses also enlarge shots.",
+      "iconPath": "res://Sprites/SkillIcons/Metal/8_Fan_of_Blades.png",
+      "params": {
+        "radius": 140,
+        "power": 2
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "Projectile",
+        "Size"
+      ]
+    },
+    "CF2458B1-B765-5463-B0CF-BF89AF7E5B05": {
+      "displayName": "Ghost Bullets",
+      "description": "Your shots pass through enemy shots. They always have 1 durability and melee can still clear them.",
+      "iconPath": "res://Sprites/SkillIcons/Earth/4_Stone_Arrows.png",
+      "params": {},
+      "category": "PassiveEffect",
+      "tags": [
+        "Projectile"
+      ]
+    },
+    "A27501E7-0D43-5DA5-A25D-C380F3CF1DF2": {
+      "displayName": "Reinforced Bullets",
+      "description": "Your shots have {power:x} durability.",
+      "iconPath": "res://Sprites/Items/ArmorItem.png",
+      "params": {
+        "power": 1.3
+      },
+      "category": "PassiveEffect",
+      "tags": [
+        "Projectile",
+        "Durability"
+      ]
     }
   },
   "rewards": {
@@ -1136,7 +2978,7 @@
       "behavior": "Explosion",
       "enabled": true,
       "displayName": "Chain Reaction",
-      "description": "Your first direct hit per cast starts a {blastDamage} Fire blast with a {blastRadius:px} radius.",
+      "description": "The first enemy hit by each cast starts a {blastDamage} Fire blast with a {blastRadius:px} radius.",
       "iconPath": "res://Sprites/SkillIcons/Poison/7_Poison_Explosion.png",
       "params": {
         "blastRadius": 75,
@@ -1156,7 +2998,7 @@
     },
     "44BD2EB8-8ED4-492A-94D7-5464035834E2": {
       "behavior": "DrawWeight",
-      "enabled": true,
+      "enabled": false,
       "displayName": "Sideboard",
       "description": "One card in your deck has {drawWeight} extra draw weight.",
       "iconPath": "res://Sprites/Cards/CardTypeIcon/AbilityTypeIcon.png",
@@ -1168,7 +3010,7 @@
       "behavior": "Wildfire",
       "enabled": true,
       "displayName": "Wildfire",
-      "description": "Your first direct hit per cast erupts for {blastDamage} damage of the same element and can spread its ailment.",
+      "description": "The first enemy hit by each cast erupts for {blastDamage} damage of the same element and can spread its ailment.",
       "iconPath": "res://Sprites/SkillIcons/Fire/2_Firestorm.png",
       "params": {
         "blastDamage": 18,
@@ -1248,7 +3090,156 @@
       "Armor": 10,
       "EnergyShield": 5,
       "MovementSpeed": 10,
-      "CritChance": 1
+      "CritChance": 1,
+      "CritBonus": 0.15,
+      "GlobalDamage": 0.05,
+      "CooldownReduction": 0.04,
+      "GlobalAilmentChance": 0.06,
+      "Area": 0.1,
+      "ProjectileSpeed": 0.1,
+      "ProjectileSize": 0.08,
+      "AilmentDamage": 0.1,
+      "AilmentDuration": 0.1,
+      "Lifesteal": 0.025,
+      "Healing": 0.1,
+      "Regeneration": 0.1,
+      "Barrier": 0.1,
+      "Knockback": 0.1,
+      "BuffDuration": 0.1,
+      "AbilityDelayReduction": 5,
+      "AddPullRadius": 20,
+      "AddPullStrength": 20,
+      "IncreasedAOERange": 0.1,
+      "IncreasedMinionLife": 0.1,
+      "DmgLightningBonus": 0.08,
+      "DmgIceBonus": 0.08,
+      "DmgFireBonus": 0.08,
+      "DmgHolyBonus": 0.08,
+      "DmgDarknessBonus": 0.08,
+      "DmgPhysicalBonus": 0.08,
+      "DmgPoisonBonus": 0.08,
+      "DmgConvertFireFrost": 15,
+      "DmgConvertFireLightning": 15,
+      "DmgConvertFrostFire": 15,
+      "DmgConvertFrostLightning": 15,
+      "DmgConvertLightningFrost": 15,
+      "DmgConvertLightningFire": 15,
+      "DmgConvertFireDarkness": 15,
+      "DmgConvertFireHoly": 15,
+      "DmgConvertFrostDarkness": 15,
+      "DmgConvertFrostHoly": 15,
+      "DmgConvertLightningDarkness": 15,
+      "DmgConvertLightningHoly": 15
     }
+  },
+  "balance": {
+    "cpPerPoint": 10,
+    "statSlots": 2,
+    "abilitySlots": 1,
+    "mechanicSlots": 1,
+    "eventBudget": 512,
+    "depth": 8,
+    "tierScale": 1,
+    "categoryDraft": 0,
+    "shieldPeriod": 5,
+    "barrierSeconds": 5,
+    "trailStep": 60,
+    "shockStep": 120,
+    "shockInterval": 2,
+    "RegenAt": 150,
+    "Regen": 0.01,
+    "SizeAt": 200,
+    "Size": 0.1,
+    "StabilityAt": 300,
+    "Stability": 0.5,
+    "ShockwaveAt": 500,
+    "Shockwave": 0.04,
+    "PoiseAt": 50,
+    "Poise": 0.25,
+    "ReflectAt": 100,
+    "Reflect": 0.05,
+    "PhysicalAt": 200,
+    "Physical": 0.05,
+    "RetaliateAt": 400,
+    "Retaliate": 0.1,
+    "ResistanceAt": 50,
+    "Resistance": 0.25,
+    "WardAt": 100,
+    "Ward": 0.1,
+    "BreakAt": 200,
+    "Break": 0.1,
+    "DischargeAt": 400,
+    "Discharge": 0.15,
+    "ImpactAt": 25,
+    "Impact": 0.1,
+    "PrecisionAt": 50,
+    "Precision": 0.25,
+    "HasteAt": 75,
+    "Haste": 0.1,
+    "TiersAt": 100,
+    "Tiers": 1,
+    "MomentumAt": 195,
+    "Momentum": 0.1,
+    "TrailAt": 240,
+    "Trail": 10,
+    "AfterimageAt": 300,
+    "Afterimage": 15,
+    "ContactAt": 375,
+    "Contact": 10,
+    "DurationAt": 0.25,
+    "Duration": 0.2,
+    "IntensityAt": 0.5,
+    "Intensity": 0.2,
+    "ApplicationsAt": 1,
+    "Applications": 1,
+    "SpreadAt": 1.5,
+    "Spread": 100,
+    "RecoveryAt": 0.5,
+    "Recovery": 0.25,
+    "OverhealAt": 1,
+    "Overheal": 0.25,
+    "PulseAt": 2,
+    "Pulse": 0.3,
+    "SurgeAt": 3,
+    "Surge": 0.3,
+    "PowerAt": 0.75,
+    "Power": 0.15,
+    "temporaryMilestones": 0,
+    "spreadInterval": 1,
+    "minimumCooldown": 0.001,
+    "overflowDelay": 1,
+    "cpStatMin": 1.0,
+    "cpStatMax": 1.0,
+    "cpStatSynergyMin": 1.0,
+    "cpStatSynergyMax": 1.8,
+    "cpConditionalStatMin": 0.7,
+    "cpConditionalStatMax": 1.0,
+    "cpConditionalStatSynergyMin": 1.4,
+    "cpConditionalStatSynergyMax": 2.0,
+    "cpAbilityUpgradeMin": 0.8,
+    "cpAbilityUpgradeMax": 1.2,
+    "cpAbilityUpgradeSynergyMin": 1.2,
+    "cpAbilityUpgradeSynergyMax": 2.0,
+    "cpPassiveEffectMin": 0.6,
+    "cpPassiveEffectMax": 0.9,
+    "cpPassiveEffectSynergyMin": 1.2,
+    "cpPassiveEffectSynergyMax": 2.2,
+    "cpKeystoneMin": 0.2,
+    "cpKeystoneMax": 0.7,
+    "cpKeystoneSynergyMin": 1.5,
+    "cpKeystoneSynergyMax": 4.0,
+    "queueMicros": 1500,
+    "exhaustedPicks": 2,
+    "zoneGrowthPerSecond": 0.05,
+    "durabilityPhysical": 70,
+    "durabilityPoison": 30,
+    "durabilityFire": 60,
+    "durabilityIce": 50,
+    "durabilityLightning": 20,
+    "durabilityDarkness": 40,
+    "durabilityHoly": 10,
+    "sonicThreshold": 1.5,
+    "sonicDamage": 0.2,
+    "sonicRadius": 80
   }
 }

@@ -20,6 +20,11 @@ public class ShadowWalk : Ability
             events.AbilityCastedEventHandler -= CreatorOnAbilityCasted;
         };
 
+        fastMovement = new FastMovement(Caller, Caller)
+        {
+            Duration = ConfigParam("stealthDuration", 5f),
+            MovementIncrease = ConfigParam("baseMovementIncrease", .1f)
+        };
         stealth = new Stealth(creator, creator)
         {
             Duration = ConfigParam("stealthDuration", 5f)
@@ -84,7 +89,7 @@ public class ShadowWalk : Ability
     private void removeBuff()
     {
         stealth.RemainingDuration = 0;
-        if (UpdateCounter >= 1)
+        if (fastMovement != null)
         {
             fastMovement.RemainingDuration = 0;
         }

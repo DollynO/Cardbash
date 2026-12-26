@@ -5,6 +5,9 @@ namespace CardBase.Scripts.Abilities.Buffs;
 internal sealed class BlessedGuard : Buff, IHitModifier
 {
     private float remainingAbsorption;
+#if TOOLS
+    private IEntityComponent guardSource;
+#endif
 
     internal BlessedGuard(IEntityComponent caller, IEntityComponent target, float absorption, float duration)
         : base(caller, target)
@@ -14,10 +17,18 @@ internal sealed class BlessedGuard : Buff, IHitModifier
         IconPath = "res://Sprites/SkillIcons/Holy/15_Holy_Shield.png";
         Duration = duration;
         remainingAbsorption = Math.Max(0, absorption);
+#if TOOLS
+        guardSource = caller;
+        CardBase.Playtesting.PlaytestBridge.RecordGuard(caller, target, "guard", remainingAbsorption);
+#endif
     }
 
     internal void RefreshFrom(BlessedGuard application)
     {
+#if TOOLS
+        CardBase.Playtesting.PlaytestBridge.RecordGuard(guardSource, Target, "replaced", remainingAbsorption);
+        guardSource = application.guardSource;
+#endif
         RemainingDuration = application.Duration;
         remainingAbsorption = application.remainingAbsorption;
     }
@@ -30,6 +41,9 @@ internal sealed class BlessedGuard : Buff, IHitModifier
             var absorbed = Math.Min(remainingAbsorption, Math.Max(0, damage.DamageNumber));
             damage.DamageNumber -= absorbed;
             remainingAbsorption -= absorbed;
+#if TOOLS
+            if (absorbed > 0) CardBase.Playtesting.PlaytestBridge.RecordGuard(guardSource, Target, "absorbed", absorbed);
+#endif
             if (absorbed > 0 && damage.DamageNumber == 0) damage.AilmentChance = 0;
             if (remainingAbsorption > 0) continue;
             RemainingDuration = 0;
@@ -40,5 +54,10 @@ internal sealed class BlessedGuard : Buff, IHitModifier
     public void ApplyAfter(HitContext hit) { }
     protected override void InternalOnActivate() { }
     protected override void InternalOnTick(float delta) { }
-    protected override void InternalOnDeactivate() { }
+    protected override void InternalOnDeactivate()
+    {
+#if TOOLS
+        CardBase.Playtesting.PlaytestBridge.RecordGuard(guardSource, Target, "expired", remainingAbsorption);
+#endif
+    }
 }

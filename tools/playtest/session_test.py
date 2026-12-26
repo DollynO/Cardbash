@@ -93,17 +93,18 @@ def main():
         wait_for(lambda: len(state(0)["lobby_players"]) == 2)
         assert state(1)["owner"] == first
         clients.append(manager.launch(headless=True, build=False)["instance_id"])
-        from chaos_test import GLASS, LIFE
+        from chaos_test import DAGGER, GLASS, LIFE
+        # Two previous picks are exhausted during the four-pick escalating draft.
         for match in range(2):
             for client in clients[:2]:
-                command(client, "prepare_player", {"team": 0, "cards": {GLASS: 4, LIFE: 4}} if match else {"team": 0})
+                command(client, "prepare_player", {"team": 0, "cards": {GLASS: 3, LIFE: 3, DAGGER: 2}} if match else {"team": 0})
             wait_for(lambda: all(p["ready"] for p in state(0)["lobby_players"]))
             command(clients[0], "start_match", {"cards_per_round": 1, "points_to_win": 1, "escalating_draft": bool(match)})
             if match == 0:
                 command(clients[0], "request_settings", {"points": 100, "start": True})
                 refused(clients[2], "online", {"port": port, "invite": f"third:{keys['third']}"})
                 assert state(0)["generation"] == 1
-            for pick in ((GLASS, LIFE, GLASS, LIFE) if match else (FIREBALL,)):
+            for pick in ((GLASS, LIFE, DAGGER, GLASS) if match else (FIREBALL,)):
                 for i, client in enumerate(clients[:2]):
                     assert set(p["id"] for p in state(i)["players"]) == {first, second}
                     wait_for(lambda: state(i)["card_selection_visible"])

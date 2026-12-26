@@ -10,7 +10,8 @@ def run():
         command = manager.request
         host, client = peers
         match = Match(command, *peers)
-        pool = {LIFE: 4, DAGGER: 4}
+        # Two previous picks are exhausted, so each player needs three distinct choices.
+        pool = {LIFE: 3, DAGGER: 3, ids["Crit Bonus"]: 2}
         prepare_peers(command, peers, [dict(team=i, cards=pool) for i in range(2)], [None])
         command(host, "start_match", dict(escalating_draft=True, chaos_draft=True, points_to_win=999))
         loser = command(client, "state")["peer_id"]

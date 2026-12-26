@@ -113,6 +113,7 @@ public partial class PlaytestBridge : Node
 
     public override void _PhysicsProcess(double delta)
     {
+        TrialTick();
         if (!measuring || tickStart == 0) return;
         tickTimes.Add(Time.GetTicksUsec() - tickStart);
         peakEntities = Math.Max(peakEntities, Game?.AbilitySpawner?.SpawnRoot.GetChildCount() ?? 0);
@@ -189,6 +190,8 @@ public partial class PlaytestBridge : Node
     {
         switch (command)
         {
+            case "bot": return BeginTrial(args);
+            case "progress": return bot != null ? (object)new { done = false } : new { done = true, elapsed, inputs, samples, hits, effects, decisions, overflow };
             case "ping": return new { version = 1, hz = Engine.PhysicsTicksPerSecond, build = GetType().Module.ModuleVersionId, features = _controlled ? "wall-v1" : "live", pid = OS.GetProcessId(), user_data = OS.GetUserDataDir() };
             case "state":
                 if (!args.TryGetProperty("measure_ticks", out var measure)) return Snapshot();
@@ -304,12 +307,19 @@ public partial class PlaytestBridge : Node
                 target.Deck.Cards.Remove(original);
                 target.Deck.Cards.Add(failing, originalCount);
                 return Snapshot();
+            case "combat_metrics":
+                Require(Game != null && Multiplayer.IsServer(), "Requires a running host.");
+                return Game.GetPlayers().Select(player => new
+                {
+                    player.PlayerId, player.ItemManagerComponent.BeforeMelee, player.ItemManagerComponent.DiedBeforeMelee,
+                    player.ItemManagerComponent.MeleeContact, player.ItemManagerComponent.Casts
+                }).ToArray();
             case "choose_card":
                 Require(Game != null, "No match is running.");
                 var guid = Text(args, "guid");
                 if (args.TryGetProperty("stale", out var stale) && stale.GetBoolean())
                 {
-                    Game.CardSystem.RpcId(1, "ReceivePick", -1, guid);
+                    Game.CardSystem.RpcId(1, "ReceivePick", -1, guid, "");
                     await Frames(3);
                     return Snapshot();
                 }
@@ -318,7 +328,8 @@ public partial class PlaytestBridge : Node
                     .FirstOrDefault(c => c.IsVisibleInTree() && c.Card?.EffectGUID == guid && !c.IsQueuedForDeletion());
                 Require(template != null, "That card is not in the visible hand.");
                 template.EmitSignal(CardTemplate.SignalName.CardClicked, template.Card);
-                Game.Hud.Call("_on_card_lock_pressed");
+                if (args.TryGetProperty("target", out var binding)) Game.CardSystem.SubmitPick(guid, binding.GetString());
+                else Game.Hud.Call("_on_card_lock_pressed");
                 await Frames(3);
                 return Snapshot();
             case "input":
@@ -366,7 +377,7 @@ public partial class PlaytestBridge : Node
                     reward_offer = Walk(Game.Hud.GetNodeOrNull("RoundRewardOffer"), 8)
                         .OfType<Button>().Select(button => new { text = button.Text, enabled = !button.Disabled }).ToArray(),
                     rewards = Walk(Game.Hud.FindChild("RoundRewards", true, false), 3).OfType<RewardSlot>()
-                        .Select(n => new { name = n.TooltipText, details = n.EffectDetails }).ToArray(),
+                        .Select(n => new { name = n.TooltipText, stacks = n.GetNodeOrNull<Label>("StackCount")?.Text, details = n.EffectDetails }).ToArray(),
                     combo_hints = Walk(Game.Hud.GetNode("ComboPreview"), 5).OfType<Label>()
                         .Where(label => label.IsVisibleInTree()).Select(label => label.Text).ToArray(),
                     teammate_indicators = Game.Hud.GetNode<TeammateIndicators>("TeammateIndicators").Markers
@@ -380,8 +391,15 @@ public partial class PlaytestBridge : Node
                     }).ToArray(),
                     items = icons.GetChildren().OfType<TextureRect>().Where(n => !n.IsQueuedForDeletion())
                         .Select(n => new { icon = n.Texture?.ResourcePath, name = n.TooltipText, disabled = n.Modulate == Colors.Gray,
+                            stacks = n.GetNodeOrNull<Label>("StackCount")?.Text,
                             details = (n as InventoryItemSlot)?.EffectDetails, charge = (n as InventoryItemSlot)?.ChargeText,
                             center = Vec(n.GetGlobalRect().GetCenter()), hovered = n == GetViewport().GuiGetHoveredControl() }).ToArray(),
+                    milestones = Game.Hud.GetNode<HBoxContainer>("StatMilestones").GetChildren()
+                        .OfType<TextureRect>().Select(icon => icon.TooltipText).ToArray(),
+                    projectile_scales = Game.AbilitySpawner.SpawnRoot.GetChildren().OfType<Projectile>()
+                        .Select(shot => shot.Scale.X).ToArray(),
+                    speed = (ui.Get("statOverviewContainer").AsGodotObject() as Container)?
+                        .GetChild<StatOverviewElement>(3).Get("_value").AsGodotObject() is Label speedLabel ? speedLabel.Text : null,
                     slot_details = slotFrames.Select(f => f.Details(inspect)).ToArray(),
                     offers = Walk(Game.Hud.Get("_cardBox").AsGodotObject() as Control, 8).OfType<CardTemplate>()
                         .Where(c => !c.IsQueuedForDeletion() && c.Card != null)
@@ -411,9 +429,9 @@ public partial class PlaytestBridge : Node
                 Require(Game?.Phase == MatchPhase.Combat, "Requires combat.");
                 var loadout = Game.GetPlayerCharacter(Multiplayer.GetUniqueId()).AbilityComponent;
                 var revision = loadout.LoadoutRevision;
-                var previousState = new Vector2[AbilityComponent.SlotCount];
+                var previousState = new Vector3[AbilityComponent.SlotCount];
                 foreach (var ability in loadout.GetNetAbilities())
-                    previousState[ability.Index] = new Vector2(ability.Cooldowns.X, ability.Stacks.X);
+                    previousState[ability.Index] = new Vector3(ability.Cooldowns.X, ability.Stacks.X, ability.Charge);
                 loadout.SwapAbilities(Integer(args, "target", 1, 1, AbilityComponent.SlotCount) - 1,
                     Integer(args, "source", 1, 1, AbilityComponent.SlotCount) - 1);
                 await Until(() => revision != loadout.LoadoutRevision);
@@ -471,6 +489,47 @@ public partial class PlaytestBridge : Node
                     obstructed = Game.GetPlayers().Where(p => p.TestMove(p.GlobalTransform, Vector2.Zero,
                         recoveryAsCollision: true)).Select(p => p.PlayerId).ToArray()
                 };
+            case "equip_build":
+                Require(Game?.Phase == MatchPhase.Combat && Multiplayer.IsServer(), "Requires combat on the host.");
+                var character = Game.GetPlayerCharacter(args.GetProperty("player_id").GetInt64());
+                var fixtureItems = args.GetProperty("items").EnumerateArray().Select(id =>
+                {
+                    var card = FindCard(id.GetString());
+                    Require(card is ItemCard, "Expected an item from the match catalog.");
+                    return (CardBase.Scripts.Items.Item)CardBase.Scripts.Items.ItemManager.Create(card.EffectGUID);
+                }).ToArray();
+                Require(character != null && fixtureItems.Length <= 100, "Expected a player and up to 100 fixture items.");
+                if (args.TryGetProperty("companion", out var extraCard) && extraCard.ValueKind == JsonValueKind.String)
+                {
+                    var abilityId = extraCard.GetString();
+                    var slots = character.AbilityComponent;
+                    Require(slots.Abilities.Count == 1 && slots.Abilities[0].GUID != abilityId &&
+                        FindCard(abilityId) is AbilityCard, "Expected a distinct companion ability.");
+                    int level = slots.Abilities[0].UpdateCounter;
+                    for (int i = 0; i <= level; i++)
+                        Require(slots.AddUpdateAbility(abilityId), "Cannot equip companion.");
+                    slots.Abilities[1].BeginCombat();
+                }
+                foreach (var addition in fixtureItems)
+                {
+                    var inventoryComponent = character.ItemManagerComponent;
+                    if (args.TryGetProperty("companion", out _) && ItemManagerComponent.Targeted(addition.GUID))
+                    {
+                        var owned = character.AbilityComponent.Abilities.Values.Select(a => a.GUID);
+                        var targetId = inventoryComponent.Choices(addition.GUID, owned).FirstOrDefault();
+                        Require(targetId != null, "No compatible binding for fixture item.");
+                        inventoryComponent.BindStrike(addition.GUID, targetId);
+                    }
+                    inventoryComponent.AddNewItem(addition);
+                }
+                return Snapshot();
+            case "draft_rates":
+                Require(Game != null && Multiplayer.IsServer(), "Requires a match host.");
+                return Game.CardSystem.Offers.Select(pair => new
+                {
+                    guid = pair.Key, offered = pair.Value,
+                    picked = Game.CardSystem.Selections.GetValueOrDefault(pair.Key)
+                }).ToArray();
             case "change_item":
                 Require(Game?.Phase == MatchPhase.Combat && Multiplayer.IsServer(), "Requires combat on the host.");
                 var inventory = Game.GetPlayerCharacter(args.GetProperty("player_id").GetInt64())?.ItemManagerComponent;
@@ -554,6 +613,11 @@ public partial class PlaytestBridge : Node
             physics_ms = Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess)*1000,
             entities = game?.AbilitySpawner?.SpawnRoot.GetChildCount(),
             projectiles = game?.AbilitySpawner?.SpawnRoot.GetChildren().OfType<Projectile>().Count(),
+            shots = game?.AbilitySpawner?.SpawnRoot.GetChildren().OfType<Projectile>().Select(s => new
+            {
+                owner = (s.Caster as PlayerCharacter)?.PlayerId, s.BaseDurability, s.SpawnDurability, s.Durability,
+                size = s.Scale.X, strength = s.CastEffects?.Path.Strength, s.RemainingReach, speed = s.ShotSpeed
+            }).ToArray(),
             viewport = Vec(GetViewport().GetVisibleRect().Size),
             lobby_players = Network.CurrentPlayers.Values.Select(p => new
                 { id = p.PlayerId, name = p.Username, team = p.TeamNumber, ready = p.IsReady, deck = p.SelectedDeck?.DisplayName }).ToArray(),
@@ -562,9 +626,11 @@ public partial class PlaytestBridge : Node
                 id = p.PlayerId, name = p.PlayerName, team = p.TeamId, position = Vec(p.GlobalPosition),
                 velocity = Vec(p.Velocity), health = p.HealthComponent?.CurrentHealth, max_health = p.HealthComponent?.MaxHealth,
                 size = p.GetNode<Node2D>("CollisionShape2D").Scale.X,
+                visual_size = p.TryGetComponent(out VisualComponent visual) ? visual.Scale.X : 0,
                 inventory = p.ItemManagerComponent?.NetItems.Values.Select(i=>i.ItemId).ToArray(),
                 chaos = new { p.ItemManagerComponent.Accepted, p.ItemManagerComponent.Peak, p.ItemManagerComponent.Deferred,
                     p.ItemManagerComponent.Cycles, p.ItemManagerComponent.DepthLimit, p.ItemManagerComponent.Exhausted },
+                rage = p.ItemManagerComponent?.RageStacks,
                 movement_speed = p.StatBlock?.GetStat(StatType.MovementSpeed),
                 armor = p.StatBlock?.GetStat(StatType.Armor),
                 energy_shield = p.StatBlock?.GetStat(StatType.EnergyShield),
@@ -584,7 +650,7 @@ public partial class PlaytestBridge : Node
                     : p.AbilityComponent.GetNetAbilities()).Select(a => (object)new
                     { guid = a.GUID, name = GlobalCardManager.Instance.AbilityCards.TryGetValue(a.GUID, out var card)
                             ? card.DisplayName : a.GUID,
-                        slot = a.Index + 1, cooldown = a.Cooldowns.X, max_cooldown = a.Cooldowns.Y,
+                        slot = a.Index + 1, charge = a.Charge, cooldown = a.Cooldowns.X, max_cooldown = a.Cooldowns.Y,
                         stacks = a.Stacks.X, max_stacks = a.Stacks.Y, level = a.SkillLevel }).ToArray(),
             }).ToArray(),
             phase = game?.Phase.ToString(),
@@ -636,7 +702,7 @@ public partial class PlaytestBridge : Node
                 Require(count >= 1 && count <= 100, "Card counts must be between 1 and 100.");
                 deck.Cards.Add(card, new Counter(count));
             }
-            Require(deck.Cards.Count > 0 && deck.Cards.Count <= 100, "Supply 1 to 100 card types.");
+            Require(deck.Cards.Count > 0, "Supply at least one catalog card.");
         }
         return deck;
     }

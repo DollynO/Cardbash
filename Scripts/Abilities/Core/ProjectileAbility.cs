@@ -36,9 +36,7 @@ public abstract class ProjectileAbility : Ability
             {
                 PostSpawnProjectile(proj);
                 if (OffensiveVolley && Caller is PlayerCharacter owner) owner.ItemManagerComponent.Volley(proj, GetProjectileRuntime, AttachVolleyShot);
-                if (Caller is PlayerCharacter player)
-                    player.ItemManagerComponent.OnProjectileCast(this, proj.SpawnRequest, proj.GlobalPosition,
-                        proj.SpawnRequest.Movement.Direction, proj.SpawnRequest.Lifetime.Seconds);
+                proj.Sonic();
             }
             else
             {
@@ -79,6 +77,8 @@ public abstract class ProjectileAbility : Ability
         }
 
         spawnRequest.Caller = Caller;
+        if (Caller is PlayerCharacter player)
+            player.ItemManagerComponent.PlanShot(this, spawnRequest, ReleaseCharge);
         var projectile = GlobalAbilitySpawner.SpawnProjectile(spawnRequest, GetProjectileRuntime());
         if (projectile == null)
         {
@@ -122,7 +122,7 @@ public abstract class ProjectileAbility : Ability
         return Caller.TryGetComponent(out AimComponent aimComponent) ? aimComponent.GetLookAtDirection() : Vector2.Zero;
     }
 
-    protected ProjectileSpawnRequest AimedProjectile(string animationPath, float speed, float lifetime)
+    protected ProjectileSpawnRequest AimedProjectile(string animationPath, float speed, float reach)
     {
         return new ProjectileSpawnRequest
         {
@@ -132,10 +132,7 @@ public abstract class ProjectileAbility : Ability
                 Direction = GetAimDirection(),
                 Speed = speed,
             },
-            Lifetime = new ProjectileLifetimeConfig
-            {
-                Seconds = lifetime,
-            },
+            Reach = reach,
             Visual = new ProjectileVisualConfig
             {
                 AnimationPath = animationPath,

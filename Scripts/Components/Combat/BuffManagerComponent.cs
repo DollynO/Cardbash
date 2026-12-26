@@ -83,6 +83,7 @@ public partial class BuffManagerComponent : Node2D, IComponent
 
     public void ApplyBuff(Buff buff)
     {
+        if (Parent is PlayerCharacter guarded && guarded.ItemManagerComponent.Effect("Antitoxin") > 0 && buff.Caller != guarded) return;
         if (Parent is PlayerCharacter player && !player.IsTargetable)
         {
             return;

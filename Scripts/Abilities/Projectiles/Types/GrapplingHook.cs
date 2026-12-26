@@ -6,23 +6,20 @@ namespace CardBase.Scripts.Abilities;
 public partial class GrapplingHook : Projectile
 {
     [Export] private Line2D _line;
-    private float _updateTime = 0.1f;
-    private float _currentUpdateTime;
+    public override void _Ready()
+    {
+        base._Ready();
+        GetNode<AnimatedSprite2D>("CollisionShape/Sprite2D").Play();
+        _line.Points = new[] { Vector2.Zero, Vector2.Zero };
+    }
 
     public override void _Process(double delta)
     {
         base._Process(delta);
-
-        _currentUpdateTime += (float)delta;
-        if (_currentUpdateTime >= _updateTime)
-        {
-            _currentUpdateTime = 0;
-            var startLocal = ToLocal(SpawnRequest.StartPosition);
-            var endLocal = Vector2.Zero; // projectile's own position
-
-            _line.Points = new Vector2[] { startLocal, endLocal };
-        }
-
+        if (stats == null) return;
+        var origin = stats.Owner is Node2D owner && IsInstanceValid(owner)
+            ? owner.GlobalPosition : stats.StartPosition;
+        _line.SetPointPosition(0, ToLocal(origin));
     }
 
     protected override void HitableObjectCollided(IEntityComponent hitObject)

@@ -36,6 +36,8 @@ public partial class Hud : CanvasLayer
     private List<CardDrawTemplate> cardTemplates = new();
     private ItemManagerComponent _displayedItemManager;
     private bool refreshItemsQueued;
+    private bool refreshMilestonesQueued;
+    private HBoxContainer milestoneRow;
     private HBoxContainer rewardRow;
     private HBoxContainer rewardSlots;
     private float _displayedDarkness = float.NaN;
@@ -221,6 +223,13 @@ public partial class Hud : CanvasLayer
             return;
         }
 
+        milestoneRow = new HBoxContainer
+        {
+            Name = "StatMilestones", AnchorLeft = 1, AnchorRight = 1,
+            OffsetLeft = -380, OffsetRight = -16, OffsetTop = 364, OffsetBottom = 404,
+            Alignment = BoxContainer.AlignmentMode.End, MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        AddChild(milestoneRow);
         var panel = new PanelContainer
         {
             Name = "KillFeed",
@@ -358,38 +367,23 @@ public partial class Hud : CanvasLayer
 
     private void updatePointsTable()
     {
-        var grouped = _gameManager.ScoreSystem.TeamScores
-            .GroupBy(x => x.Value)
-            .OrderByDescending(g => g.Key)
-            .ToDictionary(x => x.Key, g => g.Select(x => x.Key).ToList());
-
-        var excludeValues = new HashSet<int>(grouped.Values.SelectMany(x => x));
-        var teamsList = _gameManager.TeamSystem.Teams.Values.Where(x => !excludeValues.Contains(x.TeamId)).ToList();
-        
-        var i = 0;
-        foreach (var kvp in grouped)
+        var scores = _gameManager.ScoreSystem.TeamScores;
+        var index = 0;
+        var rank = 0;
+        int? previous = null;
+        foreach (var team in _gameManager.TeamSystem.Teams.Values.Select(t => t.TeamId)
+                     .OrderByDescending(id => scores.GetValueOrDefault(id)).ThenBy(id => id))
         {
-            i++;
-            foreach (var team in kvp.Value)
+            var score = scores.GetValueOrDefault(team);
+            if (previous != score) rank++;
+            previous = score;
+            if (!pointOverviews.TryGetValue(team, out var row))
             {
-                if (!pointOverviews.ContainsKey(team)) {
-                    pointOverviews[team] = pointOverviewTemplate.Instantiate<PointOverview>();
-                    _pointsContainer.AddChild(pointOverviews[team]);
-                }
-
-                pointOverviews[team].Update(i, team, kvp.Key);
+                pointOverviews[team] = row = pointOverviewTemplate.Instantiate<PointOverview>();
+                _pointsContainer.AddChild(row);
             }
-        }
-
-        i++;
-        foreach (var teamId in teamsList.Select(team => team.TeamId))
-        {
-            if (!pointOverviews.ContainsKey(teamId)) {
-                pointOverviews[teamId] = pointOverviewTemplate.Instantiate<PointOverview>();
-                _pointsContainer.AddChild(pointOverviews[teamId]);
-            }
-
-            pointOverviews[teamId].Update(i, teamId, 0);
+            row.Update(rank, team, score);
+            _pointsContainer.MoveChild(row, index++);
         }
     }
     
@@ -441,6 +435,7 @@ public partial class Hud : CanvasLayer
         UpdateKillFeed();
         UpdateArenaCountdown();
         if (refreshItemsQueued) RefreshItems();
+        if (refreshMilestonesQueued) RefreshMilestones();
         UpdateDamageHistory();
 
         if (_fpsLabel == null || !_fpsLabel.Visible)
@@ -790,11 +785,30 @@ public partial class Hud : CanvasLayer
             return;
         }
 
+        var id = _selectedCard.EffectGUID;
+        if (!ItemManagerComponent.Targeted(id))
+        {
+            CommitCard(id, "");
+            return;
+        }
+        var player = _gameManager.GetPlayerCharacter(Multiplayer.GetUniqueId());
+        var menu = new PopupMenu();
+        AddChild(menu);
+        var choices = player.ItemManagerComponent.Choices(id, player.AbilityComponent.GetNetAbilities().Select(a => a.GUID)).ToArray();
+        foreach (var guid in choices)
+            menu.AddItem(GameplayConfigManager.GetEntry(GameplayConfigKind.Ability, guid).DisplayName);
+        menu.IndexPressed += index => CommitCard(id, choices[index]);
+        menu.PopupHide += menu.QueueFree;
+        menu.PopupCentered();
+    }
+
+    private void CommitCard(string id, string target)
+    {
         _cardBox.Visible = false;
         _waitLabel.Visible = true;
         _lockButton.Disabled = true;
         _rerollButton.Disabled = true;
-        _gameManager.CardSystem.SubmitPick(_selectedCard.EffectGUID);
+        _gameManager.CardSystem.SubmitPick(id, target);
     }
 
     private void _on_card_reroll_pressed()
@@ -825,6 +839,8 @@ public partial class Hud : CanvasLayer
         if (_displayedItemManager == items) return;
         if (_displayedItemManager != null)
         {
+            if (_displayedItemManager.Parent is PlayerCharacter oldPlayer)
+                oldPlayer.StatBlock.StatChanged -= OnBuildChanged;
             _displayedItemManager.ItemAdded -= OnItemsChanged;
             _displayedItemManager.ItemRemoved -= OnItemsChanged;
             _displayedItemManager.ItemEnabled -= OnItemsChanged;
@@ -833,6 +849,7 @@ public partial class Hud : CanvasLayer
         _displayedItemManager = items;
         if (items != null)
         {
+            if (items.Parent is PlayerCharacter player) player.StatBlock.StatChanged += OnBuildChanged;
             items.ItemAdded += OnItemsChanged;
             items.ItemRemoved += OnItemsChanged;
             items.ItemEnabled += OnItemsChanged;
@@ -841,11 +858,50 @@ public partial class Hud : CanvasLayer
         RefreshItems();
     }
 
+    private void OnBuildChanged(StatType stat, float value) => refreshMilestonesQueued = true;
+
+    private void RefreshMilestones()
+    {
+        refreshMilestonesQueued = false;
+        foreach (var old in milestoneRow.GetChildren())
+        {
+            milestoneRow.RemoveChild(old);
+            old.QueueFree();
+        }
+        if (_displayedItemManager?.Parent is not PlayerCharacter player) return;
+        foreach (var group in Milestone.Active(player))
+        {
+            var (title, icon) = group.Key switch
+            {
+                StatType.Life => ("Maximum Life", "Items/life_armour"),
+                StatType.Armor => ("Armor", "Items/ArmorItem"),
+                StatType.EnergyShield => ("Energy Shield", "Items/EnergyCore"),
+                StatType.MovementSpeed => ("Movement speed", "Items/SwiftBoots"),
+                StatType.CritChance => ("Critical chance", "Items/CritDagger"),
+                StatType.GlobalAilmentChance => ("Ailment chance", "Items/shaman_puppet"),
+                StatType.Healing => ("Healing", "SkillIcons/Holy/18_Treatment"),
+                _ => ("Global damage", "StatOverview/crit")
+            };
+            var current = Milestone.Format(group.Key, player.StatBlock.BuildStat(group.Key));
+            var slot = new TextureRect
+            {
+                Name = group.Key.ToString(), CustomMinimumSize = new Vector2(40, 40),
+                Texture = IconLoader.Instance.LoadImage($"res://Sprites/{icon}.png"),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                TooltipText = $"{title} · {current}\n" + string.Join("\n", group.Select(m => m.Effect))
+            };
+            milestoneRow.AddChild(slot);
+            InventoryItemSlot.AddBadge(slot, group.Count());
+        }
+    }
+
     private void OnItemsChanged(object sender, ItemEventArgs args) => refreshItemsQueued = true;
 
     private void RefreshItems()
     {
         refreshItemsQueued = false;
+        refreshMilestonesQueued = true;
         foreach (var row in new[] { _itemContainer, rewardSlots })
         {
             foreach (var child in row.GetChildren())
@@ -857,9 +913,8 @@ public partial class Hud : CanvasLayer
 
         rewardRow.Hide();
         if (_displayedItemManager == null) return;
-        foreach (var item in _displayedItemManager.NetItems.Values)
+        foreach (var icon in InventoryItemSlot.Grouped(_displayedItemManager))
         {
-            var icon = InventoryItemSlot.Create(item, _displayedItemManager);
             if (icon is RewardSlot slot)
             {
                 slot.CustomMinimumSize = new Vector2(32, 32);

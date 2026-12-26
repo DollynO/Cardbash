@@ -7,11 +7,11 @@ from smoke_test import prepare_peers, wait_for
 builds = {
     "Glass Cannon": ["Meteor", "Meteor", "Blink", "Fireball", "Glass Cannon", "Glass Cannon", "One Punch", "Multishot"],
     "Living Titan": ["Consecrated Slash", "Consecrated Slash", "Grappling Hook", "Life Armour", "Life Armour",
-                     "Life Armour", "Living Titan", "Titanic Strength", "Giant's Reach", "Immortal Flesh"],
+                     "Life Armour", "Living Titan", "Living Fortress", "Giant's Reach", "Immortal Flesh"],
     "Projectile Hell": ["Fireball", "Fireball", "Ric-O-Spam", "Multishot", "Multishot", "Spell Overload",
-                        "Recursive Ammunition", "Combustion", "Infernal Core", "Flamespit", "Conductor"],
+                        "Recursive Ammunition", "Explosive Hits", "Infernal Core", "Flamespit", "Conductor"],
     "Retaliation": ["Soul Harvest", "Soul Harvest", "Fire Slash", "Petrified Blood", "Frenzy", "Pain to Power",
-                    "Bloodlust", "Blood Nova", "Thorn King", "Overflow"],
+                    "Lifesteal", "Blood Nova", "Thorns", "Overflow"],
 }
 
 

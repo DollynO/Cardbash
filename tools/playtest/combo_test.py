@@ -22,6 +22,12 @@ ORBITING_ICE_SHARD = "10633462-9097-41ED-9331-6454F0AEAF93"
 def draft(match, picks, client_picks=None):
     peers = (match.host, match.client)
     client_picks = picks if client_picks is None else client_picks
+    # Older combat fixtures deliberately alternate two cards to isolate stack effects.
+    if any(card in deck[max(0, i-2):i] for deck in (picks, client_picks) for i, card in enumerate(deck)):
+        path = Path(match.command(match.host, "ping")["user_data"]) / "card_custom_config.json"
+        config = json.loads(path.read_text()) if path.exists() else {}
+        config.setdefault("balance", {})["exhaustedPicks"] = 1
+        path.write_text(json.dumps(config))
     options = [{"team": team, "cards": {pick: deck.count(pick) for pick in deck}}
                for team, deck in enumerate((picks, client_picks))]
     start_peers(match.command, peers, options, max(len(picks), len(client_picks)), 100, [None])

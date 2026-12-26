@@ -30,7 +30,7 @@ public class Frost : Buff
         {
             statBlock.RemoveModifierSource(slow_modifier.SourceId);
             slow_modifier.Value = -(base_reduction + StackCount * stack_increase);
-            statBlock.AddModifiers(slow_modifier);
+            statBlock.AddTemporary(slow_modifier);
         }
     }
 

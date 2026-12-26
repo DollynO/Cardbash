@@ -53,7 +53,7 @@ public partial class CardTemplate : TextureRect
         MouseExited += () => HoverFrame.Hide();
         NameLabel.Resized += FitTitle;
         FitTitle();
-        if (player == null) return;
+        if (player == null) { FitDescription(); return; }
         player.StatBlock.StatChanged += OnStatChanged;
         player.AbilityComponent.SlotChanged += OnSlotChanged;
         Refresh();
@@ -80,10 +80,20 @@ public partial class CardTemplate : TextureRect
         copy = CardPresentation.Build(card, player?.StatBlock, owned, player != null);
         TierLabel.Text = copy.Heading;
         DescriptionLabel.Text = copy.Face;
+        if (IsInsideTree()) FitDescription();
         ImpactLabel.Visible = copy.Primary.Length > 0;
         ImpactLabel.Text = "[center]" + copy.Primary + "[/center]";
         TooltipText = card.DisplayName;
         if (IsInstanceValid(openTooltip)) openTooltip.Display(copy);
+    }
+
+    private void FitDescription()
+    {
+        DescriptionLabel.AddThemeFontSizeOverride("normal_font_size", 12);
+        DescriptionLabel.AddThemeConstantOverride("line_separation", 0);
+        if (DescriptionLabel.GetContentHeight() <= DescriptionLabel.Size.Y) return;
+        DescriptionLabel.AddThemeFontSizeOverride("normal_font_size", 11);
+        DescriptionLabel.AddThemeConstantOverride("line_separation", -4);
     }
 
     private void FitTitle()

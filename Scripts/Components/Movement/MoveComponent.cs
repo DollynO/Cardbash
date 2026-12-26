@@ -96,6 +96,9 @@ public partial class MoveComponent : Node2D, IComponent
             if (!disableMove)
             {
                 moveVelocity = direction * statBlockComponent.GetStat(StatType.MovementSpeed);
+                if (Parent is PlayerCharacter runner && direction != Vector2.Zero &&
+                    runner.Velocity.Dot(direction) <= 0)
+                    moveVelocity *= 1 + Milestone.Momentum.For(runner);
             }
 
             _forceDecayTime -= (float)delta;
@@ -242,6 +245,8 @@ public partial class MoveComponent : Node2D, IComponent
 
     public void Knockback(Vector2 sourceGlobalPosition, float force, float decayTime)
     {
+        if (Parent is PlayerCharacter player)
+            force *= (1 - player.ItemManagerComponent.Effect("Brace")) * (1 + player.StatBlock.GetStat(StatType.Knockback)) * (1 - Milestone.Stability.For(player)) * (1 - Milestone.Poise.For(player));
         impulsServer(sourceGlobalPosition, force, decayTime, true);
     }
 
@@ -275,7 +280,7 @@ public partial class MoveComponent : Node2D, IComponent
 
     public void Drag(Vector2 sourceGlobalPosition, float force, float decayTime)
     {
-        _forceStrength = force;
+        _forceStrength = Parent is PlayerCharacter braced ? force * (1 - braced.ItemManagerComponent.Effect("Brace")) : force;
         var pos = Parent.TryGetComponent(out AimComponent aimComponent) ? aimComponent.GetCharacterCenterPosition() : ((Node2D)Parent).GlobalPosition;
         var dir = (sourceGlobalPosition - pos).Normalized();
         _forceVector = dir * _forceStrength;

@@ -8,11 +8,15 @@ namespace CardBase.Scripts.Abilities;
 
 public class ProjectileSpawnRequest
 {
+    internal DamageType Native;
+    internal Ability Ability;
+    internal float Strength = 1, SizeFactor = 1, SpeedFactor = 1, DurabilityFactor = 1, Gravity;
+    internal bool Ghost;
     internal ProjectileSpawnRequest Copy()
     {
         var copy = (ProjectileSpawnRequest)MemberwiseClone();
+        copy.Visual = Visual.Copy();
         copy.Movement = ProjectileMovementConfig.FromDict(Movement.ToDict());
-        copy.Lifetime = new() { Seconds = Lifetime.Seconds };
         return copy;
     }
     public string CastGuid = Guid.NewGuid().ToString();
@@ -22,7 +26,7 @@ public class ProjectileSpawnRequest
     public ProjectileVisualConfig Visual = new();
     public ProjectileMovementConfig Movement = new();
     public ProjectileCollisionConfig Collision = new();
-    public ProjectileLifetimeConfig Lifetime = new();
+    public float Reach;
     public ProjectilePullConfig Pull = new();
     public ProjectileHealthConfig Health = new();
 
@@ -38,7 +42,7 @@ public class ProjectileSpawnRequest
             { nameof(Visual), Visual.ToDict() },
             { nameof(Movement), Movement.ToDict() },
             { nameof(Collision), Collision.ToDict() },
-            { nameof(Lifetime), Lifetime.ToDict() },
+            { nameof(Reach), Reach },
             { nameof(Pull), Pull.ToDict() },
             { nameof(Health), Health.ToDict() },
         };
@@ -57,7 +61,7 @@ public class ProjectileSpawnRequest
             Visual = ProjectileVisualConfig.FromDict(dict[nameof(Visual)].AsGodotDictionary<string, Variant>()),
             Movement = ProjectileMovementConfig.FromDict(dict[nameof(Movement)].AsGodotDictionary<string, Variant>()),
             Collision = ProjectileCollisionConfig.FromDict(dict[nameof(Collision)].AsGodotDictionary<string, Variant>()),
-            Lifetime = ProjectileLifetimeConfig.FromDict(dict[nameof(Lifetime)].AsGodotDictionary<string, Variant>()),
+            Reach = (float)dict[nameof(Reach)],
             Pull = ProjectilePullConfig.FromDict(dict[nameof(Pull)].AsGodotDictionary<string, Variant>()),
             Health = ProjectileHealthConfig.FromDict(dict[nameof(Health)].AsGodotDictionary<string, Variant>()),
         };
@@ -85,6 +89,7 @@ public class ProjectileSpawnRequest
         return new ProjectileSpawnRequest
         {
             Caller = stats.Owner,
+            Native = stats.BaseDamageType,
             StartPosition = stats.StartPosition,
             Visual = stats.Visual,
             Movement = new ProjectileMovementConfig
@@ -100,10 +105,7 @@ public class ProjectileSpawnRequest
                 CollisionMask = stats.CollisionMask,
                 AllowCallerCollision = stats.CanAffectOwner,
             },
-            Lifetime = new ProjectileLifetimeConfig
-            {
-                Seconds = stats.Duration,
-            },
+            Reach = stats.Reach,
             Pull = stats.Pull,
             Health = stats.Health,
         };
@@ -124,6 +126,8 @@ public class ProjectileRuntime
 
 public class ProjectileVisualConfig
 {
+    internal ProjectileVisualConfig Copy() => (ProjectileVisualConfig)MemberwiseClone();
+
     public string ScenePath = string.Empty;
     public string AnimationPath = string.Empty;
     public Vector2 AnimationOffset = Vector2.Zero;
@@ -209,27 +213,6 @@ public class ProjectileCollisionConfig
             CollisionMask = (uint)dict[nameof(CollisionMask)],
             AllowCallerCollision = dict.TryGetValue(nameof(AllowCallerCollision), out var allowCallerCollision)
                 && (bool)allowCallerCollision,
-        };
-    }
-}
-
-public class ProjectileLifetimeConfig
-{
-    public float Seconds;
-
-    public Godot.Collections.Dictionary<string, Variant> ToDict()
-    {
-        return new Godot.Collections.Dictionary<string, Variant>
-        {
-            { nameof(Seconds), Seconds },
-        };
-    }
-
-    public static ProjectileLifetimeConfig FromDict(Godot.Collections.Dictionary<string, Variant> dict)
-    {
-        return new ProjectileLifetimeConfig
-        {
-            Seconds = (float)dict[nameof(Seconds)],
         };
     }
 }

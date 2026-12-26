@@ -93,10 +93,6 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
             AddChild(_camera);
             _camera.Enabled = true;
             _mapBounds = Match.GetMapBoundry();
-            _camera.LimitTop = Mathf.FloorToInt(_mapBounds.Position.Y);
-            _camera.LimitLeft = Mathf.FloorToInt(_mapBounds.Position.X);
-            _camera.LimitRight = Mathf.CeilToInt(_mapBounds.End.X);
-            _camera.LimitBottom = Mathf.CeilToInt(_mapBounds.End.Y);
         }
 
         ItemManagerComponent = new ItemManagerComponent();
@@ -139,6 +135,10 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
         shaderMaterial.SetShaderParameter("team_color", teamColor);
 
         AddComponent(visualComponent);
+        StatBlock.StatChanged += (stat, _) =>
+        {
+            if (stat == StatType.Life) ItemManagerComponent.RefreshSize();
+        };
         visualComponent.SetShader(shaderMaterial);
 
         var overhead = new OverHeadUiComponent();
@@ -187,10 +187,10 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
         StatBlock.Define(StatType.Armor, 0, 0, float.PositiveInfinity);
         StatBlock.Define(StatType.EnergyShield, 0, float.NegativeInfinity, float.PositiveInfinity);
         StatBlock.Define(StatType.CritBonus, 0, 0, float.PositiveInfinity);
-        StatBlock.Define(StatType.CritChance, 5, 0, 100);
+        StatBlock.Define(StatType.CritChance, 5, 0);
         StatBlock.Define(StatType.Darkness, 0, 0, 20);
         StatBlock.Define(StatType.Blinding, 0, 0, 20);
-        StatBlock.Define(StatType.GlobalAilmentChance, 0, 0, 1);
+        StatBlock.Define(StatType.GlobalAilmentChance, 0, 0);
         StatBlock.Define(StatType.DmgLightningBonus, 0, float.NegativeInfinity, float.PositiveInfinity);
         StatBlock.Define(StatType.DmgIceBonus, 0, float.NegativeInfinity, float.PositiveInfinity);
         StatBlock.Define(StatType.DmgFireBonus, 0, float.NegativeInfinity, float.PositiveInfinity);
@@ -213,8 +213,11 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
 
         StatBlock.Define(StatType.AddPullRadius, 0, 0, float.PositiveInfinity);
         StatBlock.Define(StatType.AddPullStrength, 0, 0, float.PositiveInfinity);
-        StatBlock.Define(StatType.CooldownReduction, 1, 0.2f, 1.8f); // max +-80% cooldown 
+        foreach (var stat in Items.ScalingItem.Stats.Values)
+            if (stat is not (StatType.CritBonus or StatType.CooldownReduction)) StatBlock.Define(stat, 0, 0);
+        StatBlock.Define(StatType.CooldownReduction, 1, 0.001f);
         StatBlock.Define(StatType.AbilityDelayReduction, 0, 0, 75);
+        StatBlock.Define(StatType.IncreasedAOERange, 0, 0);
         StatBlock.Define(StatType.IncreasedMinionLife, 0, float.NegativeInfinity, float.PositiveInfinity);
         StatBlock.Define(StatType.ProjectileBounceCount, -1, -1, float.PositiveInfinity);
         StatBlock.Define(StatType.ProjectilePierceCount, -1, -1, float.PositiveInfinity);
@@ -280,7 +283,7 @@ public partial class PlayerCharacter : CharacterbodyEntityComponent, ITeamAffili
     [Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void enterStealthServer()
     {
-        if (Multiplayer.GetUniqueId() == this.PlayerId)
+        if (IsLocalPlayer())
         {
             this.Modulate = new Godot.Color(this.Modulate, 0.5f);
         }

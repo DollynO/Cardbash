@@ -36,12 +36,7 @@ public partial class StatblockComponent : Node2D, IComponent
     {
         value = 0;
         if (!previewFormulas.TryGetValue(item.Stat, out var formula)) return false;
-        value = formula.Evaluate(item);
-        if (Parent is PlayerCharacter p)
-        {
-            if (item.Stat == StatType.Life) value = Mathf.Max(1, value * p.ItemManagerComponent.LifeFactor);
-            if (item.Stat == StatType.MovementSpeed) value *= Mathf.Pow(.7f, p.ItemManagerComponent.Count(Items.Chaos.LivingTitan));
-        }
+        value = Adjust(item.Stat, formula.Evaluate(item));
         return true;
     }
     private readonly System.Collections.Generic.Dictionary<StatType, DamageSources> damageItemSources = new();
@@ -158,16 +153,35 @@ public partial class StatblockComponent : Node2D, IComponent
         SyncStats(dict);
     }
 
+    private readonly HashSet<string> temporary = new();
+    private readonly System.Collections.Generic.Dictionary<StatType, float> permanent = new();
+
+    internal void AddTemporary(StatModifier modifier)
+    {
+        temporary.Add(modifier.SourceId);
+        AddModifiers(modifier);
+    }
+
+    internal float BuildStat(StatType stat) =>
+        GameSettings.GameplayConfigManager.Tune("temporaryMilestones", 0) > 0 || !permanent.TryGetValue(stat, out var raw)
+            ? GetStat(stat) : Adjust(stat, raw);
+
     public float GetStat(StatType stat)
     {
         if (!ReplicatedCurrent.ContainsKey((int)stat)) return 0;
 
-        var value = (float)ReplicatedCurrent[(int)stat];
+        return Adjust(stat, (float)ReplicatedCurrent[(int)stat]);
+    }
+
+    private float Adjust(StatType stat, float value)
+    {
         if (Parent is not PlayerCharacter { ItemManagerComponent: { } items }) return value;
         return stat switch
         {
+            StatType.Armor or StatType.EnergyShield when items.Count(Items.Chaos.ImmortalFlesh) > 0 => 0,
             StatType.Life => Mathf.Max(1, value * items.LifeFactor),
-            StatType.MovementSpeed => value * Mathf.Pow(.7f, items.Count(Items.Chaos.LivingTitan)),
+            StatType.Armor => value * items.Factor(Items.Chaos.Juggernaut) * (1 - items.Effect("Corrode")),
+            StatType.MovementSpeed => value * items.SpeedFactor,
             _ => value
         };
     }
@@ -218,6 +232,7 @@ public partial class StatblockComponent : Node2D, IComponent
     {
         if (!Multiplayer.IsServer()) return;
 
+        temporary.Remove(sourceId);
         var affectedKeys = _stats.RemoveSource(sourceId);
         var dict = new Godot.Collections.Dictionary<int, float>(affectedKeys.ToDictionary(kvp => (int)kvp.Key, kvp => kvp.Value));
         SyncStats(dict);
@@ -234,8 +249,10 @@ public partial class StatblockComponent : Node2D, IComponent
             {
                 var stat = (StatType)key;
                 var formula = _stats.Formula(stat);
-                if (!previewFormulas.TryGetValue(stat, out var previous) || previous != formula)
-                    formulas.Add(key, new[] { formula.Flat, formula.Percent, formula.Multiplier, formula.Min, formula.Max });
+                var build = _stats.Formula(stat, temporary).Evaluate();
+                if (!previewFormulas.TryGetValue(stat, out var previous) || previous != formula ||
+                    !permanent.TryGetValue(stat, out var old) || old != build)
+                    formulas.Add(key, new[] { formula.Flat, formula.Percent, formula.Multiplier, formula.Min, formula.Max, build });
                 if (!DamageBonusStats.Values.Contains(stat) && !DamageConversionStats.ContainsKey(stat)) continue;
                 var itemGroups = player.ItemManagerComponent.Items
                     .Select(item => (item.DisplayName, Value: _stats.GetFlatAddition(item.InstanceGuid, stat)))
@@ -269,6 +286,7 @@ public partial class StatblockComponent : Node2D, IComponent
             if (formulaChanged)
             {
                 var f = formulas[key];
+                permanent[(StatType)key] = f[5];
                 previewFormulas[(StatType)key] = new(f[0], f[1], f[2], f[3], f[4]);
             }
             if (sources != null && sources.TryGetValue(key, out var items))

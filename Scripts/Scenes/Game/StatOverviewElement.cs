@@ -23,9 +23,13 @@ public partial class StatOverviewElement : Control
         _tooltip.HideTooltip();
     }
 
+    internal Func<string> Detail { get; set; }
+    private string title;
+
     private void ContainerOnMouseEntered()
     {
-        _tooltip.ShowTooltip(GetGlobalMousePosition());
+        if (Detail != null) _tooltip.Init(Detail(), title);
+        _tooltip.ShowTooltip(GlobalPosition);
     }
 
     // Called every frame. 'delta' is the elapsed time since the previous frame.
@@ -35,6 +39,7 @@ public partial class StatOverviewElement : Control
 
     public void Init(StatOverviewElementData data)
     {
+        title = data.Name;
         _value.Text = data.Value;
         _icon.Texture = IconLoader.Instance.LoadImage(data.IconPath);
         _tooltip.Init(data.Description, data.Name);

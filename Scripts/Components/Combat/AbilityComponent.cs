@@ -9,6 +9,7 @@ namespace CardBase.Scripts;
 
 public class NetAbility
 {
+    public float Charge { get; set; }
     public Vector2 Stacks { get; set; }
     public Vector2 Cooldowns { get; set; }
     public Texture2D Icon { get; private set; }
@@ -34,6 +35,7 @@ public class NetAbility
         return new NetAbility()
         {
             GUID = ability.GUID,
+            Charge = ability.HeldCharge,
             IconPath = ability.IconPath,
             Index = index,
             Cooldowns = new Vector2((float)ability.CurrentCooldown, (float)ability.BaseRechargeDuration),
@@ -86,8 +88,8 @@ public partial class AbilityComponent : Node2D, IComponent
     public RingContainer RingContainer { get; private set; }
 
     private readonly NetAbility[] slots = new NetAbility[SlotCount];
-    private readonly Vector2[] lastSentState = new Vector2[SlotCount];
-    private readonly Vector2[] runtimeState = new Vector2[SlotCount];
+    private readonly Vector3[] lastSentState = new Vector3[SlotCount];
+    private readonly Vector3[] runtimeState = new Vector3[SlotCount];
     internal int LoadoutRevision { get; private set; }
     private double timeSinceRuntimeUpdate;
     public event Action<int, NetAbility> SlotChanged;
@@ -129,7 +131,11 @@ public partial class AbilityComponent : Node2D, IComponent
         if (ability == pendingManualCast)
         {
             var reduction = ((PlayerCharacter)Parent).StatBlock.GetStat(StatType.AbilityDelayReduction);
-            abilityDelayRemaining = BaseAbilityDelaySeconds * (1 - reduction / 100.0);
+            var overflow = ability.BaseRechargeDuration > 0
+                ? Math.Clamp(ability.RawCooldown / Ability.MinimumCooldown, 0, 1) : 1;
+            var benefit = GameSettings.GameplayConfigManager.Tune("overflowDelay", 1);
+            abilityDelayRemaining = BaseAbilityDelaySeconds * Math.Max(0, 1 - reduction / 100.0) *
+                Math.Max(0, 1 - (1 - overflow) * benefit);
             sharedCooldownDuration = (float)abilityDelayRemaining;
             var owner = ((PlayerCharacter)Parent).PlayerId;
             if (owner != Multiplayer.GetUniqueId())
@@ -298,7 +304,7 @@ public partial class AbilityComponent : Node2D, IComponent
         for (var slot = 0; slot < SlotCount; slot++)
         {
             runtimeState[slot] = Abilities.TryGetValue(slot, out var ability)
-                ? new Vector2((float)ability.CurrentCooldown, ability.CurrentStack) : Vector2.Zero;
+                ? new Vector3((float)ability.CurrentCooldown, ability.CurrentStack, ability.HeldCharge) : Vector3.Zero;
             changed |= runtimeState[slot] != lastSentState[slot];
         }
 
@@ -316,13 +322,14 @@ public partial class AbilityComponent : Node2D, IComponent
     public IList<NetAbility> GetNetAbilities() => slots.Where(ability => ability != null).ToList();
 
     [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered)]
-    private void UpdateRuntimeState(int revision, Vector2[] state)
+    private void UpdateRuntimeState(int revision, Vector3[] state)
     {
         if (LoadoutRevision != revision || state.Length != SlotCount) return;
         for (var i = 0; i < SlotCount; i++)
         {
             var ability = slots[i];
-            if (ability == null || (ability.Cooldowns.X == state[i].X && ability.Stacks.X == state[i].Y)) continue;
+            if (ability == null || (ability.Cooldowns.X == state[i].X && ability.Stacks.X == state[i].Y && ability.Charge == state[i].Z)) continue;
+            ability.Charge = state[i].Z;
             ability.Cooldowns = new Vector2(state[i].X, ability.Cooldowns.Y);
             ability.Stacks = new Vector2(state[i].Y, ability.Stacks.Y);
             SlotChanged?.Invoke(i, ability);
@@ -351,6 +358,11 @@ public partial class AbilityComponent : Node2D, IComponent
             || targetIndex is < 0 or >= SlotCount || targetIndex == sourceIndex
             || !Abilities.Remove(sourceIndex, out var source)) return;
 
+        if (pendingManualCast == source || pendingManualCast == Abilities.GetValueOrDefault(targetIndex))
+        {
+            pendingManualCast?.CancelAbility();
+            pendingManualCast = null;
+        }
         if (Abilities.TryGetValue(targetIndex, out var target))
         {
             Abilities[sourceIndex] = target;

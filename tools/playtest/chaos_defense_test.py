@@ -5,30 +5,30 @@ from chaos_test import (Match, PlaytestManager, FIREBALL, DAGGER, LIFE, TITAN, D
 
 
 def overlap(match):
-    configure(match, {FIREBALL: {"baseDamage": 80, "cooldown": .1, "baseAilmentChance": 0}})
+    configure(match, {FIREBALL: {"baseDamage": 60, "cooldown": .1, "baseAilmentChance": 0}})
     caster = draft(match, (LIFE, DEBT, LIFE, ids["Frenzy"], LIFE, ids["Pain to Power"], LIFE),
                    (FIREBALL, DAGGER, LIFE, DAGGER, LIFE, DAGGER, FIREBALL))
     aim(match, match.client, point(2000))
     cast(match, match.client, FIREBALL, point(2000))
-    expect_health(match, 1, 160)
+    expect_health(match, 1, 135)
     cast(match, match.client, FIREBALL, point(2000))
-    wait_for(lambda: match.player(match.host, 1)["health"] <= 140)
+    wait_for(lambda: match.player(match.host, 1)["health"] <= 120)
     match.command(match.host, "wait", {"frames": 380})
-    expect_health(match, 1, 20)
-    expect_health(match, caster, 140)
+    expect_health(match, 1, 30)
+    expect_health(match, caster, 125)
     finish(match)
 
 
 def overflow(match):
     configure(match, {FIREBALL: {"baseDamage": 20, "cooldown": .1, "baseAilmentChance": 0}})
     caster = draft(match, (FIREBALL, LIFE, DAGGER, LIFE),
-                   (FIREBALL, DAGGER, ids["Bloodlust"], ids["Overflow"]))
+                   (FIREBALL, DAGGER, ids["Lifesteal"], ids["Overflow"]))
     aim(match, match.client, point(2000))
     cast(match, match.client, FIREBALL, point(2000))
-    expect_health(match, 1, 120)
+    expect_health(match, 1, 105)
     aim(match, match.host, point(2150))
     cast(match, match.host, FIREBALL, point(2150))
-    expect_health(match, caster, 84)
+    wait_for(lambda: abs(match.player(match.host, caster)["health"] - 81.6) < .001)
     finish(match)
 
 
@@ -39,7 +39,7 @@ def aftershock(match):
     place(match, caster, 2080)
     aim(match, match.client, point(2400))
     cast(match, match.client, blink, point(2400))
-    expect_health(match, 1, 122)
+    expect_health(match, 1, 107)
     assert match.player(match.host, caster)["position"]["x"] > 2300
     finish(match)
 

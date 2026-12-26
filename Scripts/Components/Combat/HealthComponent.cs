@@ -69,8 +69,21 @@ public partial class HealthComponent : Node2D, IComponent
         var previousHealth = CurrentHealth;
         CurrentHealth = Mathf.Clamp(CurrentHealth - damageValue, 0, MaxHealth);
         if (hit is not HitContext) Steal(component, previousHealth - CurrentHealth, hit as Branch);
-        if (Parent is PlayerCharacter && previousHealth > CurrentHealth)
+        if (Parent is PlayerCharacter damaged && previousHealth > CurrentHealth)
         {
+            var path = (hit as HitContext)?.Path ?? hit as Branch;
+#if TOOLS
+            CardBase.Playtesting.PlaytestBridge.RecordLoss(component as PlayerCharacter, damaged, path, damageValue, previousHealth - CurrentHealth);
+            if (!damaged.ItemManagerComponent.MeleeContact)
+            {
+                damaged.ItemManagerComponent.BeforeMelee += previousHealth - CurrentHealth;
+                damaged.ItemManagerComponent.DiedBeforeMelee |= IsDead;
+            }
+            if (component is PlayerCharacter attacker && attacker.TeamId != damaged.TeamId && path != null)
+                attacker.ItemManagerComponent.RecordCast(path).Damage += previousHealth - CurrentHealth;
+#endif
+            damaged.ItemManagerComponent.Emit("OnLifeLost", path, component as PlayerCharacter, previousHealth - CurrentHealth);
+            if (IsDead) damaged.ItemManagerComponent.Emit("OnDeath", path, component as PlayerCharacter, previousHealth - CurrentHealth);
             var now = Godot.Time.GetTicksMsec() / 1000.0;
             var source = GetEntityDisplayName(component);
             var cause = string.IsNullOrWhiteSpace(effectName) ? source : $"{effectName} · {source}";
@@ -140,12 +153,16 @@ public partial class HealthComponent : Node2D, IComponent
 
     public void ApplyHeal(float heal) => Heal(heal, new Branch());
 
-    private void Heal(float heal, Branch path)
+    internal void Heal(float heal, Branch path)
     {
         if (IsDead) return;
         var before = CurrentHealth;
         heal = Mathf.Abs(heal);
+        if (Parent is PlayerCharacter owner) heal *= (1 + owner.StatBlock.GetStat(StatType.Healing)) * (1 - owner.ItemManagerComponent.Effect("Wither"));
         CurrentHealth = Mathf.Clamp(CurrentHealth + heal, 0, MaxHealth);
+#if TOOLS
+        if (Parent is PlayerCharacter healed) CardBase.Playtesting.PlaytestBridge.RecordHealing(healed, heal, CurrentHealth - before, path);
+#endif
         if (Parent is PlayerCharacter p && Multiplayer.IsServer())
             p.ItemManagerComponent.Healed(CurrentHealth - before, Mathf.Max(0, heal - (CurrentHealth - before)), path);
     }

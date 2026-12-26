@@ -139,7 +139,11 @@ internal partial class RoundRewards(GameManager match) : Node
                 labels = offer.Boons.Select(mod =>
                 {
                     player.StatBlock.TryPreviewItem(mod, out var after);
-                    return $"{mod.Stat} +{mod.Value:0.###} flat · {player.StatBlock.GetStat(mod.Stat):0.###} → {after:0.###}";
+                    var current = player.StatBlock.GetStat(mod.Stat);
+                    var change = mod.Stat == StatType.CooldownReduction ? $"{-100 * mod.Value:0.##}% less" :
+                        mod.Stat is StatType.Life or StatType.MovementSpeed or StatType.Armor or StatType.EnergyShield
+                            ? $"+{mod.Value:0.###} flat" : $"+{StatDisplay.Format(mod.Stat, mod.Value)}";
+                    return $"{StatDisplay.Name(mod.Stat)} {change} · {StatDisplay.Format(mod.Stat, current)} → {StatDisplay.Format(mod.Stat, after)}";
                 }).ToArray();
                 break;
             case Stage.Cards:
@@ -161,8 +165,14 @@ internal partial class RoundRewards(GameManager match) : Node
                 var (outside, _) = Candidates(player);
                 offer.Boons ??= RewardItem.Balance.FlatBoons.Where(pair => pair.Value > 0 &&
                     Enum.TryParse<StatType>(pair.Key, out _)).Select(pair =>
-                        new StatModifier(Guid.NewGuid().ToString(), Enum.Parse<StatType>(pair.Key), StatOp.FlatAdd, pair.Value))
-                    .Where(mod => player.StatBlock.TryPreviewItem(mod, out var after) && after > player.StatBlock.GetStat(mod.Stat))
+                    {
+                        var stat = Enum.Parse<StatType>(pair.Key);
+                        var id = Guid.NewGuid().ToString();
+                        return stat == StatType.CooldownReduction
+                            ? new StatModifier(id, stat, StatOp.PercentMult, -Math.Min(.999f, pair.Value))
+                            : new StatModifier(id, stat, StatOp.FlatAdd, pair.Value);
+                    })
+                    .Where(mod => player.StatBlock.TryPreviewItem(mod, out var after) && after != player.StatBlock.GetStat(mod.Stat))
                     .ToArray();
                 labels = new[] { "Take a boon", outside.Length > 0 ? "Gain a random card" : "No eligible outside-pool cards",
                     size >= 9 ? "Destroy a card" : $"Destroy a card · requires 9 copies ({size}/9)" };

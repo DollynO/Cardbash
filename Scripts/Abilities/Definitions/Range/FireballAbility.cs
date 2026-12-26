@@ -50,7 +50,7 @@ public class FireballAbility : ProjectileAbility
         var request = AimedProjectile(
             "res://AnimationRes/Projectile/L_LargeOrange.tres",
             ConfigParam("projectileSpeed", 300f),
-            ConfigParam("projectileLifetime", 10f));
+            ConfigParam("projectileReach", 3000f));
         ApplyProjectileConfig(request);
         return request;
     }

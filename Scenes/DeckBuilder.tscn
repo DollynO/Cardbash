@@ -53,7 +53,7 @@ theme_override_constants/margin_bottom = 20
 layout_mode = 2
 
 [node name="Panel" type="Panel" parent="MarginContainer/VBoxContainer"]
-custom_minimum_size = Vector2(0, 100)
+custom_minimum_size = Vector2(0, 66)
 layout_mode = 2
 
 [node name="Back" parent="MarginContainer/VBoxContainer/Panel" instance=ExtResource("1_6eh03")]
@@ -66,15 +66,38 @@ offset_bottom = 20.0
 grow_vertical = 2
 Text = "Back"
 
+[node name="Title" type="Label" parent="MarginContainer/VBoxContainer/Panel"]
+offset_left = 212.0
+offset_top = 8.0
+offset_right = 560.0
+offset_bottom = 56.0
+theme_override_font_sizes/font_size = 28
+text = "Deck builder"
+
+[node name="Hint" type="Label" parent="MarginContainer/VBoxContainer/Panel"]
+offset_left = 745.0
+offset_top = 16.0
+offset_right = 1810.0
+offset_bottom = 50.0
+theme_override_colors/font_color = Color(0.78, 0.79, 0.82, 1)
+text = "Click a card to add it. Hover for details. Up to 4 copies per card."
+
 [node name="Main" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
 size_flags_vertical = 3
 
+theme_override_constants/separation = 18
+
 [node name="SavedDeckContainer" type="VBoxContainer" parent="MarginContainer/VBoxContainer/Main"]
 layout_mode = 2
 
+[node name="DecksTitle" type="Label" parent="MarginContainer/VBoxContainer/Main/SavedDeckContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "Saved decks"
+
 [node name="VSplitContainer" type="VSplitContainer" parent="MarginContainer/VBoxContainer/Main/SavedDeckContainer"]
-custom_minimum_size = Vector2(300, 200)
+custom_minimum_size = Vector2(244, 200)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
@@ -83,7 +106,7 @@ size_flags_vertical = 3
 layout_mode = 2
 size_flags_vertical = 3
 allow_reselect = true
-item_count = 1
+item_count = 0
 icon_scale = 0.3
 fixed_icon_size = Vector2i(0, 30)
 
@@ -91,7 +114,7 @@ fixed_icon_size = Vector2i(0, 30)
 layout_mode = 2
 theme_override_constants/h_separation = 10
 theme_override_constants/v_separation = 15
-columns = 2
+columns = 1
 
 [node name="NewDeck" parent="MarginContainer/VBoxContainer/Main/SavedDeckContainer/VSplitContainer/VBoxContainer" instance=ExtResource("3_8ny1i")]
 layout_mode = 2
@@ -104,7 +127,7 @@ disabled = true
 Text = "Delete"
 
 [node name="SelectedDeckContainer" type="Panel" parent="MarginContainer/VBoxContainer/Main"]
-custom_minimum_size = Vector2(500, 0)
+custom_minimum_size = Vector2(452, 0)
 layout_mode = 2
 
 [node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer/VBoxContainer/Main/SelectedDeckContainer"]
@@ -117,7 +140,7 @@ grow_vertical = 2
 theme_override_constants/separation = 15
 
 [node name="SelectedDeck" type="HBoxContainer" parent="MarginContainer/VBoxContainer/Main/SelectedDeckContainer/VBoxContainer"]
-custom_minimum_size = Vector2(100, 100)
+custom_minimum_size = Vector2(100, 68)
 layout_mode = 2
 
 [node name="DeckName" type="LineEdit" parent="MarginContainer/VBoxContainer/Main/SelectedDeckContainer/VBoxContainer/SelectedDeck"]
@@ -126,8 +149,8 @@ custom_minimum_size = Vector2(100, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_font_sizes/font_size = 40
-placeholder_text = "Placeholder"
+theme_override_font_sizes/font_size = 28
+placeholder_text = "Deck name"
 alignment = 1
 virtual_keyboard_enabled = false
 middle_mouse_paste_enabled = false
@@ -143,10 +166,12 @@ custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
 
 [node name="ScrollContainer" type="ScrollContainer" parent="MarginContainer/VBoxContainer/Main/SelectedDeckContainer/VBoxContainer"]
+horizontal_scroll_mode = 0
 layout_mode = 2
 size_flags_vertical = 3
 
 [node name="SelectedDeckCardsContainer" type="VBoxContainer" parent="MarginContainer/VBoxContainer/Main/SelectedDeckContainer/VBoxContainer/ScrollContainer"]
+size_flags_horizontal = 3
 layout_mode = 2
 size_flags_vertical = 3
 
@@ -170,8 +195,8 @@ grow_vertical = 2
 size_flags_vertical = 3
 current_tab = 0
 
-[node name="Abilities" type="ScrollContainer" parent="MarginContainer/VBoxContainer/Main/AllCardContainer/TabContainer"]
-custom_minimum_size = Vector2(0, 800)
+[node name="Abilities" type="VBoxContainer" parent="MarginContainer/VBoxContainer/Main/AllCardContainer/TabContainer"]
+theme_override_constants/separation = 10
 layout_mode = 2
 size_flags_vertical = 3
 metadata/_tab_index = 0
@@ -180,13 +205,13 @@ metadata/_tab_index = 0
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/h_separation = 25
-theme_override_constants/v_separation = 25
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 16
 columns = 4
 
-[node name="Items" type="ScrollContainer" parent="MarginContainer/VBoxContainer/Main/AllCardContainer/TabContainer"]
+[node name="Items" type="VBoxContainer" parent="MarginContainer/VBoxContainer/Main/AllCardContainer/TabContainer"]
 visible = false
-custom_minimum_size = Vector2(0, 800)
+theme_override_constants/separation = 10
 layout_mode = 2
 size_flags_vertical = 3
 metadata/_tab_index = 1
@@ -195,12 +220,12 @@ metadata/_tab_index = 1
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/h_separation = 25
-theme_override_constants/v_separation = 25
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 16
 columns = 5
 
 [node name="Footer" type="Panel" parent="MarginContainer/VBoxContainer"]
-custom_minimum_size = Vector2(0, 100)
+visible = false
 layout_mode = 2
 
 [connection signal="pressed" from="MarginContainer/VBoxContainer/Panel/Back" to="." method="_on_back_pressed"]

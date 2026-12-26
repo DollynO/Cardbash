@@ -42,9 +42,18 @@ public abstract class Buff : IBuff
         if (IsRefreshable || RemainingDuration <= 0)
         {
             RemainingDuration = Duration;
+            if (Target is PlayerCharacter victim && Caller != Target && this is BurnDebuff or Frost or ShockDebuff)
+                RemainingDuration *= 1 - Milestone.Resistance.For(victim);
+            if (Caller is PlayerCharacter player)
+            {
+                if (this is BaseDoTBuff) RemainingDuration *= 1 + player.StatBlock.GetStat(StatType.AilmentDuration) + Milestone.Duration.For(player);
+                else if (Caller == Target) RemainingDuration *= 1 + player.StatBlock.GetStat(StatType.BuffDuration);
+            }
         }
 
-        if (IsStackable && StackCount <= MaxStacks || StackCount == 0)
+        var endless = this is BaseDoTBuff && Caller is PlayerCharacter caster &&
+            caster.ItemManagerComponent.Count(Items.Chaos.EndlessAgony) > 0;
+        if (endless || IsStackable && StackCount <= MaxStacks || StackCount == 0)
         {
             StackCount++;
             InternalOnActivate();

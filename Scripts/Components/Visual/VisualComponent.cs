@@ -19,7 +19,7 @@ public partial class VisualComponent : Node2D, IComponent
         private set;
     }
 
-    public Vector2 ScaledTextureSize => TextureSize * ((Node2D)Parent).Scale;
+    public Vector2 ScaledTextureSize => TextureSize * GlobalScale;
     private string preLoadedAnimation = string.Empty;
     private Vector2 preLoadedOffset = Vector2.Zero;
     private ShaderMaterial preLoadedShader = null;

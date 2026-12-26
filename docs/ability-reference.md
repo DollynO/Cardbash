@@ -8,14 +8,14 @@ All 24 built-in abilities and their default balance values. Tier I is the starti
 
 ### Fireball
 
-- **Base.** Fires a projectile for **16 Fire** damage with 0% base Burn chance. **1.5 s** recharge, **1** charge. Speed **360 px/s**, lifetime **4 s**.
+- **Base.** Fires a projectile for **16 Fire** damage with 0% base Burn chance. **1.5 s** recharge, **1** charge. Speed **360 px/s**, reach **1440 px**.
 - **Tier II.** Capacity rises to **2 charges**.
 - **Tier III.** A hit on a surviving target places a delayed blast at the target's position. It deals **50 Fire** after **3 s** in a **50 px** base radius. The blast has 0% base Burn chance.
 - **Scaling.** The blast scales separately with Fire damage modifiers and conversion. Its radius is `50 × (1 + increased AoE range)`.
 
 ### Ice Arrow
 
-- **Base.** Deals **25 Ice** with a **35%** Frost chance per hit. **5 s** recharge, **1** charge. Speed **750 px/s**, lifetime **3 s**, **1** wall bounce. Pierces **1** target and can hit **2** in total by default.
+- **Base.** Deals **25 Ice** with a **35%** Frost chance per hit. **5 s** recharge, **1** charge. Speed **750 px/s**, reach **2250 px**, **1** wall bounce. Pierces **1** target and can hit **2** in total by default.
 - **Tier II.** Adds **1** pierce for up to **3** total targets with default stats.
 - **Tier III.** Every successful hit after the first applies **1 guaranteed extra Frost stack** alongside the normal roll.
 - **Scaling.** The extra pierce is added after any player pierce override. A blocked hit stops the arrow.
@@ -23,20 +23,20 @@ All 24 built-in abilities and their default balance values. Tier I is the starti
 ### Grappling Hook
 
 - **Base.** Fires a hook and roots the caster until the projectile is destroyed. A hooked target is moved to the caster's position after **1 s**. The hook deals no damage.
-- **Attributes.** **9 s** recharge, **1** charge. Speed **650 px/s**, lifetime **1.2 s**.
+- **Attributes.** **9 s** recharge, **1** charge. Speed **650 px/s**, reach **780 px**.
 - **Tiers II and III.** No additional effects are implemented.
 
 ### Corrupted Bolt
 
 - **Base.** Applies Corruption on contact for **30 Darkness over 10 s**, ticking for **1.5** every **0.5 s**. A repeat application from the same caster while it is active neither adds a stack nor refreshes it. No direct impact damage.
-- **Attributes.** **6 s** recharge, **1** charge. Speed **750 px/s**, lifetime **4 s**.
+- **Attributes.** **6 s** recharge, **1** charge. Speed **750 px/s**, reach **3000 px**.
 - **Tier II.** Delivers the first **1.5 damage** tick on contact and uses **0.5 s** of the DoT duration. The damage budget stays at **30**.
 - **Tier III.** If a target dies with Corruption active, the remaining DoT transfers to the nearest eligible enemy within **180 px** who lacks the caster's Corruption. Each application can transfer once.
 
 ### Agony
 
 - **Base.** Applies **1 Agony stack** on contact. Each active stack deals **10 Darkness over 15 s**, with a tick every **0.5 s**. Reapplication refreshes the duration and adds stacks up to **11 per caster**. No direct impact damage.
-- **Attributes.** **5 s** recharge, **1** charge. Speed **750 px/s**, lifetime **4 s**.
+- **Attributes.** **5 s** recharge, **1** charge. Speed **750 px/s**, reach **3000 px**.
 - **Tier II.** Applies **4 stacks** per hit, subject to the stack cap.
 - **Tier III.** Contact also starts a **260 px** area around the caster. After **1 s**, eligible targets in the area receive the same **4 stacks**.
 
@@ -45,19 +45,19 @@ All 24 built-in abilities and their default balance values. Tier I is the starti
 - **Base.** Passively grows one shard every **3.5 s**, up to **3** in a **100 px** orbit. Each shard is spent on contact and deals **14 Ice** with a **25%** Frost chance.
 - **Freeze combo.** A successful hit checks for **6 or more Frost stacks** after the hit's Frost roll. It consumes Frost and stuns the target for **1 s**.
 - **Tier II.** Raises the base Frost chance to **30%**.
-- **Tier III.** Activating the ability launches all stored shards toward the aim point at **750 px/s**, each with a **4 s** lifetime. The shards retain their hit and Freeze effects.
+- **Tier III.** Activating the ability launches all stored shards toward the aim point at **750 px/s**, each with a reach of **3000 px**. The shards retain their hit and Freeze effects.
 
 ### Ric-O-Spam
 
-- **Base.** Fires a ricocheting projectile for **20 Physical** damage. Wall impacts can spawn a new shot with the parent's remaining lifetime. A returning shot that hits its caster deals **5 Physical** self-damage.
-- **Attributes.** **4.5 s** recharge, **1** charge, **750 px/s** starting speed, **6 s** lifetime, and **2** wall bounces per projectile. Spread is roughly **±15°**. Up to **2** cast groups stay active. With the default split threshold of **8**, the spawn check allows up to **9** live projectiles per group.
+- **Base.** Fires a ricocheting projectile for **20 Physical** damage. Wall impacts can spawn a new shot with the parent's remaining reach. A returning shot that hits its caster deals **5 Physical** self-damage.
+- **Attributes.** **4.5 s** recharge, **1** charge, **750 px/s** starting speed, **4500 px** reach, and **2** wall bounces per projectile. Spread is roughly **±15°**. Up to **2** cast groups stay active. With the default split threshold of **8**, the spawn check allows up to **9** live projectiles per group.
 - **Tier II.** Capacity rises to **2 charges**.
 - **Tier III.** Clone speed scales by **1.2× per generation** and reaches the **3×** cap at generation **6**. Damage per projectile stays at the base amount.
 
 ### Snowball
 
 - **Base.** Rolls a growing projectile that applies a **10 s** movement slow on contact. The slow scales with the ball's horizontal size to a **50%** cap. It starts at about **5.3%** at scale **1**.
-- **Attributes.** **6 s** recharge, **1** charge. Speed **500 px/s**, lifetime **8 s**, starting health **20**, and growth of **0.6×** its starting scale per second. The hit callback applies the slow only. The configured **1 Ice** damage and health growth currently have no gameplay effect.
+- **Attributes.** **6 s** recharge, **1** charge. Speed **500 px/s**, reach **4000 px**, starting health **20**, and growth of **0.6×** its starting scale per second. The hit callback applies the slow only. The configured **1 Ice** damage and health growth currently have no gameplay effect.
 - **Tier II.** Increases size growth by **20%**, to **0.72×** starting scale per second.
 - **Tier III.** No additional effect is implemented.
 

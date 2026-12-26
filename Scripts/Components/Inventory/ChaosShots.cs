@@ -28,6 +28,10 @@ public partial class ItemManagerComponent
                 var area = OwnerPlayer.Match.AbilitySpawner.SpawnAbilityVolume(snapshot.Copy(), prepared: true);
                 if (area == null) return;
                 area.IsMeleeStrike = melee;
+                area.StrikeAbility = original.StrikeAbility;
+                area.StrikeCancellation = original.StrikeCancellation;
+                area.StrikePower = original.StrikePower;
+                if (melee) area.ProcessPhysicsPriority = -1;
                 area.CastEffects = cast.Fork(path with { Strength = .5f, Repeat = repeat });
             }, .2 * i);
         }
@@ -36,7 +40,11 @@ public partial class ItemManagerComponent
     internal void Volley(Projectile original, Func<ProjectileRuntime> runtime, Action<Projectile> attach)
     {
         if (original.CastEffects is not { } cast) return;
-        if (Count(SpellOverload) + Count(Multishot) + Count(RecursiveAmmunition) == 0) return;
+        if (Count(Compression) + Count(HighCaliber) + Count(SpellOverload) + Count(Shotgun) + Count(Multishot) + Count(RecursiveAmmunition) == 0) return;
+        if (original.SpawnRequest.Reach > 0)
+            original.ResetReach(original.SpawnRequest.Reach * Factor(Shotgun));
+        cast = cast.Fork(cast.Path with { Strength = cast.Path.Strength * original.SpawnRequest.Strength * (Count(Compression) > 0 ? 1 : Factor(Multishot)) });
+        original.CastEffects = cast;
         cast.Path.Root.Shots.Add(original);
         var request = original.SpawnRequest.Copy();
         void Fire(Branch path, float angle)
@@ -51,11 +59,10 @@ public partial class ItemManagerComponent
         }
         void Fan(Branch branch)
         {
-            int pairs = (int)Bonus(Multishot) / 2;
-            for (int j = -pairs; j <= pairs; j++)
+            int extra = Count(Compression) > 0 ? 0 : Extras;
+            for (int j = 1; j <= extra; j++)
             {
-                if (j == 0) continue;
-                float angle = Mathf.DegToRad(10 * j);
+                float angle = Mathf.DegToRad(10 * ((j + 1) / 2) * (j % 2 == 1 ? 1 : -1));
                 Schedule(branch, Multishot, path => Fire(path, angle));
             }
         }
@@ -64,7 +71,7 @@ public partial class ItemManagerComponent
         for (int i = 1; i <= repeats; i++)
             Schedule(cast.Path, SpellOverload, path =>
             {
-                var repeat = path with { Strength = .5f };
+                var repeat = path with { Strength = path.Strength * .5f };
                 Fire(repeat, 0);
                 Fan(repeat);
             }, .2 * i);
@@ -73,6 +80,7 @@ public partial class ItemManagerComponent
     private static void AttachChild(Projectile shot, AbilityCastEffects cast, Branch path)
     {
         shot.CastEffects = cast.Fork(path);
+        shot.Sonic();
         foreach (var other in path.Root.Shots)
             if (IsInstanceValid(other) && !other.IsQueuedForDeletion() && shot.GlobalPosition.DistanceSquaredTo(other.GlobalPosition) < 16384)
                 shot.AddCollisionExceptionWith(other);
@@ -85,16 +93,13 @@ public partial class ItemManagerComponent
         request.StartPosition = shot.GlobalPosition;
         request.Movement.Direction = shot.TravelDirection;
         request.Movement.BounceCount = shot.RemainingBounces;
-        var deadline = clock + remaining;
-        request.Lifetime.Seconds = remaining;
+        request.Reach = remaining;
         var runtime = shot.Runtime;
         var cast = shot.CastEffects ?? new AbilityCastEffects();
         foreach (int angle in new[] { -25, 25 })
             Schedule(path, RecursiveAmmunition, child =>
             {
-                if (clock >= deadline) return;
                 var copy = request.Copy();
-                copy.Lifetime.Seconds = (float)(deadline - clock);
                 copy.Movement.Direction = copy.Movement.Direction.Rotated(Mathf.DegToRad(angle));
                 var spawned = OwnerPlayer.Match.AbilitySpawner.SpawnProjectile(copy, runtime);
                 if (spawned != null) AttachChild(spawned, cast, child with { Generation = path.Generation + 1, Strength = path.Strength * .5f });

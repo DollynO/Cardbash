@@ -250,8 +250,8 @@ def check_card_presentation(match):
         conversion = next(line for line in text.splitlines() if "Fire frost converter" in line)
         assert "−8 Fire" in conversion and "+8 Ice" in conversion, conversion
         bonus = next(line for line in text.splitlines() if "Fire Orb" in line)
-        assert "+1.6 Fire" in bonus, bonus
-        assert "9.6 Fire" in text.split("Outgoing")[-1] and "8 Ice" in text.split("Outgoing")[-1], text
+        assert "+2 Fire" in bonus, bonus
+        assert "10 Fire" in text.split("Outgoing")[-1] and "8 Ice" in text.split("Outgoing")[-1], text
     match.start(4, {FIREBALL: 2, orb: 1, converter: 1})
     for draw, pick in enumerate((FIREBALL, converter, orb, FIREBALL)):
         for peer in peers:
@@ -263,14 +263,14 @@ def check_card_presentation(match):
                 preview = hud["offers"][orb]
                 before, after = preview.split(" → ")
                 assert "Fireball" in before and "8 Fire" in before and "8 Ice" in before, preview
-                assert "9.6 Fire" in after and "8 Ice" in after, preview
-                assert "9.6 Fire" not in hud["slot_details"][0], hud["slot_details"][0]
+                assert "10 Fire" in after and "8 Ice" in after, preview
+                assert "10 Fire" not in hud["slot_details"][0], hud["slot_details"][0]
             if pick == FIREBALL:
                 detail = match.command(peer, "hud")["offers"][FIREBALL]
                 if draw == 3:
                     assert "Upgrade I → II" in detail, detail
                     assert "II · This pick" in detail and "1 → 2" in detail, detail
-                    assert "9.6 Fire" in detail and "8 Ice" in detail, detail
+                    assert "10 Fire" in detail and "8 Ice" in detail, detail
                     check_breakdown(match.command(peer, "hud", {"inspect_damage": True})["offers"][FIREBALL])
                 else:
                     assert "16 Fire" in detail and "II · Locked" in detail, detail
@@ -279,15 +279,15 @@ def check_card_presentation(match):
         wait_for(lambda: match.command(peer, "state")["phase"] == "Combat")
         slot = match.command(peer, "hud")["slot_details"][0]
         assert "Equipped · Tier II" in slot and "II · Unlocked" in slot and "III · Locked" in slot, slot
-        assert "#ff897a]9.6 Fire" in slot and "#85d6ff]8 Ice" in slot, slot
+        assert "#ff897a]10 Fire" in slot and "#85d6ff]8 Ice" in slot, slot
         def inspect():
             return match.command(peer, "hud", {"inspect_damage": True})["slot_details"][0]
         check_breakdown(inspect())
         owner = match.command(peer, "state")["peer_id"]
         match.command(match.host, "change_item", {"player_id": owner, "guid": converter, "action": "disable"})
-        wait_for(lambda: "19.2 Fire" in match.command(peer, "hud")["slot_details"][0])
+        wait_for(lambda: "20 Fire" in match.command(peer, "hud")["slot_details"][0])
         changed = inspect()
-        assert "Fire frost converter" not in changed and "+3.2 Fire" in changed, changed
+        assert "Fire frost converter" not in changed and "+4 Fire" in changed, changed
         match.command(match.host, "change_item", {"player_id": owner, "guid": converter, "action": "enable"})
         wait_for(lambda: "Fire frost converter" in inspect())
         check_breakdown(inspect())
@@ -296,9 +296,9 @@ def check_card_presentation(match):
     ice_orb = "794C949A-0F0D-4DB4-8FB4-EED63B388E5F"
     fire_lightning = "A09EFD9E-42B1-4D38-A6A2-61D79604D1E1"
     match.start(8, {FIREBALL: 3, converter: 3, ice_orb: 1, fire_lightning: 1})
-    for draw, pick in enumerate((FIREBALL, converter, FIREBALL, converter, ice_orb, converter, FIREBALL, fire_lightning)):
+    for draw, pick in enumerate((FIREBALL, converter, ice_orb, FIREBALL, converter, fire_lightning, FIREBALL, converter)):
         for peer in peers:
-            if draw == 5:
+            if draw == 7:
                 wait_for(lambda: pick in match.hand(peer))
                 assert "Unchanged · Fireball" in match.command(peer, "hud")["offers"][converter]
             match.choose(peer, pick)
@@ -306,8 +306,8 @@ def check_card_presentation(match):
         wait_for(lambda: match.command(peer, "state")["phase"] == "Combat")
         detail = match.command(peer, "hud", {"inspect_damage": True})["slot_details"][0]
         hit, blast = detail.split("Delayed blast")
-        assert "converter ×3" in hit and "−16 Fire" in hit and "19.2 Ice" in hit, hit
-        assert "converter ×3" in blast and "−50 Fire" in blast and "60 Ice" in blast, blast
+        assert "converter ×3" in hit and "−16 Fire" in hit and "20 Ice" in hit, hit
+        assert "converter ×3" in blast and "−50 Fire" in blast and "62.5 Ice" in blast, blast
         assert "Lightning" not in detail, detail
     match.command(match.host, "leave")
     wait_for(lambda: match.command(match.client, "state")["stage"] == "menu")
@@ -420,11 +420,11 @@ def main():
                 reply = json.loads(stream.readline())
             assert not reply["ok"] and "token" in reply["error"]
         match = Match(command, host, client)
-        match.start(2)
+        match.start(3)
         for instance in (host, client):
             match.choose(instance, FIREBALL)
         wait_for(lambda: command(host, "state")["phase"] == "Combat")
-        print("PASS: exhausted hands automatically pass the second draw", flush=True)
+        print("PASS: exhausted hands automatically pass two subsequent draws", flush=True)
         command(host, "wait", {"frames": 30})
         client_id = command(client, "state")["peer_id"]
 

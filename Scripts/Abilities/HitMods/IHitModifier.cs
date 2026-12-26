@@ -16,6 +16,7 @@ internal sealed class AbilityCastEffects
     private Branch path;
     internal Branch Path { get => path ??= new Branch(); init => path = value; }
     private Dictionary<string, float> spent;
+    internal Dictionary<DamageType, float> StrikePayload;
     internal AbilityCastEffects Fork(Branch path)
     {
         spent ??= new();
@@ -35,6 +36,11 @@ public class HitContext
 {
     internal AbilityVolume Volume;
     internal Branch Path;
+    internal float PreMitigation;
+    internal bool SonicPulse;
+    internal float PayloadScale = 1;
+    internal int CriticalTier;
+    internal bool Inherited;
     internal Items.Chaos? Family;
     internal bool Burning, Explosion, Periodic;
     internal bool Direct => !Periodic && (!string.IsNullOrEmpty(AbilityGuid) || Volume is Projectile);

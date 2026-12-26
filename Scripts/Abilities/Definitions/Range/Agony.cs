@@ -47,7 +47,7 @@ public class Agony : ProjectileAbility
     {
         if (ec.TryGetComponent<BuffManagerComponent>(out var buffManager))
         {
-            ApplyAgony(buffManager, ec, source.CastEffects?.Path);
+            ApplyAgony(buffManager, ec, source.CastEffects?.Path, source.Caster);
         }
 
         if (UpdateCounter != 2) return;
@@ -58,7 +58,7 @@ public class Agony : ProjectileAbility
             ActivationTime = ConfigParam("activationTimeWildfire", 1f),
             Radius = ConfigParam("radiusWildfire", 300f),
             AngleOffset = ConfigParam("angleOffsetWildfire", 0f),
-            Owner = Caller,
+            Owner = source.Caster,
             Callbacks = new AbilityVolumeCallbacks
             {
                 OnActivation = OnActivation,
@@ -80,17 +80,17 @@ public class Agony : ProjectileAbility
         {
             if (ec.TryGetComponent<BuffManagerComponent>(out var buffManager))
             {
-                ApplyAgony(buffManager, ec, arg2.CastEffects?.Path);
+                ApplyAgony(buffManager, ec, arg2.CastEffects?.Path, arg2.Caster);
             }
         }
     }
 
-    private void ApplyAgony(BuffManagerComponent buffManager, IEntityComponent target, Branch path)
+    private void ApplyAgony(BuffManagerComponent buffManager, IEntityComponent target, Branch path, IEntityComponent caster)
     {
         var stackCount = UpdateCounter >= 1 ? 4 : 1;
         for (var i = 0; i < stackCount; i++)
         {
-            buffManager.ApplyBuff(new CardBase.Scripts.Abilities.Buffs.DoTs.Agony(Caller, target) { OriginName = DisplayName, Path = path });
+            buffManager.ApplyBuff(new CardBase.Scripts.Abilities.Buffs.DoTs.Agony(caster, target) { OriginName = DisplayName, Path = path });
         }
     }
 
@@ -104,7 +104,7 @@ public class Agony : ProjectileAbility
         var request = AimedProjectile(
             "res://AnimationRes/Projectile/MagicMissile/MM_LargeViolet.tres",
             ConfigParam("projectileSpeed", 300f),
-            ConfigParam("projectileLifetime", 4f));
+            ConfigParam("projectileReach", 1200f));
         ApplyProjectileConfig(request);
         return request;
     }

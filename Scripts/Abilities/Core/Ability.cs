@@ -1,5 +1,7 @@
 ﻿using System.Collections.Generic;
 using CardBase.Scripts.Abilities.TriggerStrategy;
+using CardBase.Scripts.Items;
+using System.Linq;
 using CardBase.Scripts.GameSettings;
 using CardBase.Scripts.PlayerScripts;
 using Godot;
@@ -30,9 +32,13 @@ public abstract class Ability : BaseCardableObject
      */
     public double BaseDamage { get; set; }
 
-    /**
-     * @brief Base type of the ability. Can be changed through upgrades.
-     */
+    internal float ProjectileDamage => this switch
+    {
+        CorruptedBolt => Buffs.DoTs.Corruption.TotalDamage,
+        Agony => Buffs.DoTs.Agony.TotalDamage * (UpdateCounter >= 1 ? 4 : 1),
+        _ => (float)BaseDamage
+    };
+
     public DamageType BaseType { get; set; }
 
     /**
@@ -78,7 +84,14 @@ public abstract class Ability : BaseCardableObject
     protected float ChargePower;
 
     private bool activated;
-    internal bool HasPendingUse => activated;
+    internal bool HasTag(string tag) => definition?.Tags?.Contains(tag) == true ||
+        definition?.Behavior == "fireball" && tag == "DamagingProjectile";
+    internal float ReleaseCharge { get; private set; }
+    internal float HeldCharge { get; private set; }
+    internal uint Cancellation { get; private set; }
+    private bool charging;
+    private float chargeSeconds;
+    internal bool HasPendingUse => activated || charging;
     private bool useSucceeded = true;
 
     protected bool AutoCast = false;
@@ -168,6 +181,7 @@ public abstract class Ability : BaseCardableObject
             while (CurrentCooldown <= 0 && CurrentStack < MaxStack)
             {
                 CurrentStack++;
+                if (Caller is PlayerCharacter owner) owner.ItemManagerComponent.Emit("OnCooldownCompleted", amount: 1);
                 CurrentCooldown += System.Math.Max(.000001, GetCooldownDuration());
                 if (CurrentStack == MaxStack) CurrentCooldown = GetCooldownDuration();
             }
@@ -184,14 +198,18 @@ public abstract class Ability : BaseCardableObject
     }
 
     internal double BaseRechargeDuration => BaseCooldown * (Caller != null
-        && Caller.TryGetComponent(out ItemManagerComponent items) ? items.GetRewardRechargeMultiplier(GUID) : 1);
+        && Caller.TryGetComponent(out ItemManagerComponent items) ? items.GetRewardRechargeMultiplier(GUID) *
+            (HasTag("DamagingProjectile") ? Mathf.Pow(Chaos.HighCaliber.Param("recharge", 1.3f), items.Count(Chaos.HighCaliber)) : 1) : 1);
 
     internal double DurationNow => GetCooldownDuration();
+    internal static double MinimumCooldown => System.Math.Max(.000001, GameplayConfigManager.Tune("minimumCooldown", .001f));
+    internal double RawCooldown => Caller != null && Caller.TryGetComponent(out StatblockComponent stats)
+        ? BaseRechargeDuration * stats.GetStat(StatType.CooldownReduction) * ((Caller as PlayerCharacter)?.ItemManagerComponent.Recharge ?? 1)
+        : BaseRechargeDuration;
+
     protected double GetCooldownDuration()
     {
-        return Caller != null && Caller.TryGetComponent(out StatblockComponent statblock)
-            ? BaseRechargeDuration * statblock.GetStat(StatType.CooldownReduction) * ((Caller as PlayerCharacter)?.ItemManagerComponent.Recharge ?? 1)
-            : BaseRechargeDuration;
+        return System.Math.Max(MinimumCooldown, RawCooldown);
     }
 
     public virtual bool Activate()
@@ -238,6 +256,14 @@ public abstract class Ability : BaseCardableObject
             try
             {
                 InternalUse();
+                if (useSucceeded && Caller is PlayerCharacter player)
+                {
+#if TOOLS
+                    player.ItemManagerComponent.RecordCast(GlobalAbilitySpawner.CurrentCastEffects.Path);
+                    CardBase.Playtesting.PlaytestBridge.RecordUse(player, GUID, GlobalAbilitySpawner.CurrentCastEffects.Path);
+#endif
+                    player.ItemManagerComponent.Emit("OnCast", GlobalAbilitySpawner?.CurrentCastEffects?.Path, amount: 1);
+                }
             }
             finally
             {
@@ -246,6 +272,8 @@ public abstract class Ability : BaseCardableObject
             this.activated = false;
             if (useSucceeded && Caller.TryGetComponent(out AbilityComponent ac))
             {
+                if (Caller is PlayerCharacter caster && caster.Multiplayer.IsServer())
+                    caster.ItemManagerComponent.PayLife(DisplayName);
                 ac.NotifyAbilityCasted(this);
             }
         }
@@ -328,7 +356,7 @@ public abstract class Ability : BaseCardableObject
         }
 
         request.Collision.CollisionMask = (uint)ConfigParam("collisionMask", (int)request.Collision.CollisionMask);
-        request.Lifetime.Seconds = ConfigParam("projectileLifetime", request.Lifetime.Seconds);
+        request.Reach = ConfigParam("projectileReach", request.Reach);
         request.Pull.Radius = ConfigParam("pullRadius", request.Pull.Radius);
         request.Pull.Strength = ConfigParam("pullStrength", request.Pull.Strength);
         request.Health.Life = ConfigParam("projectileHealth", request.Health.Life);
@@ -376,23 +404,21 @@ public abstract class Ability : BaseCardableObject
         }));
     }
 
+    internal static float StrikeRange(float charge) => 1 + charge * Chaos.PowerAttack.Param("range", .5f);
+
     protected void SpawnMeleeStrike(AbilityVolumeStats stats)
     {
         if (Caller is not PlayerCharacter player) return;
-        var count = player.ItemManagerComponent.EchoCopies;
-        var activation = stats.Callbacks.OnActivation;
-        if (count > 0)
-        {
-            stats.Callbacks.OnActivation = (targets, volume) =>
-            {
-                Items.CombatItem.SpawnEcho(player, this, stats, volume, count);
-                activation(targets, volume);
-            };
-        }
+        stats.Radius *= StrikeRange(ReleaseCharge);
+        var multiplier = 1 + ReleaseCharge * Chaos.PowerAttack.Power();
         var strike = GlobalAbilitySpawner.SpawnAbilityVolume(stats);
         if (strike != null)
         {
             strike.IsMeleeStrike = true;
+            strike.StrikeAbility = this;
+            strike.StrikeCancellation = Cancellation;
+            strike.StrikePower = multiplier;
+            strike.ProcessPhysicsPriority = -1;
             player.ItemManagerComponent.Repeat(stats, strike, true);
         }
     }
@@ -416,6 +442,30 @@ public abstract class Ability : BaseCardableObject
 
     public void HandleInput(AbilityKeyState state, double delta)
     {
+        if (state == AbilityKeyState.ABILITY_PRESSED && !charging && Caller is PlayerCharacter owner)
+        {
+            var card = HasTag("Strike") ? Chaos.PowerAttack : Chaos.Railgun;
+            if (owner.ItemManagerComponent.Bound(card, GUID))
+            {
+                charging = CurrentStack > 0;
+                HeldCharge = 0;
+                chargeSeconds = Mathf.Max(.001f, card.Param("seconds", 1));
+                return;
+            }
+        }
+        if (charging)
+        {
+            if (state == AbilityKeyState.ABILITY_RELEASED)
+            {
+                charging = false;
+                ReleaseCharge = HeldCharge;
+                HeldCharge = 0;
+                if (Activate()) Use();
+                ReleaseCharge = 0;
+            }
+            else HeldCharge = Mathf.Min(1, HeldCharge + (float)delta / chargeSeconds);
+            return;
+        }
         switch (state)
         {
             case AbilityKeyState.ABILITY_PRESSED:
@@ -465,6 +515,9 @@ public abstract class Ability : BaseCardableObject
     public void CancelAbility()
     {
         this.activated = false;
+        Cancellation++;
+        charging = false;
+        HeldCharge = 0;
         this.InternalCancel();
     }
 

@@ -44,7 +44,7 @@ public class Snowball : ProjectileAbility
         var request = AimedProjectile(
             "res://AnimationRes/Projectile/MagicMissile/mm_lrage_blue.tres",
             ConfigParam("projectileSpeed", 100f),
-            ConfigParam("projectileLifetime", -1f));
+            ConfigParam("projectileReach", -1f));
         request.Health.Life = ConfigParam("projectileHealth", 100f);
         request.Collision.CollisionMask = (uint)ConfigParam("collisionMask", (int)CombatCollisionLayers.TargetableEntities);
         request.Visual.AnimationOffset = new Vector2(ConfigParam("animationOffsetX", -8f), ConfigParam("animationOffsetY", 0f));
@@ -58,7 +58,7 @@ public class Snowball : ProjectileAbility
     {
         if (arg1.TryGetComponent<BuffManagerComponent>(out var buffManagerComponent))
         {
-            var slow = new SnowballSlow(this.Caller, arg1);
+            var slow = new SnowballSlow(arg2.Caster, arg1);
             slow.SetSnowballScale(arg2.Scale);
             buffManagerComponent.ApplyBuff(slow);
         }

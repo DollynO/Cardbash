@@ -29,7 +29,7 @@ public class CorruptedBolt : ProjectileAbility
     {
         if (ec.TryGetComponent<BuffManagerComponent>(out var buffManager))
         {
-            var corruption = new Corruption(Caller, ec)
+            var corruption = new Corruption(source.Caster, ec)
             {
                 OriginName = DisplayName,
                 Path = source.CastEffects?.Path,
@@ -51,7 +51,7 @@ public class CorruptedBolt : ProjectileAbility
         var request = AimedProjectile(
             "res://AnimationRes/Projectile/L_LargeViolet.tres",
             ConfigParam("projectileSpeed", 300f),
-            ConfigParam("projectileLifetime", 4f));
+            ConfigParam("projectileReach", 1200f));
         ApplyProjectileConfig(request);
         return request;
     }

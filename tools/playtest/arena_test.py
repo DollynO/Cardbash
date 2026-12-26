@@ -53,6 +53,14 @@ def check_arena(match, delay, preview):
         wait_for(lambda: match.player(peer, damaged)["health"] < 100)
         assert arena(peer)["hazard"] and not arena(peer)["preview"]
 
+    # Compare consecutive outside ticks on the authority, independent of join latency.
+    def next_tick(previous):
+        return wait_for(lambda: hp if (hp := match.player(match.host, damaged)["health"]) < previous else None)
+    first = next_tick(match.player(match.host, damaged)["health"])
+    second = next_tick(first)
+    third = next_tick(second)
+    assert second - third > first - second, (first, second, third)
+
     if delay:
         client_id = command(match.client, "state")["peer_id"]
         command(match.host, "eliminate_players", {"players": [client_id]})

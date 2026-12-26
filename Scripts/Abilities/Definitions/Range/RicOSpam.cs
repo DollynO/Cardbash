@@ -30,7 +30,7 @@ public class RicOSpam : ProjectileAbility
         var request = AimedProjectile(
             "res://AnimationRes/Projectile/RicOSpam/P_RicOSpam.tres",
             ConfigParam("projectileSpeed", 500f),
-            ConfigParam("projectileLifetime", 10f));
+            ConfigParam("projectileReach", 5000f));
         ApplyProjectileConfig(request);
         request.CastGuid = currentCastGuid;
         request.Collision.AllowCallerCollision = true;
@@ -40,7 +40,7 @@ public class RicOSpam : ProjectileAbility
 
     private void OnHit(IEntityComponent arg1, Projectile arg2)
     {
-        if (ReferenceEquals(arg1, Caller))
+        if (ReferenceEquals(arg1, arg2.Caster) && ReferenceEquals(arg2.Caster, Caller))
         {
             ApplySelfDamage();
             return;
@@ -91,23 +91,23 @@ public class RicOSpam : ProjectileAbility
         {
             if (_projectiles.Count <= ConfigParam("maxSplitProjectiles", 10))
             {
-                var remainingLifetime = projectile.GetRemainingLifetime();
-                if (projectile.SpawnRequest.Lifetime.Seconds > 0f && remainingLifetime <= 0f)
+                var remainingReach = projectile.RemainingReach;
+                if (projectile.SpawnRequest.Reach > 0f && remainingReach <= 0f)
                 {
                     return;
                 }
 
-                var request = GetProjectileSpawnRequest();
+                var request = projectile.SpawnRequest.Copy();
                 request.CastGuid = projectile.SpawnRequest.CastGuid;
                 request.StartPosition = position;
-                request.Lifetime.Seconds = remainingLifetime;
+                request.Reach = remainingReach;
                 var spreadDegrees = Math.Max(1, ConfigParam("spreadDegrees", 15));
                 var offset = rnd.NextInt64(-spreadDegrees, spreadDegrees);
                 request.Movement.Direction = projectile.SpawnRequest.Movement.Direction.Rotated(Mathf.DegToRad(offset));
                 request.CloneGeneration = projectile.SpawnRequest.CloneGeneration + 1;
-                request.Movement.Speed = GetClonedProjectileSpeed(request.Movement.Speed, request.CloneGeneration);
+                request.Movement.Speed = GetClonedProjectileSpeed(ConfigParam("projectileSpeed", 500f), request.CloneGeneration);
                 request.Movement.AngleOffset = 0;
-                request.Caller = Caller;
+                request.Caller = projectile.Caster;
                 var add_proj = GlobalAbilitySpawner.SpawnProjectile(request, GetProjectileRuntime());
                 if (add_proj == null)
                 {

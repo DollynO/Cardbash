@@ -11,7 +11,7 @@ public class StationaryTowerMinionConfig
     public float AttackRadius { get; set; } = 220f;
     public float AttackInterval { get; set; } = 0.5f;
     public float ProjectileSpeed { get; set; } = 450f;
-    public float ProjectileLifetime { get; set; } = 3f;
+    public float ProjectileReach { get; set; } = 1350f;
     public float ProjectileDamage { get; set; } = 10f;
     public DamageType ProjectileDamageType { get; set; } = DamageType.Physical;
     public float ProjectileAilmentChance { get; set; }
@@ -28,7 +28,7 @@ public class StationaryTowerMinionConfig
             { nameof(AttackRadius), AttackRadius },
             { nameof(AttackInterval), AttackInterval },
             { nameof(ProjectileSpeed), ProjectileSpeed },
-            { nameof(ProjectileLifetime), ProjectileLifetime },
+            { nameof(ProjectileReach), ProjectileReach },
             { nameof(ProjectileDamage), ProjectileDamage },
             { nameof(ProjectileDamageType), (int)ProjectileDamageType },
             { nameof(ProjectileAilmentChance), ProjectileAilmentChance },
@@ -51,7 +51,7 @@ public class StationaryTowerMinionConfig
         config.AttackRadius = GetFloat(dict, nameof(AttackRadius), config.AttackRadius);
         config.AttackInterval = GetFloat(dict, nameof(AttackInterval), config.AttackInterval);
         config.ProjectileSpeed = GetFloat(dict, nameof(ProjectileSpeed), config.ProjectileSpeed);
-        config.ProjectileLifetime = GetFloat(dict, nameof(ProjectileLifetime), config.ProjectileLifetime);
+        config.ProjectileReach = GetFloat(dict, nameof(ProjectileReach), config.ProjectileReach);
         config.ProjectileDamage = GetFloat(dict, nameof(ProjectileDamage), config.ProjectileDamage);
         config.ProjectileDamageType = (DamageType)GetInt(dict, nameof(ProjectileDamageType), (int)config.ProjectileDamageType);
         config.ProjectileAilmentChance = GetFloat(dict, nameof(ProjectileAilmentChance), config.ProjectileAilmentChance);
@@ -217,6 +217,7 @@ public partial class StationaryTowerMinion : Minion
         var request = new ProjectileSpawnRequest
         {
             Caller = MinionOwner ?? this,
+            Native = config.ProjectileDamageType,
             StartPosition = GlobalPosition,
             Movement = new ProjectileMovementConfig
             {
@@ -228,10 +229,7 @@ public partial class StationaryTowerMinion : Minion
                 PierceCount = 1,
                 CollisionMask = CombatCollisionLayers.ProjectileTargets,
             },
-            Lifetime = new ProjectileLifetimeConfig
-            {
-                Seconds = config.ProjectileLifetime,
-            },
+            Reach = config.ProjectileReach,
             Visual = new ProjectileVisualConfig
             {
                 AnimationPath = config.ProjectileAnimationPath,

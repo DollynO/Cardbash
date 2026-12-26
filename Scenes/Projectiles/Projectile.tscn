@@ -23,10 +23,9 @@ properties/2/path = NodePath(".:scale")
 properties/2/spawn = true
 properties/2/replication_mode = 2
 
-[node name="Node2D" type="CharacterBody2D" node_paths=PackedStringArray("timer", "collisionShape", "pullArea", "detectArea", "pullAreaShape")]
+[node name="Node2D" type="CharacterBody2D" node_paths=PackedStringArray("collisionShape", "pullArea", "detectArea", "pullAreaShape")]
 collision_layer = 8
 script = ExtResource("1_7wxbw")
-timer = NodePath("LiveTimeTimer")
 collisionShape = NodePath("DetectArea/EffectShape")
 pullArea = NodePath("PullArea")
 detectArea = NodePath("DetectArea")
@@ -47,8 +46,6 @@ collision_mask = 12
 [node name="EffectShape" type="CollisionShape2D" parent="DetectArea"]
 shape = SubResource("CircleShape2D_e0kvs")
 
-[node name="LiveTimeTimer" type="Timer" parent="."]
-
 [node name="PullArea" type="Area2D" parent="."]
 collision_layer = 0
 collision_mask = 12
@@ -60,5 +57,3 @@ one_way_collision_margin = 0.0
 
 [node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
 replication_config = SubResource("SceneReplicationConfig_sgkts")
-
-[connection signal="timeout" from="LiveTimeTimer" to="." method="_on_timer_timeout"]

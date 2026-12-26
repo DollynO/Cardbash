@@ -41,7 +41,7 @@ def fight(match, prefer=ARMOR):
         for peer in (match.host, match.client):
             hand = match.hand(peer)
             if hand:
-                match.choose(peer, prefer if prefer in hand else hand[0])
+                match.choose(peer, next((card for card in (prefer, FIREBALL) if card in hand), hand[0]))
         return match.command(match.host, "state")["phase"] == "Combat"
     wait_for(tick)
 
@@ -81,7 +81,7 @@ def check_healing(match, loser, stacks, stationary):
         end = match.command(match.host, "state")
         hp = lambda snapshot: next(p["health"] for p in snapshot["players"] if p["id"] == loser)
         seconds = (end["physics_frame"] - state["physics_frame"]) / 60
-        assert math.isclose(hp(end) - hp(state), 2 * stacks * seconds, abs_tol=.15)
+        assert math.isclose(hp(end) - hp(state), 2 * stacks * seconds, abs_tol=.15), (hp(state), hp(end), stacks, seconds)
         return
     before = match.player(match.host, loser)["health"]
     aim(match, match.client, positions[1], frames=12)
@@ -124,14 +124,17 @@ def card_branch(match):
         assert f"Keep deck at {size}" in sizes[0]["text"]
         assert f"Add copy · {size} → {size + 1} · 0 of {size} → 1 of {size + 1} copies" == sizes[1]["text"]
         rewards = match.command(match.client, "hud")["rewards"]
-        assert sum(item["name"] == name for item in rewards) == (2 if turn in (1, 3) else 1)
+        assert sum(item["name"] == name for item in rewards) == 1
+        if turn in (1, 3):
+            slot = next(item for item in rewards if item["name"] == name)
+            assert slot["stacks"] == "2" and ("20%" if turn == 1 else "4 HP/s") in slot["details"], slot
         click(match, int(grow), repeat=True)
         verify_deck(match, loser, size + grow)
         stillwater = next(guid for guid, e in BASE["rewards"].items() if e["behavior"] == "StationaryHealing")
         fight(match, prefer=stillwater if turn == 4 else ARMOR)
         if turn == 4:
             rewards = match.command(match.client, "hud")["rewards"]
-            assert sum(item["name"] == "Stillwater" for item in rewards) == 3
+            assert [item["stacks"] for item in rewards if item["name"] == "Stillwater"] == ["3"]
             verify_deck(match, loser, 16, stillwater, 1)
         if turn < 4:
             check_healing(match, loser, 1 + turn % 2, turn >= 2)
@@ -171,12 +174,16 @@ def destruction(match):
     cards = wait_for(lambda: (o if len(o := options(match)) == 2 else None))
     click(match, next(i for i, o in enumerate(cards) if "Chest Armor · 2 copies" == o["text"]))
     verify_deck(match, loser, 8, ARMOR, 1)
-    assert float(match.command(match.client, "hud")["armor"]) == 50
+    assert float(match.command(match.client, "hud")["armor"]) == 30
     fight(match)
     assert not advance(match, loser)[2]["enabled"]
     choose_boon(match.command, match.client, choice=0)
     for peer in (match.host, match.client):
         wait_for(lambda: match.player(peer, loser)["max_health"] == 108)
+    # Both available cards were picked in the last two draws, so the third hand passes.
+    wait_for(lambda: match.command(match.host, "state")["phase"] == "Combat")
+    advance(match, loser)
+    choose_boon(match.command, match.client, choice=0)
     assert ARMOR in wait_for(lambda: match.hand(match.client))
     finish(match)
     print("PASS: destroy removes one drawable copy, preserves armor, disables at eight; chosen boon grants +8 life", flush=True)
@@ -186,7 +193,7 @@ def spent_draws(match):
     match.start(1, {FIREBALL: 8}, points_to_win=1000)
     fight(match)
     loser = match.command(match.client, "state")["peer_id"]
-    for size in (8, 8, 8, 8, 8, 7, 6):
+    for size in (8, 8, 8, 8, 8, 8, 8, 8, 7, 6):
         assert not advance(match, loser)[2]["enabled"]
         choose_boon(match.command, match.client, choice=0)
         fight(match)
@@ -295,9 +302,13 @@ def chaos_barrier(match, guest):
                                          for i in range(3)], [None, None])
     match.command(match.host, "start_match", {"cards_per_round": 1, "points_to_win": 1000, "chaos_draft": True})
     for round_number in range(1, 5):
-        for peer in peers:
-            hand = wait_for(lambda: match.hand(peer))
-            match.choose(peer, ARMOR if ARMOR in hand else hand[0])
+        # Only two types are available. Both are exhausted in round three.
+        if round_number != 3:
+            for peer in peers:
+                hand = wait_for(lambda: match.hand(peer))
+                if round_number == 4:
+                    assert hand == [ARMOR], hand
+                match.choose(peer, ARMOR if ARMOR in hand else hand[0])
         wait_for(lambda: match.command(match.host, "state")["phase"] == "Combat")
         if round_number == 4:
             for peer in peers:

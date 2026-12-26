@@ -35,7 +35,7 @@ The normal lobby gives you **three picks per round**. Each pick starts with a fr
 | Reserve a card | Use **Lock Card** on a card you want to keep and choose another card for this pick. Reserving costs **10 team points** and brings the reserved card into the next normal hand if it remains eligible. Unlocking it in the same hand refunds the cost. |
 | Reroll | Trade the current hand for other eligible cards. A paid reroll costs **10 team points**. If there are no alternatives, you keep your hand and points. A successful reroll clears your reservation. |
 
-A successfully picked card skips the next normal draw. For example, if you take Fireball on draw one, it can return on draw three if it can still be upgraded. Another copy raises the chance of drawing it when eligible. It shares the same exhaustion period.
+By default a picked card skips the next two draws, even across rounds. If you take Fireball on draw one, it can return on draw four if it can still be upgraded. Rerolls keep the same exhaustion counters. Another copy raises the chance of drawing it when eligible. It shares the same exhaustion period.
 
 ### Fight and score
 
@@ -43,6 +43,8 @@ Move with **WASD**, aim with the **mouse**, and use **1–4** for the correspond
 
 | Control | Action |
 | --- | --- |
+| C | Open or close your character statistics. Hover a HUD stat for its milestones. |
+| Hold Shift over an ability | Inspect its base damage, modifiers and outgoing total. |
 | Hold Tab | Show the player overview. |
 | Tab / Shift+Tab while eliminated | Spectate the next / previous living player. |
 | Esc | Open the game menu. |
@@ -52,14 +54,14 @@ To remap **1–4**, open **Key Bindings** on the main menu, choose a slot and pr
 
 The lobby owner sets the round rules. With the lobby defaults, an enemy kill earns **10 points**, the surviving team earns **15 points**, and the target is **100 points**. A round ends when at most one team has anyone alive. If everyone is eliminated, the round awards no survival points. The game then checks **every team’s score**, so reaching 100 on a kill still leaves the current fight to finish. Spending score on the draft can affect which team reaches the target.
 
-During a long fight, the safe zone begins shrinking after **120 seconds** by default. The lobby starts with a shrink speed of **35** and **8 true damage per second** outside the boundary. The final-zone preview is on by default. The owner can change these settings and enable friendly fire.
+During a long fight, the safe zone begins shrinking after **120 seconds** by default. The lobby starts with a shrink speed of **35** and **8 true damage per second** outside the boundary. Each second spent outside adds 5% of the starting rate. After 20 seconds outside, that is 16 damage per second. Safe time pauses the increase. The next round resets it. The final-zone preview is on by default. The owner can change these settings and enable friendly fire.
 
 ### Prepare for the next round
 
 You respawn with health restored and temporary buffs cleared. Your drafted abilities, their upgrades, and items carry forward.
 
 - **Round winners** each get one free reroll for the next draft phase. It expires when combat starts.
-- **Other teams** can receive a catch-up offer. Choose a flat boon, commit to a five-card offer, or destroy one deck copy at nine or more cards. A card pick applies immediately. You may then add one copy for future drafts, even at 15 cards. Start with at least eight copies. Drawing a fully upgraded ability spends that slot and removes one copy at any deck size. The next draft waits for all offers to be resolved.
+- **Other teams** can receive a catch-up offer. Choose a stat boon, commit to a five-card offer, or destroy one deck copy at nine or more cards. A card pick applies immediately. You may then add one copy for future drafts, even at 15 cards. Start with at least eight copies. Drawing a fully upgraded ability spends that slot and removes one copy at any deck size. The next draft waits for all offers to be resolved.
 - With **Chaos draft** enabled, an eligible shared effect can apply to everyone, or an arena rule can change the coming fight. The owner controls this setting in the lobby.
 
 After the final round, everyone returns to the lobby after five seconds. [Project home](../README.md)

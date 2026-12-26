@@ -47,6 +47,7 @@ public static class AbilityManager
 
     internal static Func<PlayerCharacter, Ability> Resolve(string guid, GameplayConfigEntry definition)
     {
+        if (definition?.Behavior == "elemental") return creator => new ElementalAbility(guid, creator);
         if (definition?.Behavior == "fireball" || (definition?.Behavior == null && guid == AbilityIds.FireballGuid))
             return creator => new FireballAbility(guid, creator);
 

@@ -14,7 +14,14 @@ public partial class CardSystem : Node
     private Dictionary<int, Dictionary<string, int>> serverExhaustionCounts = new();
     private List<CardState> handCards = new();
     private readonly GameManager gameManager;
+    private readonly Dictionary<int, string> targets = new();
     private readonly Dictionary<int, Card> picks = new();
+    internal readonly Dictionary<string, int> Offers = new();
+    internal readonly Dictionary<string, int> Selections = new();
+
+    private static void Record(Dictionary<string, int> counts, string id) =>
+        counts[id] = counts.GetValueOrDefault(id) + 1;
+
     private readonly HashSet<long> freeRerolls = new();
     internal bool HasFreeReroll { get; private set; }
     private int draftNumber;
@@ -63,6 +70,7 @@ public partial class CardSystem : Node
         {
             var hand = DrawCardsPlayer(amount, player);
             SpendMaxedDraws(player, hand);
+            foreach (var offered in hand) Record(Offers, offered.guid);
             if (hand.Count > 0) serverHandCards.Add((int)player.PlayerId, hand);
             UpdateCardsServer((int)player.PlayerId, hand);
             SyncDeckExhaustion(player);
@@ -98,16 +106,12 @@ public partial class CardSystem : Node
         int amount,
         PlayerCharacter player,
         bool includeLockedCard = true,
-        bool advanceExhaustion = true,
         HashSet<string> excludedCardGuids = null)
     {
         var playerId = (int)player.PlayerId;
-        if (advanceExhaustion)
-        {
-            AdvanceServerExhaustion(playerId);
-        }
 
         var rng = GameplayRandom.Create();
+        var categories = GameplayConfigManager.Tune("categoryDraft", 0) > 0;
         var cards = new List<Card>();
         foreach (var deckCard in player.Deck.Cards.Where(c =>
                      (IsEligible(player, c.Key) || IsMaxed(player, c.Key)) && GetServerExhaustionCount(playerId, c.Key.EffectGUID) == 0
@@ -153,6 +157,37 @@ public partial class CardSystem : Node
             }
         }
         
+        string Category(string id)
+        {
+            if (GlobalCardManager.Instance.AbilityCards.ContainsKey(id))
+                return player.AbilityComponent.Abilities.Values.Any(a => a.GUID == id) ? "AbilityUpgrade" : "Ability";
+            return GameplayConfigManager.GetEntry(GameplayConfigKind.Item, id)?.Category ?? "PassiveEffect";
+        }
+
+        int Group(string id) => Category(id) switch
+        {
+            "Stat" => 0, "Ability" or "AbilityUpgrade" => 1, _ => 2
+        };
+
+        if (categories)
+        {
+            var quotas = new[] { GameplayConfigManager.Tune("statSlots", 2),
+                GameplayConfigManager.Tune("abilitySlots", 1), GameplayConfigManager.Tune("mechanicSlots", 1) };
+            foreach (var held in handCards) quotas[Group(held.guid)]--;
+            for (var group = 0; group < quotas.Length && amount > 0; group++)
+            {
+                var pool = cards.Where(c => IsEligible(player, c) && Group(c.EffectGUID) == group).ToList();
+                while (amount > 0 && quotas[group]-- > 0 && pool.Count > 0)
+                {
+                    var id = pool[rng.Next(pool.Count)].EffectGUID;
+                    handCards.Add(new CardState { guid = id });
+                    cards.RemoveAll(c => c.EffectGUID == id);
+                    pool.RemoveAll(c => c.EffectGUID == id);
+                    amount--;
+                }
+            }
+        }
+
         for (var i = 0; i < amount; i++)
         {
             if (cards.Count <= 0)
@@ -160,8 +195,10 @@ public partial class CardSystem : Node
                 break;
             }
 
-            var number = rng.NextInt64(0, cards.Count);
-            var guid = cards[(int)number].EffectGUID;
+            var candidates = categories ? cards.Where(c => IsEligible(player, c)).ToList() : cards;
+            if (candidates.Count == 0) candidates = cards;
+            var number = rng.NextInt64(0, candidates.Count);
+            var guid = candidates[(int)number].EffectGUID;
             handCards.Add(new CardState
             {
                 guid = guid,
@@ -197,7 +234,6 @@ public partial class CardSystem : Node
             playerHand.Count,
             player,
             includeLockedCard: false,
-            advanceExhaustion: false,
             excludedCardGuids: currentHandGuids);
         if (rerolledHand.Count == 0)
         {
@@ -212,6 +248,7 @@ public partial class CardSystem : Node
         RpcId(playerId, MethodName.SyncFreeReroll, false);
         lockedCards.Remove(player);
         SpendMaxedDraws(player, rerolledHand);
+        foreach (var offered in rerolledHand) Record(Offers, offered.guid);
         if (rerolledHand.Count == 0) serverHandCards.Remove(playerId);
         else serverHandCards[playerId] = rerolledHand;
         UpdateCardsServer(playerId, rerolledHand);
@@ -339,6 +376,8 @@ public partial class CardSystem : Node
 
     private static bool IsEligible(PlayerCharacter player, Card card)
     {
+        if (ItemManagerComponent.Targeted(card.EffectGUID))
+            return player.ItemManagerComponent.Choices(card.EffectGUID, player.AbilityComponent.Abilities.Values.Select(a => a.GUID)).Any();
         return card.CardType != CardType.Ability || player.AbilityComponent.CanReceiveAbility(card.EffectGUID);
     }
 
@@ -378,13 +417,13 @@ public partial class CardSystem : Node
         else deck.Cards[card] = new Counter(count);
     }
 
-    public void SubmitPick(string guid)
+    public void SubmitPick(string guid, string target = "")
     {
-        RpcId(1, MethodName.ReceivePick, displayedDraft, guid);
+        RpcId(1, MethodName.ReceivePick, displayedDraft, guid, target);
     }
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void ReceivePick(int draft, string guid)
+    private void ReceivePick(int draft, string guid, string target)
     {
         var id = Multiplayer.GetRemoteSenderId();
         var player = DraftPlayer(id, draft);
@@ -400,12 +439,24 @@ public partial class CardSystem : Node
             return;
         }
 
+        targets.Remove(id);
+        if (ItemManagerComponent.Targeted(guid))
+        {
+            if (!player.ItemManagerComponent.Choices(guid, player.AbilityComponent.Abilities.Values.Select(a => a.GUID)).Contains(target))
+            {
+                UpdateCardsServer(id, hand);
+                return;
+            }
+            targets[id] = target;
+        }
         picks.Add(id, card);
         serverHandCards.Remove(id);
     }
 
     public void ApplyPicks()
     {
+        // All rerolls share one pick. Age previous choices only after the hand closes.
+        foreach (var id in serverExhaustionCounts.Keys) AdvanceServerExhaustion(id);
         foreach (var id in picks.Keys.ToArray())
         {
             if (!picks.Remove(id, out var card)) continue;
@@ -430,7 +481,9 @@ public partial class CardSystem : Node
                 continue;
             }
 
-            SetServerExhaustionCount(id, card.EffectGUID, 2);
+            Record(Selections, card.EffectGUID);
+            if (targets.Remove(id, out var target)) player.ItemManagerComponent.BindStrike(card.EffectGUID, target);
+            SetServerExhaustionCount(id, card.EffectGUID, (int)GameplayConfigManager.Tune("exhaustedPicks", 2));
             EventBus.Instance.CardSystemEventBus.EmitCardPicked(new CardEventArgs(card.EffectGUID, player));
             SyncDeckExhaustion(player);
         }

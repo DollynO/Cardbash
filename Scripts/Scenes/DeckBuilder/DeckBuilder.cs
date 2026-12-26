@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using CardBase.Prefabs.Cards;
 using CardBase.Scripts.Cards;
+using CardBase.Scripts.GameSettings;
 using Godot;
 
 namespace CardBase.Scripts.SceneScripts;
@@ -21,9 +21,8 @@ public partial class DeckBuilder : Control
     [Export] private LineEdit _selectedDeckName;
     [Export] private TextureRect _selectedDeckIcon;
     [Export] private HBoxContainer CardSelectionIndicator;
-    private List<ColorRect> cardTypeCountIndicator = new();
+    private readonly Label deckCount = new();
     [Export] private ConfirmationDialog _unsavedDialog;
-    private bool _shouldSaveChanges = false;
     private string _selectedDeckGuid;
     private bool _selectedDeckHasChanges = false;
 
@@ -31,8 +30,6 @@ public partial class DeckBuilder : Control
     private Godot.Collections.Dictionary<Card, Counter> _cards = new();
 
     private PackedScene _cardTemplate;
-    private PackedScene _deckCardDisplayLineTemplate;
-    private PackedScene _mainScreen;
 
 
     // Called when the node enters the scene tree for the first time.
@@ -41,42 +38,36 @@ public partial class DeckBuilder : Control
 
         GlobalCardManager.Instance.LoadLocalDecks();
         _deleteButton.Disabled = true;
-        _mainScreen = ResourceLoader.Load("res://Scenes/MainScreen.tscn") as PackedScene;
 
         _cardTemplate = ResourceLoader.Load("res://Prefabs/Cards/CardTemplate.tscn") as PackedScene;
-        _deckCardDisplayLineTemplate = ResourceLoader.Load("res://Prefabs/Cards/DeckCardDisplayLine.res") as PackedScene;
 
+        _selectedDeckName.TextChanged += _ => _selectedDeckHasChanges = true;
         _deckList.ItemSelected += id => _on_deck_selected((Deck)_deckList.GetItemMetadata((int)id));
 
-        foreach (var card in _abilityCardContainer.GetChildren())
-        {
-            _abilityCardContainer.RemoveChild(card);
-            card.QueueFree();
-        }
-        create_cards_type(CardType.Ability, _abilityCardContainer);
-
-        foreach (var card in _itemCardContainer.GetChildren())
-        {
-            _itemCardContainer.RemoveChild(card);
-            card.QueueFree();
-        }
-        create_cards_type(CardType.Item, _itemCardContainer);
-
-        for (var i = 0; i < 12; i++)
-        {
-            var cr = new ColorRect();
-            cr.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            CardSelectionIndicator.AddChild(cr);
-            cardTypeCountIndicator.Add(cr);
-        }
-
+        foreach (var card in GlobalCardManager.Instance.AbilityCards.Values.OrderBy(c => c.DisplayName))
+            AddTemplate(_abilityCardContainer, card);
+        foreach (var card in GlobalCardManager.Instance.ItemCards.Values.OrderBy(c => c.DisplayName))
+            AddTemplate(_itemCardContainer, card);
+        BuildBrowser(_abilityCardContainer, GameplayConfigKind.Ability);
+        BuildBrowser(_itemCardContainer, GameplayConfigKind.Item);
+        CardSelectionIndicator.AddChild(deckCount);
+        _deckList.Clear();
         reset_selected_deck();
         load_deck_list();
+        if (_deckList.ItemCount > 0)
+        {
+            _deckList.Select(0);
+            _on_deck_selected((Deck)_deckList.GetItemMetadata(0));
+        }
     }
 
-    // Called every frame. 'delta' is the elapsed time since the previous frame.
-    public override void _Process(double delta)
+    private void AddTemplate(GridContainer grid, Card card)
     {
+        var template = _cardTemplate.Instantiate<CardTemplate>();
+        template.Name = card.EffectGUID;
+        template.Card = card;
+        template.CardClicked += on_card_clicked;
+        grid.AddChild(template);
     }
 
     private void load_deck_list()
@@ -170,6 +161,9 @@ public partial class DeckBuilder : Control
         {
             reset_selected_deck();
             _deleteButton.Disabled = false;
+            _saveButton.Disabled = false;
+            _selectedDeckName.Editable = true;
+            _selectedDeckIconNumber = deck.IconNumber;
             _selectedDeckGuid = deck.GUID;
             _selectedDeckName.Text = deck.DisplayName;
             _selectedDeckIcon.Texture = deck.Icon ?? IconLoader.Instance.LoadImage("res://Sprites/Cards/CardTypeIcon/AbilityTypeIcon.png");
@@ -177,7 +171,7 @@ public partial class DeckBuilder : Control
             _cards.Clear();
             foreach (var kvp in deck.Cards)
             {
-                _cards.Add(kvp.Key, kvp.Value);
+                _cards.Add(kvp.Key, new Counter(kvp.Value.Count));
             }
 
             display_selected_deck_cards(_cards);
@@ -197,22 +191,14 @@ public partial class DeckBuilder : Control
             child.QueueFree();
         }
 
-        foreach (var indicator in cardTypeCountIndicator)
-        {
-            var colorRect = (ColorRect)indicator;
-            colorRect.Color = ColorPlate.GetColor((int)ColorPlateName.Red);
-        }
-
+        _deleteButton.Disabled = _saveButton.Disabled = true;
+        _selectedDeckName.Editable = false;
+        deckCount.Text = "Create a deck to add cards";
         _selectedDeckHasChanges = false;
     }
 
     private void display_selected_deck_cards(Godot.Collections.Dictionary<Card, Counter> cards)
     {
-        if (cards.Count == 0)
-        {
-            return;
-        }
-
         foreach (var child in _selectedDeckCardsContainer.GetChildren())
         {
             _selectedDeckCardsContainer.RemoveChild(child);
@@ -221,58 +207,37 @@ public partial class DeckBuilder : Control
 
         foreach (var entry in cards)
         {
-            if (_deckCardDisplayLineTemplate.Instantiate() is DeckCardDisplayLine template)
+            var card = entry.Key;
+            var count = entry.Value.Count;
+            var row = new HBoxContainer();
+            row.AddThemeConstantOverride("separation", 10);
+            row.AddChild(new TextureRect
             {
-                template.UpdateDisplay(entry.Key, entry.Value);
-                _selectedDeckCardsContainer.AddChild(template);
-                template.CardRemoved += on_card_removed;
-            }
-        }
-
-        for (var i = 0; i < cardTypeCountIndicator.Count; i++)
-        {
-            cardTypeCountIndicator[i].Color = i < _cards.Count ? ColorPlate.GetColor((int)ColorPlateName.Green) : ColorPlate.GetColor((int)ColorPlateName.Red);
-        }
-    }
-
-    private void create_cards_type(CardType type, GridContainer container)
-    {
-        Godot.Collections.Dictionary<string, Card> cards = new();
-        switch (type)
-        {
-            case CardType.Ability:
-                foreach (var kvp in GlobalCardManager.Instance.AbilityCards)
-                {
-                    cards.Add(kvp.Key, kvp.Value);
-                }
-                break;
-            case CardType.Item:
-                foreach (var kvp in GlobalCardManager.Instance.ItemCards)
-                {
-                    cards.Add(kvp.Key, kvp.Value);
-                }
-                break;
-            case CardType.Spell:
-            case CardType.WorldModifier:
-            case CardType.Modifier:
-            default:
-                throw new ArgumentOutOfRangeException(nameof(type), type, null);
-        }
-
-        foreach (var card in cards.Values)
-        {
-            var cardTemplate = _cardTemplate.Instantiate() as CardTemplate;
-
-            if (cardTemplate == null)
+                Texture = card.IconPath == null ? null : IconLoader.Instance.LoadImage(card.IconPath),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                CustomMinimumSize = new Vector2(44, 44)
+            });
+            row.AddChild(new Label
             {
-                continue;
-            }
-
-            cardTemplate.Name = card.EffectGUID;
-            cardTemplate.Card = card;
-            cardTemplate.CardClicked += on_card_clicked;
-            container.AddChild(cardTemplate);
+                Text = card.DisplayName, SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
+            });
+            var remove = new Button { Text = "−", CustomMinimumSize = new Vector2(42, 0), TooltipText = $"Remove {card.DisplayName}" };
+            var add = new Button { Text = "+", CustomMinimumSize = new Vector2(42, 0), Disabled = count >= 4,
+                TooltipText = count >= 4 ? "Maximum of 4 copies" : $"Add {card.DisplayName}" };
+            remove.Pressed += () => on_card_removed(card);
+            add.Pressed += () => on_card_clicked(card);
+            row.AddChild(remove);
+            row.AddChild(new Label { Text = count.ToString(), HorizontalAlignment = HorizontalAlignment.Center,
+                CustomMinimumSize = new Vector2(24, 0) });
+            row.AddChild(add);
+            _selectedDeckCardsContainer.AddChild(row);
         }
+
+        int total = cards.Values.Sum(counter => counter.Count);
+        deckCount.Text = total < 8 ? $"{total} cards   ·   Add {8 - total} more to play" : $"{total} cards   ·   {cards.Count} unique";
+        deckCount.Modulate = total < 8 ? new Color("#ffcf82") : new Color("#9fe0bb");
     }
 
     // -- button clicks
@@ -285,10 +250,8 @@ public partial class DeckBuilder : Control
 
         if (_cards.TryGetValue(card, out var counter))
         {
-            if (counter.Count < 4)
-            {
-                counter.Count++;
-            }
+            if (counter.Count >= 4) return;
+            counter.Count++;
         }
         else
         {
@@ -333,7 +296,7 @@ public partial class DeckBuilder : Control
         if (selectedDeck != null)
         {
             GlobalCardManager.Instance.Decks.Remove(selectedDeck);
-            _on_deck_selected(null);
+            reset_selected_deck();
             _deckList.RemoveItem(selectedDeckId);
         }
     }
@@ -354,7 +317,7 @@ public partial class DeckBuilder : Control
             selectedDeck.Cards.Clear();
             foreach (var card in _cards)
             {
-                selectedDeck.Cards.Add(card.Key, card.Value);
+                selectedDeck.Cards.Add(card.Key, new Counter(card.Value.Count));
             }
 
             _deckList.SetItemText(selectedDeckId, selectedDeck.DisplayName);

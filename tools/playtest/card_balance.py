@@ -74,8 +74,6 @@ def item_points(card):
         return HP_PRICE * 3 * 20 * defense / (defense + 5 * 20)
     if name in ("Life Armour", "Swift Boots", "Crit Dagger"):
         return HP_PRICE * effect("statIncrease") * (2 if name == "Crit Dagger" else 1)
-    if name in ("Echo Hammer", "Crooked Quiver"):
-        return HP_PRICE * effect("damageFraction") * (80 if name == "Echo Hammer" else 100)
     if name == "Storm Spool":
         return HP_PRICE * 4 * effect("sparkDamage")
     if name == "Shaman Puppet":
@@ -88,23 +86,19 @@ def item_points(card):
         "One Punch": lambda: (p / 2.5 - 1) * 40,
         "Machine Gun": lambda: (p / .25 - 1) * 40,
         "Living Titan": lambda: ((1+p) * .7 / 1.75 - 1) * 100,
-        "Titanic Strength": lambda: 2 * (100 // p),
         "Giant's Reach": lambda: 20 * p,  # one additional hit on a titan
         "Immortal Flesh": lambda: 5 * 100 * p - 20,  # foregone leech
-        "Thorn King": lambda: 40 * p,
         "Giant Slayer": lambda: 2.5 * 100 * p,
         "Hardened Skin": lambda: 2.5 * p,
         "Multishot": lambda: 20 * .5 * p,
         "Spell Overload": lambda: 40 * .5,  # guaranteed first repeat, p controls later copies
         "Recursive Ammunition": lambda: 20 * sum(.55**i for i in range(1, int(p)+2)),
-        "Combustion": lambda: 40 * 1.5 * p,
         "Infernal Core": lambda: 2 * 10,  # two burns, p controls later copies
         "Flamespit": lambda: 7 * 10 * (1-p),
         "Conductor": lambda: 40 * p,
         "Petrified Blood": lambda: 80 * (1-p) / 3,  # recover a third of delayed damage
         "Frenzy": lambda: 2 * 100 * p,
         "Pain to Power": lambda: 10 * 8 * p,
-        "Bloodlust": lambda: 100 * p,
         "Blood Nova": lambda: 20 * p,
         "Overflow": lambda: 20 * p,
         "Residual Energy": lambda: 6 * 100 * p,

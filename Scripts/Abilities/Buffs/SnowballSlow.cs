@@ -28,7 +28,7 @@ public class SnowballSlow : Buff
         {
             modifier = new StatModifier(System.Guid.NewGuid().ToString(), StatType.MovementSpeed, StatOp.PercentMult,
                 -slow);
-            statBlock.AddModifiers(modifier);
+            statBlock.AddTemporary(modifier);
         }
     }
 

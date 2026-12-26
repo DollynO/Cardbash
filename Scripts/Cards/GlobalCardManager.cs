@@ -145,12 +145,22 @@ public partial class GlobalCardManager : Node
             deck.Cards.Clear();
             foreach (var cardJson in (Dictionary<string, int>)deckJson["cards"])
             {
-                var card = get_card_by_effect_guid(cardJson.Key);
-                if (card != null)
+                // Resolve retired cards only on local load. Never accept obsolete IDs over the network.
+                var id = cardJson.Key switch
                 {
-                    deck.Cards.Add(card, new Counter(cardJson.Value));
-                }
-                else deck.UnavailableCards.Add(cardJson.Key, cardJson.Value);
+                    "0328A1BB-8971-5C68-AAA7-B76049E5D115" => ChaosCatalog.Ids[(int)Chaos.OnePunch],
+                    "C0A0FFAF-F886-511F-B87A-5BEC4AB91A43" => ChaosCatalog.Ids[(int)Chaos.ExplosiveHits],
+                    "23AB3A2A-A5B3-5DF8-912A-3FC759474163" => ChaosCatalog.Ids[(int)Chaos.Thorns],
+                    "1571BAF1-D1B5-5243-B7AE-1A1C86B16F6A" => "B9DEE20C-3901-5768-91AF-A3F76E185AED",
+                    "68750F61-F896-4979-B9CB-AD866B163392" or "721DD58C-0F63-40B5-A630-D8462ECE6F64"
+                        or "B33C50D8-631B-5E0D-8631-35556239D885" => null,
+                    _ => cardJson.Key
+                };
+                if (id == null) continue;
+                var card = get_card_by_effect_guid(id);
+                if (card == null) deck.UnavailableCards.Add(id, cardJson.Value);
+                else if (deck.Cards.TryGetValue(card, out var existing)) existing.Count += cardJson.Value;
+                else deck.Cards.Add(card, new Counter(cardJson.Value));
             }
             Decks.Add(deck);
         }

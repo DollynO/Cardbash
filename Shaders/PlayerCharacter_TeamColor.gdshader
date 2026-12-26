@@ -27,5 +27,5 @@ void fragment() {
 		}
     }
 
-    COLOR = tex_color;
+    COLOR.rgb = tex_color.rgb;
 }

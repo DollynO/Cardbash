@@ -16,10 +16,10 @@ def run(stacked):
         host = peers[0]
         command = manager.request
         configure(Match(command, *peers[:2]), {FIREBALL: {"baseDamage": .1, "cooldown": .45,
-                  "baseAilmentChance": 0, "params": {"projectileLifetime": 2, "projectileSpeed": 500}}})
+                  "baseAilmentChance": 0, "params": {"projectileReach": 1000, "projectileSpeed": 500}}})
         relays = [stack.enter_context(LoopbackRelay(0, 0)) for _ in peers[1:]]
-        decks = [[FIREBALL, MULTI, REPEAT, MULTI, ids["Recursive Ammunition"], ids["Combustion"]],
-                 [FIREBALL, TITAN, ids["Thorn King"], ids["Immortal Flesh"], ids["Blood Nova"], TITAN]]
+        decks = [[FIREBALL, MULTI, REPEAT, ids["Recursive Ammunition"], MULTI, ids["Explosive Hits"]],
+                 [FIREBALL, TITAN, ids["Thorns"], ids["Immortal Flesh"], ids["Blood Nova"], TITAN]]
         choices = [decks[i % 2] if stacked else [FIREBALL] for i in range(4)]
         prepare_peers(command, peers, [dict(team=i//2, cards={c: d.count(c) for c in d})
                                        for i, d in enumerate(choices)], relays)

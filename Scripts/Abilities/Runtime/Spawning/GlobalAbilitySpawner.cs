@@ -141,7 +141,7 @@ public partial class GlobalAbilitySpawner : Node2D
         if (!prepared)
         {
         ApplyVolumeModifiers(stats);
-            if (stats.Owner is PlayerCharacter p && stats.Speed == 0) stats.Radius *= p.ItemManagerComponent.Reach;
+            if (stats.Owner is PlayerCharacter p && stats.Speed == 0) stats.Radius *= p.ItemManagerComponent.Reach * p.ItemManagerComponent.AreaFactor;
         }
         stats.NormalizeForSpawn();
         var node = Spawn(new SpawnData
@@ -188,6 +188,8 @@ public partial class GlobalAbilitySpawner : Node2D
         }
 
         projectile.ConfigureProjectile(spawnRequest, runtime);
+        if (spawnRequest.Caller is PlayerCharacter owner)
+            owner.ItemManagerComponent.Emit("OnProjectileSpawn", CurrentCastEffects?.Path, amount: 1);
         return projectile;
     }
 

@@ -1,0 +1,1066 @@
+[
+  {
+    "id": "7298DE94-59EE-49DF-9F1A-5DC5794115C3",
+    "name": "Flicker",
+    "element": "Physical",
+    "primary": "Melee",
+    "core": true,
+    "reused": true,
+    "tags": [
+      "Physical",
+      "Melee",
+      "Movement",
+      "Primary:Melee",
+      "Instant",
+      "Core",
+      "Teleport",
+      "Strike",
+      "Chargeable",
+      "Position",
+      "Enemy",
+      "Damage"
+    ],
+    "upgrades": [
+      "Landing the slash on an enemy resets Flicker's cooldown.",
+      "Move at {recoverySlow:%} reduced speed during recovery."
+    ]
+  },
+  {
+    "id": "442C7320-4A2A-4E9D-924F-A099C94F1FB9",
+    "name": "Soul Harvest",
+    "element": "Darkness",
+    "primary": "Melee",
+    "core": false,
+    "reused": true,
+    "tags": [
+      "Darkness",
+      "Melee",
+      "Primary:Melee",
+      "Instant",
+      "Strike",
+      "Chargeable",
+      "Direction",
+      "Damage"
+    ],
+    "upgrades": [
+      "Each collected soul adds {damagePerSoul} base Darkness damage to your sweep.",
+      "Every {pulseEvery} fragments collected, pulse for {pulseDamage} Darkness damage within {pulseRadius:px} of the pickup."
+    ]
+  },
+  {
+    "id": "EE277E3F-A8D2-4AE8-9DE4-01B8158DD000",
+    "name": "Fireball",
+    "element": "Fire",
+    "primary": "Projectile",
+    "core": true,
+    "reused": true,
+    "tags": [
+      "Fire",
+      "Projectile",
+      "Primary:Projectile",
+      "Instant",
+      "Core",
+      "DamagingProjectile",
+      "Volley",
+      "Chargeable",
+      "Direction",
+      "Damage"
+    ],
+    "upgrades": [
+      "Store {capacity} charges.",
+      "Hits trigger a delayed blast for {explosion}."
+    ]
+  },
+  {
+    "id": "8E481FBF-DE0A-4673-BDF1-50EE9CC041D4",
+    "name": "Ice Arrow",
+    "element": "Ice",
+    "primary": "Projectile",
+    "core": true,
+    "reused": true,
+    "tags": [
+      "Ice",
+      "Projectile",
+      "Primary:Projectile",
+      "Instant",
+      "Core",
+      "Pierce",
+      "Bounce",
+      "DamagingProjectile",
+      "Volley",
+      "Chargeable",
+      "Direction",
+      "CrowdControl",
+      "Damage"
+    ],
+    "upgrades": [
+      "Pierce {extraPierce} additional target.",
+      "Successful hits after the first apply an extra Frost stack."
+    ]
+  },
+  {
+    "id": "534F2A0B-3807-41F0-A05A-9955D5EF713B",
+    "name": "Grappling Hook",
+    "element": "Physical",
+    "primary": "Utility",
+    "core": true,
+    "reused": true,
+    "tags": [
+      "Physical",
+      "Projectile",
+      "Primary:Utility",
+      "Instant",
+      "Core",
+      "Pull",
+      "Direction",
+      "Enemy",
+      "CrowdControl"
+    ],
+    "upgrades": null
+  },
+  {
+    "id": "278888C7-D0EC-49B9-AD64-BFB69C1B8348",
+    "name": "Corrupted Bolt",
+    "element": "Darkness",
+    "primary": "Projectile",
+    "core": true,
+    "reused": true,
+    "tags": [
+      "Darkness",
+      "Projectile",
+      "DamageOverTime",
+      "Primary:Projectile",
+      "Instant",
+      "Core",
+      "DamagingProjectile",
+      "Volley",
+      "Chargeable",
+      "Direction",
+      "Debuff",
+      "Damage"
+    ],
+    "upgrades": [
+      "Corruption deals its first tick on impact.",
+      "Corruption transfers its remaining duration to one enemy within {contagionRadius:px} when the target dies. Each application can jump once."
+    ]
+  },
+  {
+    "id": "92BE9E82-B796-47D7-A33B-6B048DD49871",
+    "name": "Agony",
+    "element": "Darkness",
+    "primary": "Projectile",
+    "core": false,
+    "reused": true,
+    "tags": [
+      "Darkness",
+      "Projectile",
+      "DamageOverTime",
+      "Primary:Projectile",
+      "Instant",
+      "DamagingProjectile",
+      "Volley",
+      "Chargeable",
+      "Direction",
+      "Debuff",
+      "Damage"
+    ],
+    "upgrades": [
+      "Apply four stacks per hit.",
+      "Spread Agony in a {radiusWildfire:px} area."
+    ]
+  },
+  {
+    "id": "10633462-9097-41ED-9331-6454F0AEAF93",
+    "name": "Orbiting Ice Shard",
+    "element": "Ice",
+    "primary": "Defense",
+    "core": true,
+    "reused": true,
+    "tags": [
+      "Ice",
+      "Projectile",
+      "Primary:Defense",
+      "Passive",
+      "Core",
+      "Orbit",
+      "Self",
+      "Reactive",
+      "Damage"
+    ],
+    "upgrades": [
+      "Hits have {shardChance} ailment chance.",
+      "Recast to fire all orbiting shards."
+    ]
+  },
+  {
+    "id": "F42A4786-A727-48B1-8CE7-9F26A222ED55",
+    "name": "Ric-O-Spam",
+    "element": "Physical",
+    "primary": "Projectile",
+    "core": true,
+    "reused": true,
+    "tags": [
+      "Physical",
+      "Projectile",
+      "Primary:Projectile",
+      "Instant",
+      "Core",
+      "Bounce",
+      "Split",
+      "DamagingProjectile",
+      "Volley",
+      "Chargeable",
+      "Direction",
+      "Damage"
+    ],
+    "upgrades": [
+      "Store {capacity} charges.",
+      "Each generation gains speed, up to {maxCloneSpeedMultiplier:x}."
+    ]
+  },
+  {
+    "id": "A40C5A0A-79D9-4B56-9897-87E61D23B902",
+    "name": "Snowball",
+    "element": "Ice",
+    "primary": "Projectile",
+    "core": false,
+    "reused": true,
+    "tags": [
+      "Ice",
+      "Projectile",
+      "Primary:Projectile",
+      "Instant",
+      "Growth",
+      "Direction",
+      "Slow",
+      "CrowdControl"
+    ],
+    "upgrades": [
+      "The snowball grows 20% faster."
+    ]
+  },
+  {
+    "id": "1DD05202-6BE7-489E-9411-CC968BF5BCB5",
+    "name": "Fire Slash",
+    "element": "Fire",
+    "primary": "Melee",
+    "core": true,
+    "reused": true,
+    "tags": [
+      "Fire",
+      "Melee",
+      "Primary:Melee",
+      "Instant",
+      "Core",
+      "Strike",
+      "Chargeable",
+      "Direction",
+      "Damage"
+    ],
+    "upgrades": [
+      "Hits have {slashChance} ailment chance.",
+      "Hits trigger follow-up sweeps."
+    ]
+  },
+  {
+    "id": "2970A4C5-0C86-4EB2-8CB3-067750622083",
+    "name": "Lightning Strike",
+    "element": "Lightning",
+    "primary": "Melee",
+    "core": true,
+    "reused": true,
+    "tags": [
+      "Lightning",
+      "Melee",
+      "Area",
+      "Primary:Melee",
+      "Instant",
+      "Core",
+      "Strike",
+      "Chargeable",
+      "Direction",
+      "Damage"
+    ],
+    "upgrades": [
+      "A hit resets the recharge timer.",
+      "Chain to nearby enemies within {chainRange:px}."
+    ]
+  },
+  {
+    "id": "C9BA2A80-C3D3-4EB7-B6E9-92D6020B62CE",
+    "name": "Consecrated Slash",
+    "element": "Holy",
+    "primary": "Melee",
+    "core": true,
+    "reused": true,
+    "tags": [
+      "Holy",
+      "Melee",
+      "Primary:Melee",
+      "Instant",
+      "Core",
+      "Strike",
+      "Chargeable",
+      "Direction",
+      "Damage"
+    ],
+    "upgrades": [
+      "Widen each arc by {extraArcDegrees} degrees.",
+      "Hitting an enemy grants you and nearby teammates a shield that absorbs {guardAbsorption} damage for {guardDuration:s}."
+    ]
+  },
+  {
+    "id": "DC432A01-3394-4AF4-BE1B-9289A4E88268",
+    "name": "Poison Jab",
+    "element": "Poison",
+    "primary": "Melee",
+    "core": true,
+    "reused": true,
+    "tags": [
+      "Poison",
+      "Melee",
+      "Primary:Melee",
+      "Instant",
+      "Core",
+      "Strike",
+      "Chargeable",
+      "Direction",
+      "CrowdControl",
+      "Damage"
+    ],
+    "upgrades": [
+      "Poisoned targets take {toxicWoundPoisonDamageIncrease:%} more poison damage for {toxicWoundDuration:s}.",
+      "Lunge before the jab."
+    ]
+  },
+  {
+    "id": "92DF5DEB-48D7-48A7-B884-9DF358573157",
+    "name": "Dark Edge",
+    "element": "Darkness",
+    "primary": "Melee",
+    "core": true,
+    "reused": true,
+    "tags": [
+      "Darkness",
+      "Melee",
+      "Primary:Melee",
+      "Instant",
+      "Core",
+      "Strike",
+      "Chargeable",
+      "Direction",
+      "Debuff",
+      "Damage"
+    ],
+    "upgrades": [
+      "Refund {rechargeRefundPerStack:s} of recharge per stack consumed, up to {maxRechargeRefund:s} per cast.",
+      "Consuming at least {blackoutStacks} stacks spreads brief Darkness in a {blackoutRadius:px} radius."
+    ]
+  },
+  {
+    "id": "61B5DDB4-A447-4942-87F9-BBF93C3E125A",
+    "name": "Shatter Strike",
+    "element": "Ice",
+    "primary": "Melee",
+    "core": true,
+    "reused": true,
+    "tags": [
+      "Ice",
+      "Melee",
+      "Primary:Melee",
+      "Instant",
+      "Core",
+      "Strike",
+      "Chargeable",
+      "Direction",
+      "CrowdControl",
+      "Damage"
+    ],
+    "upgrades": [
+      "Shattering Frost applies a stack of Frost to other enemies within {splinterRadius:px}.",
+      "Consuming at least {deepFreezeStacks} stacks roots the target for {deepFreezeDuration:s}."
+    ]
+  },
+  {
+    "id": "4355909D-53F8-42E5-8E03-3647FEC6E8B5",
+    "name": "Plagueburst",
+    "element": "Darkness",
+    "primary": "Melee",
+    "core": false,
+    "reused": true,
+    "tags": [
+      "Darkness",
+      "Melee",
+      "DamageOverTime",
+      "Area",
+      "Primary:Melee",
+      "Instant",
+      "Detonation",
+      "Strike",
+      "Chargeable",
+      "Direction",
+      "Damage"
+    ],
+    "upgrades": [
+      "Spread consumed debuffs within {contagionRadius:px}.",
+      "Double damage when both debuffs are consumed."
+    ]
+  },
+  {
+    "id": "ECD03AF9-850B-457C-A799-2D9E99D29B7F",
+    "name": "Blink",
+    "element": "Lightning",
+    "primary": "Utility",
+    "core": true,
+    "reused": true,
+    "tags": [
+      "Lightning",
+      "Movement",
+      "Primary:Utility",
+      "Instant",
+      "Core",
+      "Teleport",
+      "Position"
+    ],
+    "upgrades": [
+      "Leave a targetable afterimage for {afterimageDuration:s}."
+    ]
+  },
+  {
+    "id": "B807C6E2-0061-4081-910B-1EB05891E500",
+    "name": "Escape Jump",
+    "element": "Physical",
+    "primary": "Utility",
+    "core": false,
+    "reused": true,
+    "tags": [
+      "Physical",
+      "Movement",
+      "Primary:Utility",
+      "Instant",
+      "Direction"
+    ],
+    "upgrades": [
+      "Leave smoke for {smokeDuration:s} that slows by {smokeSlow:%}.",
+      "Boost your next attack after jumping."
+    ]
+  },
+  {
+    "id": "51741359-9A12-439B-99DA-5527407ACC71",
+    "name": "Stealth walk",
+    "element": "Darkness",
+    "primary": "Utility",
+    "core": true,
+    "reused": true,
+    "tags": [
+      "Darkness",
+      "Movement",
+      "Primary:Utility",
+      "Instant",
+      "Core",
+      "Stealth",
+      "Self",
+      "Buff"
+    ],
+    "upgrades": [
+      "Increase the speed bonus to {movementIncrease:%} for {movementDuration:s}.",
+      "Stay hidden when damaged."
+    ]
+  },
+  {
+    "id": "C19D6DD4-E8D5-488B-A89C-58A20211BA26",
+    "name": "Aegis",
+    "element": "Holy",
+    "primary": "Defense",
+    "core": true,
+    "reused": true,
+    "tags": [
+      "Holy",
+      "Primary:Defense",
+      "Passive",
+      "Core",
+      "Shielding",
+      "Self",
+      "Reactive"
+    ],
+    "upgrades": [
+      "Blocking a projectile grants {surgeDamageBonus:%} damage for {surgeDuration:s}.",
+      "Spend shield charges to block projectiles for teammates within {sharedGuardRadius:px}."
+    ]
+  },
+  {
+    "id": "F760C46C-28B3-4F34-929B-7F140EB9C683",
+    "name": "Charging Beam",
+    "element": "Lightning",
+    "primary": "Ray",
+    "core": true,
+    "reused": true,
+    "tags": [
+      "Lightning",
+      "Primary:Ray",
+      "Channeled",
+      "Core",
+      "Direction",
+      "Damage"
+    ],
+    "upgrades": [
+      "A hit releases a burst at each new {shockAoeStackInterval}-stack Shock milestone.",
+      "Raise the Shock cap to {shockStackCapTier3} and retain your Shock for {shockDurationTier3:s}. Each stack above the base cap adds {damagePerStackAboveCap:%} base beam damage."
+    ]
+  },
+  {
+    "id": "CAE877D4-799B-46E7-9BAA-79A7635299C9",
+    "name": "Meteor",
+    "element": "Fire",
+    "primary": "AoE",
+    "core": true,
+    "reused": true,
+    "tags": [
+      "Fire",
+      "Area",
+      "Primary:AoE",
+      "Instant",
+      "Core",
+      "Position",
+      "Damage"
+    ],
+    "upgrades": [
+      "Store {extraMeteorCharges} additional meteor charges.",
+      "Impacts leave Scorched Ground for {scorchDuration:s}, dealing {scorchDamagePerSecond} damage per second. Overlapping patches share their damage ticks."
+    ]
+  },
+  {
+    "id": "4E0183B5-C1E9-4A46-9970-8FDD7BEE7C26",
+    "name": "IceStorm",
+    "element": "Ice",
+    "primary": "AoE",
+    "core": true,
+    "reused": true,
+    "tags": [
+      "Ice",
+      "Area",
+      "Primary:AoE",
+      "Instant",
+      "Core",
+      "Position",
+      "CrowdControl",
+      "Damage"
+    ],
+    "upgrades": [
+      "Raise ailment chance to {stormChance}.",
+      "Consume {freezeStacks} or more Frost stacks to stun for {stunDuration:s}."
+    ]
+  },
+  {
+    "id": "81164901-B4A7-5287-BFAF-CC74D4A5C39C",
+    "name": "Siege Line",
+    "element": "Physical",
+    "primary": "Ray",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Physical",
+      "Ray",
+      "Primary:Ray",
+      "Instant",
+      "Core",
+      "Direction",
+      "Pierce",
+      "Damage"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "492ACEB0-8AF9-53F4-BDE5-CA71235008A3",
+    "name": "Ground Slam",
+    "element": "Physical",
+    "primary": "AoE",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Physical",
+      "AoE",
+      "Primary:AoE",
+      "Instant",
+      "Core",
+      "Self",
+      "CrowdControl",
+      "Damage"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "05EC07EC-8024-5C19-A2BD-5E848701B2DB",
+    "name": "Brace",
+    "element": "Physical",
+    "primary": "Defense",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Physical",
+      "Defense",
+      "Primary:Defense",
+      "Instant",
+      "Core",
+      "Self",
+      "Buff"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "82CBB8FE-5DCE-59DC-9FF0-175F8EEAA798",
+    "name": "Heat Ray",
+    "element": "Fire",
+    "primary": "Ray",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Fire",
+      "Ray",
+      "Primary:Ray",
+      "Instant",
+      "Core",
+      "Direction",
+      "Pierce",
+      "Damage"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "49031CAA-2098-5D4B-A5DE-42C93EE407A7",
+    "name": "Firewall",
+    "element": "Fire",
+    "primary": "Utility",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Fire",
+      "Utility",
+      "Primary:Utility",
+      "Instant",
+      "Core",
+      "AreaDenial",
+      "Position",
+      "Damage"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "593BD596-630E-5FEC-99E3-5C08A4C44EE2",
+    "name": "Cinder Guard",
+    "element": "Fire",
+    "primary": "Defense",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Fire",
+      "Defense",
+      "Primary:Defense",
+      "Instant",
+      "Core",
+      "Self",
+      "Counter",
+      "Damage"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "64D6C003-189A-52CD-BE6A-F23756B4D3D9",
+    "name": "Frost Ray",
+    "element": "Ice",
+    "primary": "Ray",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Ice",
+      "Ray",
+      "Primary:Ray",
+      "Instant",
+      "Core",
+      "Direction",
+      "CrowdControl",
+      "Pierce",
+      "Damage"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "B6326CC6-AEFC-5CEB-92B2-BB76720C1B42",
+    "name": "Ice Wall",
+    "element": "Ice",
+    "primary": "Utility",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Ice",
+      "Utility",
+      "Primary:Utility",
+      "Instant",
+      "Core",
+      "Position"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "A52C8FC1-5D52-5DD3-9F87-0B5CD446F11A",
+    "name": "Spark Bolt",
+    "element": "Lightning",
+    "primary": "Projectile",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Lightning",
+      "Projectile",
+      "Primary:Projectile",
+      "Instant",
+      "Core",
+      "DamagingProjectile",
+      "Volley",
+      "Chargeable",
+      "Direction",
+      "Damage"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "79793CA3-0BE1-5ABE-9703-7D144DA7B81C",
+    "name": "Thunder Field",
+    "element": "Lightning",
+    "primary": "AoE",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Lightning",
+      "AoE",
+      "Primary:AoE",
+      "Instant",
+      "Core",
+      "Position",
+      "Damage"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "EB2EF90E-E9EB-57BC-BCC4-53F12244D881",
+    "name": "Static Guard",
+    "element": "Lightning",
+    "primary": "Defense",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Lightning",
+      "Defense",
+      "Primary:Defense",
+      "Instant",
+      "Core",
+      "Self",
+      "Counter",
+      "Damage"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "378F1968-8190-5984-A4C9-7517BC78A80B",
+    "name": "Venom Dart",
+    "element": "Poison",
+    "primary": "Projectile",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Poison",
+      "Projectile",
+      "Primary:Projectile",
+      "Instant",
+      "Core",
+      "DamagingProjectile",
+      "Volley",
+      "Chargeable",
+      "Direction",
+      "Debuff",
+      "Damage"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "48FA8A9B-3DEE-5BC0-ADD0-DA8690614E77",
+    "name": "Acid Jet",
+    "element": "Poison",
+    "primary": "Ray",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Poison",
+      "Ray",
+      "Primary:Ray",
+      "Instant",
+      "Core",
+      "Direction",
+      "Debuff",
+      "Pierce",
+      "Damage"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "EFD46A7F-2703-5D9F-96D5-07C3C728B909",
+    "name": "Spore Burst",
+    "element": "Poison",
+    "primary": "AoE",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Poison",
+      "AoE",
+      "Primary:AoE",
+      "Instant",
+      "Core",
+      "Position",
+      "Debuff",
+      "Damage"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "8BA5D3EF-7927-5CD2-B068-AFD115247081",
+    "name": "Toxic Cloud",
+    "element": "Poison",
+    "primary": "Utility",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Poison",
+      "Utility",
+      "Primary:Utility",
+      "Instant",
+      "Core",
+      "AreaDenial",
+      "Position",
+      "Damage"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "C27F8788-41F4-584D-A8BB-C9D923E06A47",
+    "name": "Antitoxin",
+    "element": "Poison",
+    "primary": "Defense",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Poison",
+      "Defense",
+      "Primary:Defense",
+      "Instant",
+      "Core",
+      "Self",
+      "Buff"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "BC0B8E6B-3D6D-595B-9025-87989DF32A95",
+    "name": "Wither Ray",
+    "element": "Darkness",
+    "primary": "Ray",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Darkness",
+      "Ray",
+      "Primary:Ray",
+      "Instant",
+      "Core",
+      "Direction",
+      "Debuff",
+      "Pierce",
+      "Damage"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "A6753EC0-F3B9-533B-8DA3-CDEA2120189E",
+    "name": "Eclipse",
+    "element": "Darkness",
+    "primary": "AoE",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Darkness",
+      "AoE",
+      "Primary:AoE",
+      "Instant",
+      "Core",
+      "Curse",
+      "Position",
+      "Debuff",
+      "Damage"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "D8B72B5E-4246-5EC2-807D-CFED2AEBED5F",
+    "name": "Shadow Veil",
+    "element": "Darkness",
+    "primary": "Defense",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Darkness",
+      "Defense",
+      "Primary:Defense",
+      "Instant",
+      "Core",
+      "Self",
+      "Buff"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "E61AD2AF-ACA7-5286-AA2E-286D28C90C39",
+    "name": "Radiant Lance",
+    "element": "Holy",
+    "primary": "Projectile",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Holy",
+      "Projectile",
+      "Primary:Projectile",
+      "Instant",
+      "Core",
+      "DamagingProjectile",
+      "Volley",
+      "Chargeable",
+      "Direction",
+      "Shielding",
+      "Damage"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "5440EF64-F0C6-5E67-9095-26F7CC78E24A",
+    "name": "Dawn Ray",
+    "element": "Holy",
+    "primary": "Ray",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Holy",
+      "Ray",
+      "Primary:Ray",
+      "Instant",
+      "Core",
+      "Direction",
+      "Buff",
+      "Pierce",
+      "Damage"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "BDE3F3F9-4CBE-5B13-93C8-B2EBC2F4280B",
+    "name": "Sanctuary",
+    "element": "Holy",
+    "primary": "AoE",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Holy",
+      "AoE",
+      "Primary:AoE",
+      "Instant",
+      "Core",
+      "Healing",
+      "Position",
+      "Damage"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  },
+  {
+    "id": "4BECFF63-EECD-52A6-9C05-28D3ECC92ED3",
+    "name": "Mend",
+    "element": "Holy",
+    "primary": "Utility",
+    "core": true,
+    "reused": false,
+    "tags": [
+      "Holy",
+      "Utility",
+      "Primary:Utility",
+      "Instant",
+      "Core",
+      "Healing",
+      "Ally"
+    ],
+    "upgrades": [
+      "Store one additional charge.",
+      "Recharge 25% faster."
+    ]
+  }
+]

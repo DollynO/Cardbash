@@ -6,6 +6,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+from unittest.mock import patch
 
 from server import PROJECT, PlaytestManager
 from runner import check
@@ -22,7 +23,23 @@ def cli(*args, code=0):
     return directory
 
 
+def failed_start():
+    manager = PlaytestManager()
+    with tempfile.TemporaryDirectory() as home, patch.object(manager, "engine", return_value="/bin/false"):
+        try:
+            manager.launch(True, False, output_root=Path(home))
+        except ChildProcessError:
+            child, = manager.instances.values()
+            check(child.process.poll() is not None, "failed launch left a child running")
+            check(child.token not in manager.logs(child.id)["text"], "bridge token in logs")
+        else:
+            raise AssertionError("failed launch accepted")
+        finally:
+            manager.stop()
+
+
 def faults():
+    failed_start()
     manager = PlaytestManager()
     with tempfile.TemporaryDirectory() as home:
         env = dict(os.environ, XDG_DATA_HOME=home, XDG_CONFIG_HOME=home, XDG_CACHE_HOME=home)

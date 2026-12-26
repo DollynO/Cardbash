@@ -23,6 +23,7 @@ public partial class BattleRoyaleArea : Node2D, IEntityComponent
         && FinalRadius > 0f && (!IsShrinking || CurrentRadius > FinalRadius);
     private double _roundElapsed;
     private double _damageElapsed;
+    private readonly Dictionary<long, double> outsideSeconds = new();
     private bool _isRunning;
     private bool _isShrinking;
     private Vector2 _mapPosition;
@@ -224,6 +225,7 @@ public partial class BattleRoyaleArea : Node2D, IEntityComponent
             return;
         }
 
+        outsideSeconds.Clear();
         _roundElapsed = 0;
         _damageElapsed = 0;
         MapPosition = mapBounds.Position;
@@ -254,6 +256,7 @@ public partial class BattleRoyaleArea : Node2D, IEntityComponent
         IsShrinking = false;
         SecondsUntilShrink = 0;
         _hazardOverlay.Hide();
+        outsideSeconds.Clear();
         _roundElapsed = 0;
         _damageElapsed = 0;
     }
@@ -346,7 +349,8 @@ public partial class BattleRoyaleArea : Node2D, IEntityComponent
             return;
         }
 
-        var damageAmount = TrueDamagePerSecond * (float)_damageElapsed;
+        var tick = _damageElapsed;
+        var growth = Math.Max(0, CardBase.Scripts.GameSettings.GameplayConfigManager.Tune("zoneGrowthPerSecond", .05f));
         _damageElapsed = 0;
 
         foreach (var player in _gameManager.GetPlayers())
@@ -358,7 +362,9 @@ public partial class BattleRoyaleArea : Node2D, IEntityComponent
 
             if (player.TryGetComponent(out HealthComponent health))
             {
-                health.ApplyTrueDamage(damageAmount, this);
+                var elapsed = outsideSeconds.GetValueOrDefault(player.PlayerId);
+                outsideSeconds[player.PlayerId] = elapsed + tick;
+                health.ApplyTrueDamage((float)(TrueDamagePerSecond * tick * (1 + growth * elapsed)), this);
             }
         }
     }

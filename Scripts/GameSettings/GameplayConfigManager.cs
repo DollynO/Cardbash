@@ -21,6 +21,9 @@ public enum GameplayConfigKind
 
 public sealed class GameplayConfigDocument
 {
+    [JsonPropertyName("balance")]
+    public Dictionary<string, float> Balance { get; set; } = new();
+
     [JsonPropertyName("catchUp")]
     public CatchupBalance CatchUp { get; set; }
 
@@ -39,6 +42,12 @@ public sealed class GameplayConfigDocument
 
 public sealed class GameplayConfigEntry
 {
+    [JsonPropertyName("category")]
+    public string Category { get; set; }
+
+    [JsonPropertyName("tags")]
+    public string[] Tags { get; set; }
+
     [JsonPropertyName("enabled")]
     public bool? Enabled { get; set; }
 
@@ -99,7 +108,7 @@ public sealed class GameplayConfigEntry
 
     public bool IsEmpty()
     {
-        return !Enabled.HasValue && string.IsNullOrWhiteSpace(Behavior)
+        return Category == null && Tags == null && !Enabled.HasValue && string.IsNullOrWhiteSpace(Behavior)
                && string.IsNullOrWhiteSpace(DisplayName)
                && string.IsNullOrWhiteSpace(Description)
                && Upgrades == null
@@ -249,6 +258,9 @@ public static class GameplayConfigManager
         }
     }
 
+    internal static float Tune(string key, float fallback) =>
+        ActiveConfig?.Balance?.GetValueOrDefault(key, fallback) ?? fallback;
+
     public static float GetItemParam(string guid, string paramName, float fallback)
     {
         return GetEntry(GameplayConfigKind.Item, guid)?.GetParam(paramName, fallback) ?? fallback;
@@ -332,6 +344,9 @@ public static class GameplayConfigManager
     {
         var merged = Clone(baseConfig ?? new GameplayConfigDocument());
         merged.CatchUp = customConfig?.CatchUp ?? merged.CatchUp ?? new CatchupBalance();
+        merged.Balance ??= new();
+        if (customConfig?.Balance != null)
+            foreach (var pair in customConfig.Balance) merged.Balance[pair.Key] = pair.Value;
         MergeEntries(merged.Abilities, customConfig?.Abilities);
         MergeEntries(merged.Items, customConfig?.Items);
         MergeEntries(merged.Rewards, customConfig?.Rewards);
@@ -359,6 +374,8 @@ public static class GameplayConfigManager
 
     private static void ApplyOverride(GameplayConfigEntry target, GameplayConfigEntry source)
     {
+        target.Category = source.Category ?? target.Category;
+        target.Tags = source.Tags ?? target.Tags;
         if (source.Enabled.HasValue) target.Enabled = source.Enabled;
         if (!string.IsNullOrWhiteSpace(source.Behavior)) target.Behavior = source.Behavior;
         if (!string.IsNullOrWhiteSpace(source.DisplayName)) target.DisplayName = source.DisplayName;
@@ -385,6 +402,9 @@ public static class GameplayConfigManager
     private static GameplayConfigDocument Diff(GameplayConfigDocument baseConfig, GameplayConfigDocument activeConfig)
     {
         var diff = new GameplayConfigDocument { Version = activeConfig?.Version ?? 1 };
+        foreach (var pair in activeConfig.Balance)
+            if (!baseConfig.Balance.TryGetValue(pair.Key, out var old) || old != pair.Value)
+                diff.Balance[pair.Key] = pair.Value;
         if (JsonSerializer.Serialize(activeConfig.CatchUp) != JsonSerializer.Serialize(baseConfig.CatchUp))
             diff.CatchUp = activeConfig.CatchUp;
         DiffEntries(baseConfig?.Abilities, activeConfig?.Abilities, diff.Abilities);
@@ -418,6 +438,8 @@ public static class GameplayConfigManager
     private static GameplayConfigEntry DiffEntry(GameplayConfigEntry baseEntry, GameplayConfigEntry activeEntry)
     {
         var diff = new GameplayConfigEntry();
+        if (baseEntry?.Category != activeEntry.Category) diff.Category = activeEntry.Category;
+        if (JsonSerializer.Serialize(baseEntry?.Tags) != JsonSerializer.Serialize(activeEntry.Tags)) diff.Tags = activeEntry.Tags;
         if (baseEntry?.Enabled != activeEntry.Enabled) diff.Enabled = activeEntry.Enabled;
         if (!SameString(baseEntry?.Behavior, activeEntry.Behavior)) diff.Behavior = activeEntry.Behavior;
         if (!SameString(baseEntry?.DisplayName, activeEntry.DisplayName)) diff.DisplayName = activeEntry.DisplayName;

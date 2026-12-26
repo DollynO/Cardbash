@@ -46,11 +46,13 @@ public class AbilityVolumeStats
     public DamageType BaseDamageType { get; set; }
     public System.Collections.Generic.Dictionary<DamageType, float> DamageTypePercentages { get; set; } = new();
     public float Radius { get; set; }
+    internal Vector2 DurabilitySnapshot;
     public float Width { get; set; }
     public AbilityVolumeShape Shape { get; set; } = AbilityVolumeShape.Circle;
     public float Angle { get; set; } = 360f; // Default to full circle
     public float AngleOffset { get; set; } = 0f; // Rotation offset in degrees
     public float ActivationTime { get; set; }
+    public float Reach { get; set; }
     public float Duration { get; set; } = 0f; // -1 means until round end
     public bool IsStationary { get; set; }
     public Vector2 StationaryPosition { get; set; }
@@ -113,11 +115,13 @@ public class AbilityVolumeStats
             ["DamageTypePercentages"] = damageTypePercentages,
             ["Radius"] = Radius,
             ["Width"] = Width,
+            ["Durability"] = DurabilitySnapshot,
             ["Shape"] = (int)Shape,
             ["Angle"] = Angle,
             ["AngleOffset"] = AngleOffset,
             ["ActivationTime"] = ActivationTime,
             ["Duration"] = Duration,
+            ["Reach"] = Reach,
             ["IsStationary"] = IsStationary,
             ["StationaryPosition"] = StationaryPosition,
             ["Anchor"] = (int)Anchor,
@@ -149,6 +153,7 @@ public class AbilityVolumeStats
     {
         var stats = new AbilityVolumeStats
         {
+            DurabilitySnapshot = dict.TryGetValue("Durability", out var durability) ? durability.AsVector2() : default,
             Radius = (float)dict["Radius"],
             Width = dict.TryGetValue("Width", out var widthVariant) ? (float)widthVariant : 0f,
             Shape = dict.TryGetValue("Shape", out var shapeVariant)
@@ -159,6 +164,7 @@ public class AbilityVolumeStats
             AngleOffset = (float)dict["AngleOffset"],
             ActivationTime = (float)dict["ActivationTime"],
             Duration = (float)dict["Duration"],
+            Reach = (float)dict["Reach"],
             IsStationary = (bool)dict["IsStationary"],
             StationaryPosition = (Vector2)dict["StationaryPosition"],
             Anchor = dict.TryGetValue("Anchor", out var anchorVariant)
@@ -243,34 +249,40 @@ public class AbilityVolumeStats
 
     public static AbilityVolumeStats FromProjectile(ProjectileSpawnRequest request)
     {
-        var radius = 16f * Mathf.Max(request.Visual.Scale.X, request.Visual.Scale.Y);
-        request.Visual.ScenePath = string.IsNullOrEmpty(request.Visual.ScenePath)
-            ? "res://Scenes/Projectiles/Projectile.tscn"
-            : request.Visual.ScenePath;
+        var stats = (request.Caller as PlayerCharacter)?.StatBlock;
+        // Keep the template and base radius unchanged. Collision sweeps already use node scale.
+        var visual = request.Visual.Copy();
+        var durability = GameSettings.GameplayConfigManager.Tune("durability" + request.Native, 10);
+        var radius = 16f * Mathf.Max(visual.Scale.X, visual.Scale.Y);
+        visual.Scale *= request.SizeFactor * (1 + (stats?.GetStat(StatType.ProjectileSize) ?? 0));
+        if (string.IsNullOrEmpty(visual.ScenePath)) visual.ScenePath = "res://Scenes/Projectiles/Projectile.tscn";
 
         return new AbilityVolumeStats
         {
             Owner = request.Caller,
+            DurabilitySnapshot = new Vector2(durability, request.Ghost ? 1 : durability * request.DurabilityFactor),
             Radius = radius,
             Shape = AbilityVolumeShape.Circle,
             Angle = 360f,
             ActivationTime = 0f,
-            Duration = request.Lifetime.Seconds,
+            Duration = -1,
+            Reach = request.Reach,
             IsStationary = false,
             Anchor = AbilityVolumeAnchor.World,
             StartPosition = request.StartPosition,
             StationaryPosition = request.StartPosition,
             Direction = request.Movement.Direction,
-            Speed = request.Movement.Speed,
+            BaseDamageType = request.Native,
+            Speed = request.SpeedFactor * request.Movement.Speed * (1 + (stats?.GetStat(StatType.ProjectileSpeed) ?? 0)),
             MovementMode = request.Movement.Mode,
             BounceCount = request.Movement.BounceCount,
             DestroyOnTerrainCollision = true,
             ActivateOnEntityEnter = true,
             PierceCount = request.Collision.PierceCount,
-            CollisionMask = request.Collision.CollisionMask > 0
+            CollisionMask = (request.Collision.CollisionMask > 0
                 ? request.Collision.CollisionMask
-                : CombatCollisionLayers.ProjectileTargets,
-            Visual = request.Visual,
+                : CombatCollisionLayers.ProjectileTargets) & ~CombatCollisionLayers.Projectile,
+            Visual = visual,
             Pull = request.Pull,
             Health = request.Health,
             HasHealth = request.Health.Life > 0,
@@ -317,7 +329,8 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
     private HashSet<IEntityComponent> hitEntities = new();
     private List<IProjectileBehavior> projectileBehaviors = new();
     private bool callerCollisionReady;
-    private Timer lifetimeTimer;
+    private float travelled;
+    public float RemainingReach => stats.Reach > 0 ? Mathf.Max(0, stats.Reach - travelled) : stats.Reach;
     private Area2D pullArea;
     private CollisionShape2D pullAreaShape;
     private Color pullAreaColor = new(0.5f, 0.5f, 0.5f, 0.1f);
@@ -358,6 +371,8 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
         if (this is Projectile)
         {
             SpawnRequest = ProjectileSpawnRequest.FromVolumeStats(aoeStats);
+            BaseDurability = aoeStats.DurabilitySnapshot.X;
+            SpawnDurability = Durability = aoeStats.DurabilitySnapshot.Y;
         }
     }
 
@@ -378,6 +393,7 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
     {
         SpawnRequest = spawnRequest;
         Runtime = runtime ?? ProjectileRuntime.Empty();
+        PrepareContact();
         statBlock = null;
 
         if (spawnRequest.Caller != null && spawnRequest.Caller.TryGetComponent(out statBlock))
@@ -408,37 +424,22 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
         projectileBehaviors.Add(behavior);
     }
 
-    public void RestartLifetime(float seconds)
+    internal void Launch(Vector2 direction, float speed, float reach)
     {
-        stats.Duration = seconds;
-        if (!Multiplayer.IsServer() || lifetimeTimer == null)
-        {
-            return;
-        }
-
-        if (seconds > 0)
-        {
-            lifetimeTimer.Start(seconds);
-        }
-        else
-        {
-            lifetimeTimer.Stop();
-        }
+        var movement = SpawnRequest.Movement;
+        stats.Direction = movement.Direction = direction;
+        stats.MovementMode = movement.Mode = MovementMode.STRAIGHT;
+        movement.AngleOffset = 0;
+        movement.Speed = speed;
+        stats.Speed = speed * (1 + (statBlock?.GetStat(StatType.ProjectileSpeed) ?? 0));
+        Rotation = direction.Angle();
+        ResetReach(reach);
     }
 
-    public float GetRemainingLifetime()
+    internal void ResetReach(float reach)
     {
-        if (stats?.Duration <= 0f)
-        {
-            return stats?.Duration ?? 0f;
-        }
-
-        if (lifetimeTimer != null && !lifetimeTimer.IsStopped())
-        {
-            return (float)lifetimeTimer.TimeLeft;
-        }
-
-        return stats.Duration;
+        stats.Reach = SpawnRequest.Reach = reach;
+        travelled = 0;
     }
 
     public void Cancel()
@@ -488,14 +489,6 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
             SetupDetectArea();
             
             internalState = InternalState.ACTIVATION;
-
-            if (stats.Duration > 0f && stats.MovementMode != MovementMode.NONE)
-            {
-                lifetimeTimer = new Timer();
-                AddChild(lifetimeTimer);
-                lifetimeTimer.Timeout += OnLifetimeExpired;
-                lifetimeTimer.Start(stats.Duration);
-            }
         }
 
         SetupPullArea();
@@ -651,7 +644,7 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
 
     private void OnBodyEntered(Node2D body)
     {
-        if (body == this)
+        if (isDestroying || body == this)
         {
             return;
         }
@@ -694,10 +687,9 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
 
     private bool ShouldAffectPlayer(IEntityComponent entity)
     {
+        if (isDestroying || (this is Projectile || IsMeleeStrike) && entity is Projectile) return false;
         if (callbacks?.OwnerOnly == true) return ReferenceEquals(entity, stats.Owner);
         if (ReferenceEquals(entity, IgnoreTarget)) return false;
-        if (entity is Projectile sibling && this is Projectile && CastEffects != null &&
-            sibling.CastEffects?.Path.Root == CastEffects.Path.Root) return false;
         if (entity == this)
         {
             return false;
@@ -730,10 +722,23 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
         }
     }
 
+    internal Action AreaPulse;
+    internal bool BlocksShots;
     private void OnActivation()
     {
         if (!Multiplayer.IsServer()) return;
 
+        if (IsMeleeStrike)
+        {
+            if (StrikeAbility?.Cancellation != StrikeCancellation || Caster is not PlayerCharacter { IsTargetable: true })
+            {
+                DestroyVolume();
+                return;
+            }
+            Strike();
+        }
+        if (BlocksShots) AddToGroup("ice_cover");
+        AreaPulse?.Invoke();
         var affectedPlayers = GetAffectedPlayers();
         foreach (var player in affectedPlayers)
         {
@@ -770,6 +775,7 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
 
     private void StartDeactivation()
     {
+        if (BlocksShots) RemoveFromGroup("ice_cover");
         internalState = InternalState.DEACTIVATION;
         blinkCount = 0;
 
@@ -830,9 +836,10 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
 
         foreach (var entity in entityInPullArea.ToList())
         {
+            if (SpawnRequest?.Gravity > 0 && entity is ITeamAffiliation team && team.TeamId == TeamId) continue;
             if (entity.TryGetComponent(out MoveComponent moveComponent))
             {
-                moveComponent.Drag(GlobalPosition, stats.Pull.Strength, 0.1f);
+                moveComponent.Drag(GlobalPosition, stats.Pull.Strength + (SpawnRequest?.Gravity ?? 0) * Durability, 0.1f);
             }
         }
     }
@@ -846,6 +853,25 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
 
         if (Multiplayer.IsServer())
         {
+            if (this is Projectile && IsInGroup(Shots))
+            {
+                foreach (var cover in GetTree().GetNodesInGroup("ice_cover").OfType<AbilityVolume>())
+                {
+                    if (cover.TeamId == TeamId) continue;
+                    var start = cover.ToLocal(GlobalPosition);
+                    var end = cover.ToLocal(GlobalPosition + Step((float)delta));
+                    var half = cover.stats.Width / 2 + ShotRadius;
+                    if (Mathf.Min(start.X, end.X) <= half && Mathf.Max(start.X, end.X) >= -half &&
+                        Mathf.Min(start.Y, end.Y) <= cover.stats.Radius && Mathf.Max(start.Y, end.Y) >= 0)
+                    {
+                        RemoveShot("terrain", cover.Caster);
+                        return;
+                    }
+                }
+                Sonic();
+                Intercept((float)delta);
+                if (isDestroying) return;
+            }
             RemoveUnaffectablePlayers();
             UpdateCallerCollisionReadiness();
             MoveVolume((float)delta);
@@ -899,6 +925,7 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
                 // Apply tick effects to players in area
                 if (Multiplayer.IsServer())
                 {
+                    AreaPulse?.Invoke();
                     foreach (var player in playersInArea)
                     {
                         callbacks?.OnTick?.Invoke(player, tickInterval, this);
@@ -940,6 +967,8 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
         }
     }
 
+    private bool returning;
+
     private void MoveVolume(float delta)
     {
         if (stats.MovementMode == MovementMode.NONE || stats.Speed <= 0f || stats.Direction == Vector2.Zero)
@@ -947,6 +976,25 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
             return;
         }
 
+        if (this is Projectile && stats.Owner is PlayerCharacter owner && IsInstanceValid(owner) &&
+            stats.Reach > 0 && RemainingReach <= stats.Reach / 2 &&
+            owner.ItemManagerComponent.Bonus(Items.Chaos.ReturningProjectiles) is > 0 and var boost)
+        {
+            if (!returning)
+            {
+                returning = true;
+                stats.Speed *= 1 + boost;
+                Sonic();
+                hitEntities.Clear();
+            }
+            if (GlobalPosition.DistanceTo(owner.GlobalPosition) <= stats.Speed * delta)
+            {
+                DestroyVolume();
+                return;
+            }
+            stats.Direction = GlobalPosition.DirectionTo(owner.GlobalPosition);
+            Rotation = stats.Direction.Angle();
+        }
         var movement = stats.MovementMode switch
         {
             MovementMode.STRAIGHT => stats.Direction * stats.Speed * delta,
@@ -959,6 +1007,8 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
             return;
         }
 
+        if (stats.Reach > 0) movement = movement.LimitLength(RemainingReach);
+        var start = GlobalPosition;
         if (TryHitEntityAlongMovement(ref movement) && isDestroying)
         {
             return;
@@ -970,10 +1020,12 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
         }
 
         var collision = MoveAndCollide(movement);
+        travelled += start.DistanceTo(GlobalPosition);
         if (collision != null)
         {
             HandleMovementCollision(collision);
         }
+        if (!isDestroying && stats.Reach > 0 && RemainingReach < .001f) OnReachExhausted();
     }
 
     private bool TryHitEntityAlongMovement(ref Vector2 movement)
@@ -1134,7 +1186,7 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
                 hitEntities.Add(entity);
             }
 
-            DestroyVolume();
+            RemoveShot("entity", entity);
             return;
         }
 
@@ -1146,7 +1198,7 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
         }
         else
         {
-            DestroyVolume();
+            RemoveShot("terrain", null);
         }
 
         callbacks?.OnCollision?.Invoke(GlobalPosition, this);
@@ -1189,12 +1241,12 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
             EmitSignal(SignalName.OnPiercing, GlobalPosition, projectile);
             return;
         }
-        DestroyVolume();
+        RemoveShot("entity", hitObject);
     }
 
     private void PullAreaOnBodyEntered(Node2D body)
     {
-        if (body == this)
+        if (isDestroying || body == this)
         {
             return;
         }
@@ -1227,7 +1279,7 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
         return projectile.TeamId >= 0 && TeamId >= 0 && projectile.TeamId == TeamId;
     }
 
-    private void OnLifetimeExpired()
+    private void OnReachExhausted()
     {
         if (!Multiplayer.IsServer())
         {
@@ -1236,11 +1288,6 @@ public partial class AbilityVolume : CharacterbodyEntityComponent, ITeamAffiliat
 
         callbacks?.OnExpired?.Invoke(GlobalPosition, this);
         DestroyVolume();
-    }
-
-    private void _on_timer_timeout()
-    {
-        OnLifetimeExpired();
     }
 
     private void OnVolumeDeath(object sender, KilledEventArgs e)

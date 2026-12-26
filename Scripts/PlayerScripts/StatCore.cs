@@ -57,6 +57,19 @@ public enum StatType
     ProjectileBounceCount,
     ProjectilePierceCount,
     AbilityDelayReduction,
+    GlobalDamage,
+    Area,
+    ProjectileSpeed,
+    AilmentDamage,
+    AilmentDuration,
+    Lifesteal,
+    Healing,
+    Regeneration,
+    Barrier,
+    Knockback,
+    ProjectileSize,
+    BuffDuration,
+
 }
 
 public sealed class StatBlock
@@ -150,14 +163,14 @@ public sealed class StatBlock
 
     private void Recompute(StatType stat) => _current[stat] = Formula(stat).Evaluate();
 
-    internal StatFormula Formula(StatType stat)
+    internal StatFormula Formula(StatType stat, ISet<string> excluded = null)
     {
         var b = _base.GetValueOrDefault(stat, 0f);
         float flat = 0f, addPct = 0f, mult = 1f;
 
-        foreach (var (_, byStat) in _modsPerSourcePerStat)
+        foreach (var (source, byStat) in _modsPerSourcePerStat)
         {
-            if (!byStat.TryGetValue(stat, out var list))
+            if (excluded?.Contains(source) == true || !byStat.TryGetValue(stat, out var list))
             {
                 continue;
             }

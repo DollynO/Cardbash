@@ -96,7 +96,13 @@ public partial class AbilityFrame : TextureRect
         var recharging = ability.Stacks.X < ability.Stacks.Y;
         var sharedBlocksCast = sharedCooldown.X > 0f
             && (ability.Stacks.X > 0f || sharedCooldown.X > ability.Cooldowns.X);
-        if (sharedBlocksCast)
+        if (ability.Charge > 0)
+        {
+            _cdBar.Visible = _cdNumber.Visible = true;
+            _cdBar.Value = ability.Charge * 100;
+            _cdNumber.Text = $"{ability.Charge:P0}";
+        }
+        else if (sharedBlocksCast)
         {
             _cdBar.Visible = true;
             _cdNumber.Visible = true;

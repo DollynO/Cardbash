@@ -39,7 +39,7 @@ public class ShockDebuff : Buff
                 statBlock.RemoveModifierSource(stat_modifier.SourceId);
                 stat_modifier.Value = -System.Math.Min(.8f, StackCount * .05f);
             }
-            statBlock.AddModifiers(stat_modifier);
+            statBlock.AddTemporary(stat_modifier);
         }
     }
 

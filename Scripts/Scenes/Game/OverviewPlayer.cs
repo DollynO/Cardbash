@@ -31,8 +31,8 @@ public partial class OverviewPlayer : Control
             child.QueueFree();
         }
 
-        foreach (var item in player.ItemManagerComponent.NetItems.Values)
-            itemContainer.AddChild(InventoryItemSlot.Create(item, player.ItemManagerComponent));
+        foreach (var icon in InventoryItemSlot.Grouped(player.ItemManagerComponent))
+            itemContainer.AddChild(icon);
     }
 
     // Called when the node enters the scene tree for the first time.

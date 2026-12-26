@@ -41,7 +41,9 @@ def check_spawns(command, peers):
     for peer in peers:
         wait_for(lambda: positions(command(peer, "state")) == expected)
         arena = command(peer, "arena")
-        assert arena["bounds"] == arena["camera"] == MAP_EDGES and not arena["obstructed"], arena
+        assert arena["bounds"] == MAP_EDGES and not arena["obstructed"], arena
+        left, top, right, bottom = arena["camera"]
+        assert left < 0 and top < 0 and right > MAP_EDGES[2] and bottom > MAP_EDGES[3], arena
     print(f"PASS: team sizes {[len(team) for team in by_team.values()]}, "
           f"nearest opponent per player {[round(distance) for distance in closest_enemies]} px", flush=True)
 

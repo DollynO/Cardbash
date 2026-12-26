@@ -4,18 +4,18 @@ namespace CardBase.Scripts.Items;
 
 public partial class LifeArmour : Item
 {
-    private const int StatIncrease = 20;
+    private const float LifeIncrease = .125f;
     private StatModifier lifeModifier;
 
     public LifeArmour() : base(ItemIds.LifeArmourGuid)
     {
         this.DisplayName = "Life Armour";
-        this.Description = $"Increases life by {StatIncrease}";
+        this.Description = $"Gain {LifeIncrease:P1} increased maximum life.";
         this.IconPath = "res://Sprites/Items/life_armour.png";
     }
 
     internal override StatModifier PickModifier =>
-        new(InstanceGuid, StatType.Life, StatOp.FlatAdd, ConfigParam("statIncrease", StatIncrease));
+        new(InstanceGuid, StatType.Life, StatOp.PercentAdd, ConfigParam("lifeIncrease", LifeIncrease));
 
     public override void ApplyItem(IEntityComponent targetEntity)
     {

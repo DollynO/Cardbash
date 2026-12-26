@@ -48,10 +48,7 @@ public class OrbitingIceShard : PassiveStackAbility
             {
                 Speed = 0,
             },
-            Lifetime = new ProjectileLifetimeConfig
-            {
-                Seconds = -1,
-            },
+            Reach = -1,
             Visual = new ProjectileVisualConfig
             {
                 AnimationPath = "res://AnimationRes/Projectile/Ice/I_RockLargeBlue.tres",
@@ -66,6 +63,7 @@ public class OrbitingIceShard : PassiveStackAbility
         {
             OnHit = OnHit,
         };
+        if (Caller is PlayerCharacter player) player.ItemManagerComponent.PlanShot(this, spawnRequest, 0);
         var projectile = GlobalAbilitySpawner.SpawnProjectile(spawnRequest, runtime);
         if (projectile == null)
         {
@@ -114,6 +112,13 @@ public class OrbitingIceShard : PassiveStackAbility
         canFireOrbitingShards = true;
     }
 
+    internal void Detach(Projectile shot)
+    {
+        shot.OnDestroyed -= ProjectileOnOnDestroyed;
+        ProjectileOnOnDestroyed(shot.GlobalPosition, shot);
+        shot.Launch(Vector2.Right, ConfigParam("recastProjectileSpeed", 500f), ConfigParam("recastProjectileReach", 2000f));
+    }
+
     private void ProjectileOnOnDestroyed(Vector2 position, Projectile projectile)
     {
         if (ring?.RemoveNode(projectile, false) == true)
@@ -155,9 +160,8 @@ public class OrbitingIceShard : PassiveStackAbility
         }
 
         var speed = ConfigParam("recastProjectileSpeed", 500f);
-        var lifetime = ConfigParam("recastProjectileLifetime", 4f);
+        var reach = ConfigParam("recastProjectileReach", 2000f);
         ConsumeAllPassiveStacks();
-        var launched = false;
 
         foreach (var node in ring.RemoveAllNodes(false))
         {
@@ -166,21 +170,11 @@ public class OrbitingIceShard : PassiveStackAbility
                 continue;
             }
 
-            var projectileDirection = direction - projectile.GlobalPosition;
+            var projectileDirection = projectile.GlobalPosition.DirectionTo(direction);
+            if (projectileDirection == Vector2.Zero) projectileDirection = Vector2.Right;
             projectile.CastEffects = GlobalAbilitySpawner.CurrentCastEffects;
             projectile.OnDestroyed -= ProjectileOnOnDestroyed;
-            projectile.SpawnRequest.Movement.Direction = projectileDirection;
-            projectile.SpawnRequest.Movement.Speed = speed;
-            projectile.SpawnRequest.Movement.Mode = MovementMode.STRAIGHT;
-            projectile.SpawnRequest.Movement.AngleOffset = 0;
-            projectile.Rotation = direction.Angle();
-            projectile.RestartLifetime(lifetime);
-            if (!launched && Caller is PlayerCharacter player)
-            {
-                launched = true;
-                player.ItemManagerComponent.OnProjectileCast(this, projectile.SpawnRequest,
-                    projectile.GlobalPosition, projectileDirection.Normalized(), lifetime);
-            }
+            projectile.Launch(projectileDirection, speed, reach);
         }
     }
 

@@ -12,9 +12,10 @@ public readonly struct Hit
         this.Source = source;
         this.Context = context;
         context.Volume = source as AbilityVolume;
+        if (source is Projectile { Caster: { } owner }) context.Source = owner;
         context.CastEffects ??= context.Volume?.CastEffects;
         context.Path ??= context.CastEffects?.Path ?? new Branch();
-        context.Explosion |= context.Family is Items.Chaos.Combustion or Items.Chaos.Aftershock;
+        context.Explosion |= context.Family is Items.Chaos.ExplosiveHits or Items.Chaos.Aftershock;
     }
 }
 

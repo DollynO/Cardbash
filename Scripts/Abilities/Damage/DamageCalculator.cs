@@ -20,11 +20,42 @@ public static class DamageCalculator
      * conversion -> extra damage -> modifier
      */
     public static void CalculateTotalDamage(Dictionary<DamageType, Damage> orgDamages, List<DamageModifier> modifiers,
-        StatblockComponent targetStatblock, StatblockComponent sourceStatblock)
+        StatblockComponent targetStatblock, StatblockComponent sourceStatblock, HitContext hit = null)
     {
         var calculatedDamages = CalculateOutgoingDamage(orgDamages, modifiers);
         RemoveNonPositiveDamages(calculatedDamages);
         
+        if (sourceStatblock != null)
+        {
+            ApplyGlobalAilmentChance(calculatedDamages, sourceStatblock);
+            var chance = sourceStatblock.GetStat(StatType.CritChance) / 100f;
+            if (hit?.Volume is Projectile { SpawnRequest.Ability: ElementalAbility bolt } && bolt.BaseType == DamageType.Lightning)
+                chance += bolt.CriticalChance;
+            if (sourceStatblock.Parent is PlayerCharacter owner && Milestone.Tiers.For(owner) <= 0) chance = Math.Min(1, chance);
+            var tier = (int)chance;
+            if (chance > tier && GameplayRandom.Create().NextDouble() < chance - tier) tier++;
+            if (hit != null) hit.CriticalTier = tier;
+            var bonus = sourceStatblock.GetStat(StatType.CritBonus);
+            var scale = GameSettings.GameplayConfigManager.Tune("tierScale", 1);
+            var multiplier = tier == 0 ? 1 : 1 + (1 + (tier - 1) * scale) * (1 + bonus);
+            if (sourceStatblock.Parent is PlayerCharacter player)
+            {
+                var inventory = player.ItemManagerComponent;
+                if (tier == 0) multiplier *= inventory.NormalHitFactor;
+                else multiplier += tier * (inventory.Bonus(Items.Chaos.UnstablePower) + Milestone.Impact.For(player) + Milestone.Precision.For(player));
+            }
+            foreach (var packet in calculatedDamages.Values) packet.DamageNumber *= multiplier;
+        }
+        if (hit != null)
+        {
+            if (hit.PayloadScale != 1)
+                foreach (var packet in calculatedDamages.Values) packet.DamageNumber *= hit.PayloadScale;
+            hit.PreMitigation = calculatedDamages.Values.Sum(d => d.DamageNumber);
+            if (hit.Volume?.IsMeleeStrike == true && hit.CastEffects != null && hit.Source is PlayerCharacter striker &&
+                striker.ItemManagerComponent.Count(Items.Chaos.Shockwave) > 0)
+                hit.CastEffects.StrikePayload ??= calculatedDamages.ToDictionary(p => p.Key, p => p.Value.DamageNumber);
+        }
+
         // apply mitigation
         if (targetStatblock != null)
         {
@@ -52,27 +83,6 @@ public static class DamageCalculator
         }
 
         RemoveNonPositiveDamages(calculatedDamages);
-
-        if (sourceStatblock != null)
-        {
-            ApplyGlobalAilmentChance(calculatedDamages, sourceStatblock);
-
-            var critChance = sourceStatblock.GetStat(StatType.CritChance);
-            if (critChance > 0)
-            {
-                var rnd = GameplayRandom.Create();
-                var chance = rnd.NextDouble();
-                if (chance <= (critChance/100))
-                {
-                    foreach (var dmg in calculatedDamages)
-                    {
-                        dmg.Value.DamageNumber *= (sourceStatblock.GetStat(StatType.CritBonus) + 2);
-                    }
-                }
-            }
-        }
-
-        if (calculatedDamages.Count <= 0) return;
 
         orgDamages.Clear();
         foreach (var calculatedDamage in calculatedDamages)
@@ -303,7 +313,7 @@ public static class DamageCalculator
 
         foreach (var damage in damages.Values)
         {
-            damage.AilmentChance = Mathf.Clamp(damage.AilmentChance + globalAilmentChance, 0f, 1f);
+            damage.AilmentChance = damage.AilmentChance + globalAilmentChance;
         }
     }
 

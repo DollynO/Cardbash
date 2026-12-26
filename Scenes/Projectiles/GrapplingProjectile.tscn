@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3 uid="uid://prm4imph6ynn"]
+[gd_scene load_steps=6 format=3 uid="uid://prm4imph6ynn"]
 
 [ext_resource type="Script" path="res://Scripts/Abilities/Projectiles/Types/GrapplingHook.cs" id="1_r487b"]
 [ext_resource type="SpriteFrames" uid="uid://dq6rbunvw8qp8" path="res://AnimationRes/Projectile/Electricity/E_LargeBlue.tres" id="2_ex05f"]
@@ -9,13 +9,22 @@ radius = 111.803
 [sub_resource type="CircleShape2D" id="CircleShape2D_07f7a"]
 radius = 0.01
 
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_sgkts"]
+properties/0/path = NodePath(".:position")
+properties/0/spawn = true
+properties/0/replication_mode = 2
+properties/1/path = NodePath(".:rotation")
+properties/1/spawn = true
+properties/1/replication_mode = 2
+properties/2/path = NodePath(".:scale")
+properties/2/spawn = true
+properties/2/replication_mode = 2
+
 [node name="Node2D" type="CharacterBody2D" node_paths=PackedStringArray("_line")]
 collision_layer = 8
 collision_mask = 21
 script = ExtResource("1_r487b")
 _line = NodePath("Line2D")
-
-[node name="LiveTimeTimer" type="Timer" parent="."]
 
 [node name="CollisionShape" type="CollisionShape2D" parent="."]
 scale = Vector2(0.1, 0.1)
@@ -37,5 +46,8 @@ shape = SubResource("CircleShape2D_07f7a")
 one_way_collision_margin = 0.0
 
 [node name="Line2D" type="Line2D" parent="."]
+width = 3.0
+default_color = Color(0.55, 0.85, 1, 1)
 
-[connection signal="timeout" from="LiveTimeTimer" to="." method="_on_timer_timeout"]
+[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("SceneReplicationConfig_sgkts")

@@ -7,13 +7,13 @@ Open the deck builder, add an attack and any of the new items, save the deck, an
 | Build | Cards | First picks to look for |
 | --- | --- | --- |
 | Glass Cannon | Meteor ×2, Blink, Fireball, Glass Cannon ×2, One Punch, Multishot | Meteor, Glass Cannon, One Punch. Add Blink before another Glass Cannon leaves you at 25 HP. |
-| Living Titan | Consecrated Slash ×2, Grappling Hook, Life Armour ×3, Living Titan, Titanic Strength, Giant's Reach, Immortal Flesh | Slash, Titan, Strength. Life Armour now adds 75 HP per pick. Reach turns size into a wider slash. |
-| Projectile Hell | Fireball ×2, Ric-O-Spam, Multishot ×2, Spell Overload, Recursive Ammunition, Combustion, Infernal Core, Flamespit, Conductor | Fireball, Multishot, Spell Overload. A second Multishot gives 10 shots per cast. Three Overloads bring that to 15. Add Combustion and Infernal Core to start Burn chains. |
-| Retaliation | Soul Harvest ×2, Fire Slash, Petrified Blood, Frenzy, Pain to Power, Bloodlust, Blood Nova, Thorn King, Overflow | Soul Harvest, Petrified Blood, Pain to Power. Use the extra casts to heal through the debt. Thorn King only returns immediate loss. |
+| Living Titan | Consecrated Slash ×2, Grappling Hook, Life Armour ×3, Living Titan, Living Fortress, Giant's Reach, Immortal Flesh | Start with Slash, Titan and Reach for a wider swing. Choose armor for Living Fortress or regeneration with Immortal Flesh. |
+| Projectile Hell | Fireball ×2, Ric-O-Spam, Multishot ×2, Spell Overload, Recursive Ammunition, Explosive Hits, Infernal Core, Flamespit, Conductor | Fireball, Multishot, Spell Overload. A second Multishot gives 6 shots per cast. Three Overloads bring that to 9. Add Explosive Hits and Infernal Core to start Burn chains. |
+| Retaliation | Soul Harvest ×2, Fire Slash, Petrified Blood, Frenzy, Pain to Power, Lifesteal, Blood Nova, Thorns, Overflow | Soul Harvest, Petrified Blood, Pain to Power. Use the extra casts to heal through the debt. Thorns only returns immediate loss. |
 
 **Escalating Draft** is optional. Its suggested score target is 200. Edit the score box to override it. The picks per round are 4, 3, 3, 4, 4, 5, 5 and then 6 indefinitely. Rounds 4 and 6 reserve one first-hand option for a keystone. When the deck has no eligible keystone, the server can offer an enabled catalog card for this hand. Picking it gives a normal item without editing the saved pool. The shared Chaos Draft rewards have their own switch.
 
-Hover before picking to see the next stack value. The letter n means enabled copies. Look out for the recharge penalty on One Punch, the direct damage penalty on Machine Gun, and the loss of lifesteal on Immortal Flesh. Every 10 maximum life grants one extra melee damage per Titanic Strength. Damage bonuses multiply after the flat addition. A titan with three Life Armours reaches 480 HP, adds 48 damage per Strength and regenerates 38.4 HP/s per Immortal Flesh while injured.
+Hover before picking to see the next stack value. One Punch hits harder but takes longer to recharge. Machine Gun trades hit damage for faster recharges. Immortal Flesh removes armor and energy shield, so Living Fortress cannot add damage while it is active.
 
 Spell Overload repeats eligible attacks at half strength every 0.2 seconds. Copies 1–2 grant one repeat, 3–4 grant two, and 5–6 grant three. Each extra copy contributes half a repeat. Only complete repeats fire. Meteor spends all stored charges. The first lands at the aim point. Each additional impact samples a random point inside a disc with radius 115 pixels at the default 70-pixel impact radius. Both radii grow with Giant’s Reach. Each replay keeps the original landing positions.
 
@@ -30,7 +30,7 @@ Run `python3 tools/playtest/card_balance.py` for the individual scores. The audi
 
 The model assumes 65% contact for standard melee and slower shots, 80% for fast shots, a 20-HP dodge for Blink and 2.4 seconds in IceStorm. Charging Beam includes channel time. Dark Edge assumes two Darkness stacks and Plagueburst two debuff stacks. Under the same assumptions 15 abilities were outside the band before tuning, with scores spanning 4–24.38.
 
-An orb boosts 100 matching damage. A converter redirects damage toward a 40-point damage advantage. Armor and energy shield each mitigate three matching 20-damage hits. Crit Dagger gets 200 eligible damage over an extended fight. Bloodlust gets 100 damage while injured. The model discounts keystone penalties and estimates conditional opportunities such as extra targets, time spent regenerating and damage recovered during debt. Those opportunity counts and contact rates are tuning assumptions. Actual value depends on opponents, map and build.
+An orb boosts 100 matching damage. A converter redirects damage toward a 40-point damage advantage. Armor and energy shield each mitigate three matching 20-damage hits. Crit Dagger gets 200 eligible damage over an extended fight. Lifesteal gets 100 damage while injured. The model discounts keystone penalties and estimates conditional opportunities such as extra targets, time spent regenerating and damage recovered during debt. Those opportunity counts and contact rates are tuning assumptions. Actual value depends on opponents, map and build.
 
 The headless two-peer test drafts all 77 picks, checks replicated inventory and ability recharge values, then measures selected effects. Life Armour raised 100 HP to 120. Crit chance rose from 5% to 15%, global ailment chance to 20%, and armor and energy shield to 50 each. Direct hits dealt 16 for Fireball, 30 for Fire Slash, 38 for Lightning Strike and 28 for Consecrated Slash. With crit and ailments disabled, a 40-damage reference cast dealt 40, 60, 60, 80, 80 and 100 at zero through five Overloads. Both peers agreed on all nine Meteor centers at each of the 115 and 201.25 pixel spread settings.
 
@@ -55,34 +55,34 @@ Build with `dotnet build CardBase.csproj`. Run each Python file from the reposit
 | chaos_defense_test.py | Overlap, recharge rate, Pain to Power, Blink, Overflow and three stack spenders |
 | chaos_geometry_test.py | Client and server outlines, melee range and passage clearance |
 | chaos_repeat_test.py | Machine Gun, Meteor aim snapshots and repeated strikes |
-| chaos_projectile_test.py | Native wall splits, piercing, lifetime and recursion |
+| chaos_projectile_test.py | Native wall splits, piercing, reach and recursion |
 | chaos_debt_test.py | Lethal final payment and posthumous kill credit with four players |
 | chaos_reactions_test.py | Recursive shots, regeneration, Blood Nova and a three-player chain |
 | escalating_test.py | Six rounds with shared Chaos Draft enabled and two decks without a keystone |
 | chaos_load_test.py | Four headless players, baseline and stacked fire for at least 60 seconds each |
 
-The load fixture uses low damage to keep all peers firing, a fixed projectile lifetime and an isolated UDP relay per client. Traffic is aggregate bidirectional IP bytes across the three remote peers. The editor bridge records elapsed time from the physics frame signal to its late physics callback on each server tick. This measures scene-tree work, excluding subsequent physics-engine and render work. It also samples Godot's physics process monitor after each input batch. Entity counts cover the ability spawn root. Queue peaks are measured at enqueue time.
+The load fixture uses low damage to keep all peers firing, a fixed projectile reach and an isolated UDP relay per client. Traffic is aggregate bidirectional IP bytes across the three remote peers. The editor bridge records elapsed time from the physics frame signal to its late physics callback on each server tick. This measures scene-tree work, excluding subsequent physics-engine and render work. It also samples Godot's physics process monitor after each input batch. Entity counts cover the ability spawn root. Queue peaks are measured at enqueue time.
 
 ## Local verification
 
-The four-player fixture ran with Godot 4.7 Mono. Two peers fired repeated, splitting volleys with Combustion. Two carried stacked Titan, Thorn King, Immortal Flesh and Blood Nova. Damage was 0.1 per base Fireball, lifetime 2 seconds and recharge 0.45 seconds. The baseline used the same Fireball settings without items.
+The four-player fixture ran with Godot 4.7 Mono. Two peers fired repeated, splitting volleys with Explosive Hits. Two carried stacked Titan, Thorns, Immortal Flesh and Blood Nova. Damage was 0.1 per base Fireball, reach 1,000 px at 500 px/s and recharge 0.45 seconds. The baseline used the same Fireball settings without items.
 
 | Measure | Baseline | Stacked |
 | --- | ---: | ---: |
-| Input window | 60.04 s | 60.10 s |
-| Host physics callbacks | 3,602 | 3,606 |
-| Mean scene-tree tick | 0.396 ms | 6.09 ms |
-| p95 scene-tree tick | 0.744 ms | 9.544 ms |
-| Sampled engine physics monitor p95 | 16.22 ms | 31.68 ms |
-| Peak spawned entities | 4 | 38 |
-| Largest individual queue | 0 | 50 |
-| Secondary activations accepted | 0 | 13,066 |
-| Player ticks ending with due work left | 0 | 7,509 |
+| Input window | 60.45 s | 60.07 s |
+| Host physics callbacks | 3,627 | 3,603 |
+| Mean scene-tree tick | 0.519 ms | 7.066 ms |
+| p95 scene-tree tick | 0.924 ms | 9.960 ms |
+| Sampled engine physics monitor p95 | 17.34 ms | 28.85 ms |
+| Peak spawned entities | 4 | 33 |
+| Largest individual queue | 0 | 27 |
+| Secondary activations accepted | 0 | 14,654 |
+| Player ticks ending with due work left | 0 | 5,666 |
 | Depth or capacity refusals | 0 | 0 |
-| Approximate aggregate traffic | 66.5 kB/s | 787.2 kB/s |
+| Approximate aggregate traffic | 76.3 kB/s | 939.7 kB/s |
 | Entities remaining after settling | 0 | 0 |
 
-Other local tests overlapped part of this run. Neither match stalled. The stacked run sustained 60 physics ticks per second on average. Individual slow frames and higher network demand remain relevant for busy arenas. These are local observations with four processes sharing one machine. They do not predict WAN capacity. Optimizations include batching pulse rings and keeping projectile outlines while a circular query proves the projectile is clear of terrain. Near a wall the original terrain clipping still runs. Each damage packet and each projectile collision remains separate.
+The base configuration allows 1.5 ms of queued item effects per player per tick. The preceding run with the same items at 1 ms peaked at 423 queued actions and still had seven projectiles at the cleanup deadline. Neither match stalled. The stacked run sustained 60 physics ticks per second on average. Individual slow frames and higher network demand remain relevant for busy arenas. These are local observations with four processes sharing one machine. They do not predict WAN capacity. Optimizations include batching pulse rings and keeping projectile outlines while a circular query proves the projectile is clear of terrain. Near a wall the original terrain clipping still runs. Each damage packet and each projectile collision remains separate.
 
 ### Regression record
 

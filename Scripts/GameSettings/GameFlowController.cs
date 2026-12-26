@@ -119,7 +119,12 @@ public partial class GameFlowController : Node
     [Rpc(CallLocal = true, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void ReceivePhase(int phase, int roundNumber, int[] winners)
     {
+        var previousPhase = Phase;
         Phase = (MatchPhase)phase;
+        if (Multiplayer.IsServer() && previousPhase != Phase &&
+            (previousPhase == MatchPhase.Combat || Phase == MatchPhase.Combat))
+            foreach (var player in match.GetPlayers())
+                player.ItemManagerComponent.Emit(Phase == MatchPhase.Combat ? "OnCombatStart" : "OnCombatEnd", amount: 1);
         // A client owns its input synchronizer. Start relaying only after all peers have its node.
         var local = match.GetPlayerCharacter(Multiplayer.GetUniqueId());
         if (local != null && !Multiplayer.IsServer()) local.PlayerInput.PublicVisibility = Phase != MatchPhase.Results;

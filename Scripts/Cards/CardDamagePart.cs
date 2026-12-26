@@ -8,23 +8,36 @@ namespace CardBase.Scripts.Cards;
 
 internal sealed record CardDamagePart(string Label, float Amount, DamageType Element)
 {
-    internal Dictionary<DamageType, Damage> Calculate(IEnumerable<DamageModifier> modifiers) =>
-        DamageCalculator.CalculateOutgoingDamage(new Dictionary<DamageType, Damage>
+    internal readonly List<string> Conditional = new();
+    internal readonly List<(string Name, float Factor)> Factors = new();
+    internal readonly List<(string Name, DamageType Type, float Value)> Flats = new();
+
+    internal Dictionary<DamageType, Damage> Calculate(IEnumerable<DamageModifier> modifiers, bool scaled = true)
+    {
+        var raw = new Dictionary<DamageType, Damage> { [Element] = new() { Type = Element, DamageNumber = Amount } };
+        foreach (var (_, type, value) in Flats)
         {
-            [Element] = new() { Type = Element, DamageNumber = Amount }
-        }, modifiers);
+            if (!raw.ContainsKey(type)) raw[type] = new Damage { Type = type };
+            raw[type].DamageNumber += value;
+        }
+        if (scaled)
+            foreach (var (_, factor) in Factors)
+                foreach (var packet in raw.Values) packet.DamageNumber *= factor;
+        return DamageCalculator.CalculateOutgoingDamage(raw, modifiers);
+    }
 
     internal string Breakdown(StatblockComponent stats)
     {
         var lines = new List<string> { $"[b]{Label}[/b]", "Base   " + CardPresentation.DamageAmount(Amount, Element) };
+        foreach (var (name, type, value) in Flats)
+            lines.Add($"{name}   " + CardPresentation.DamageAmount(value, type, signed: true));
         var applied = new List<DamageModifier>();
-        var previous = Calculate(applied);
+        var previous = Calculate(applied, scaled: false);
         var modifiers = stats?.GetDamageModifiers() ?? new List<DamageModifier>();
         // Show the change made by each source in combat order. The calculator handles competing conversions and caps.
         foreach (var modifier in modifiers.OrderBy(m => m.Type != DamageModifierType.Conversion))
         {
             bool conversion = modifier.Type == DamageModifierType.Conversion;
-            if (conversion && modifier.TargetDamageType != Element) continue;
             var stat = conversion ? StatblockComponent.DamageConversionStats.First(pair =>
                 pair.Value == (modifier.TargetDamageType, modifier.OutputDamageType)).Key :
                 StatblockComponent.DamageBonusStats[modifier.OutputDamageType];
@@ -38,7 +51,7 @@ internal sealed record CardDamagePart(string Label, float Amount, DamageType Ele
             {
                 var source = sources[i];
                 step.Value = i == sources.Count - 1 ? modifier.Value : step.Value + source.Value;
-                var current = Calculate(applied);
+                var current = Calculate(applied, scaled: false);
                 var changes = new List<string>();
                 foreach (var type in previous.Keys.Union(current.Keys))
                 {
@@ -51,9 +64,21 @@ internal sealed record CardDamagePart(string Label, float Amount, DamageType Ele
                 previous = current;
             }
         }
-        if (lines.Count == 2) lines.Add("No damage modifiers apply.");
+        foreach (var (name, factor) in Factors)
+        {
+            var changes = previous.Values.Select(d =>
+                CardPresentation.DamageAmount(d.DamageNumber * (factor - 1), d.Type, signed: true));
+            lines.Add($"{name} ×{factor:0.###}   {string.Join("  ", changes)}");
+            foreach (var packet in previous.Values) packet.DamageNumber *= factor;
+        }
+        if (lines.Count == 2 && Conditional.Count == 0) lines.Add("No damage modifiers apply.");
         var total = previous.Values.Select(d => CardPresentation.DamageAmount(d.DamageNumber, d.Type));
         lines.Add("[b]Outgoing[/b]   " + string.Join(" + ", total.DefaultIfEmpty("0")));
+        if (Conditional.Count > 0)
+        {
+            lines.Add("[b]Conditional · excluded from total[/b]");
+            lines.AddRange(Conditional);
+        }
         return string.Join("\n", lines);
     }
 
